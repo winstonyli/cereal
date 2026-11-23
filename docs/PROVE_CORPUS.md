@@ -50,3 +50,12 @@ By callee class (a caller can touch several): libc/ctype 33, pure integer leaf 1
 table lookup 1. With contract-only call support about 7 of the 48 would pass, all with empty or hand-written summaries; the rest stop next at
 string literals (~14), shifts (~8), `?:`/`||` as a value (6), assignment to a parameter (~5), `&` of a local (5), ctype's pointer-to-pointer (5).
 That tally is from 32 traced callers (reading, not a prototype). Calls alone barely move the corpus.
+
+## After `?:`/`||` values and shifts (a3, 2026-11-23, run `2026-11-23-corpus-shifts`; before: `~/n1b`, after: `~/n1c`)
+
+Same corpus and script as "After bitwise operators", deduped by function name. Translated functions (a summary line printed): 22 -> 80
+(estimate ~44); with at least one goal: 8 -> 17 (estimate ~12); none fully proved, since the corpus carries no contracts and the bounds goals
+are `not proved (sat)` by design. Refusal rows: "a store to a reg" 48 -> 0, "a comparison or pointer used as a value" 8 -> 0, "the operator" 29 -> 16,
+now all `/` (6) and `%` (10); the new reason "a register of a type outside the subset" has 13 rows (pointer-typed `?:`/`||` values). The
+rest is unchanged: struct and non-integer pointers (3202 rows), globals (170), objects (244), calls (52), switches (18). The next
+unlock by count is division (`/ %`, 16 rows), then pointer-typed registers (13), then parameter assignment (12).
