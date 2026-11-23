@@ -59,3 +59,11 @@ are `not proved (sat)` by design. Refusal rows: "a store to a reg" 48 -> 0, "a c
 now all `/` (6) and `%` (10); the new reason "a register of a type outside the subset" has 13 rows (pointer-typed `?:`/`||` values). The
 rest is unchanged: struct and non-integer pointers (3202 rows), globals (170), objects (244), calls (52), switches (18). The next
 unlock by count is division (`/ %`, 16 rows), then pointer-typed registers (13), then parameter assignment (12).
+
+## After `/` and `%` (b1, 2026-11-23, run `2026-11-23-corpus-div`; before: `~/n1c`, after: `~/n1d`)
+
+Same corpus and script, deduped by function name from the per-function summary lines. Translated functions 80 -> 89; with at least one goal 17 -> 25;
+functions whose every goal is proved and none unsupported: 0 -> 4 (the first; each has a divisor or bounds goal the code itself discharges). The
+"the operator" refusals (`/` 6, `%` 11 rows) are gone, and 9 `divisor` goals are owed. Raw (not deduped) rows now: "a register of a type outside the
+subset" 65, "an assignment to a parameter or a pointer" 61; the earlier 13 and 12 were deduped by function, so the two bases do not compare.
+Everything else (struct and non-integer pointers, field loads, intrinsics, calls) is unchanged in kind.
