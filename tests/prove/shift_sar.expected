@@ -1,0 +1,4 @@
+sar: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  shift_sar.c:5:1  proved                 ensures
+sar: 1 proved, 0 not proved, 0 unsupported
+exit 0

@@ -1,0 +1,4 @@
+shl: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  shift_signed.c:5:14  proved                 shift count
+shl: 1 proved, 0 not proved, 0 unsupported
+exit 0

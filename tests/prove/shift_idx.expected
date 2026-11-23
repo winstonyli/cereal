@@ -1,0 +1,4 @@
+pick: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  shift_idx.c:5:13  proved                 bounds read a
+pick: 1 proved, 0 not proved, 0 unsupported
+exit 0

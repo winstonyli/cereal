@@ -459,6 +459,25 @@ static Val ev_arith(Ctx *x, int pun, Val a, Val b, TypeId ty)
     return mkv(V_BV, op2(x, op, a.t, b.t), w, sg);
 }
 
+/* a << b and a >> b: the count owes `b < W` (W the promoted left operand's width; a negative count reads as huge), judged at the
+ * count's own width before it is resized to W, which is what the solver's shifts take.  A signed `<<` of a negative or
+ * unrepresentable value is UB in C17 but wraps here, under the banner's "no signed arithmetic overflows"; a signed `>>` is
+ * arithmetic (gcc's choice for a negative a). */
+static Val ev_shift(Ctx *x, St *s, const TNode *t, Val a, Val b)
+{
+    unsigned w;
+    bool sg;
+    PsT cnt;
+    a = bv(x, a);
+    b = bv(x, b);
+    if (!int_ty(x, t->ty, &w, &sg) || a.w != w)
+        return unsup(x, "a shift of a mixed or unsupported width");
+    if (ps_at(&x->ps, b.t)->op != PS_BVC || ps_at(&x->ps, b.t)->k >= w)
+        check(x, s, t->loc, "shift count", op2(x, PS_BVULT, b.t, ps_bvc(&x->ps, b.w, w)));
+    cnt = b.w == w ? b.t : ps_resize(&x->ps, b.t, w, false);
+    return mkv(V_BV, op2(x, t->pun == P_SHL ? PS_BVSHL : sg ? PS_BVASHR : PS_BVLSHR, a.t, cnt), w, sg);
+}
+
 static Val ev_cmp(Ctx *x, int pun, Val a, Val b)
 {
     bool sg;
@@ -638,11 +657,14 @@ static Val ev(Ctx *x, St *s, uint32_t n)
     }
     case TO_BINOP: {
         Val a, b;
-        if (t->pun != P_PLUS && t->pun != P_MINUS && t->pun != P_STAR && t->pun != P_AMP && t->pun != P_PIPE && t->pun != P_CARET)
+        bool sh = t->pun == P_SHL || t->pun == P_SHR;
+        if (!sh && t->pun != P_PLUS && t->pun != P_MINUS && t->pun != P_STAR && t->pun != P_AMP && t->pun != P_PIPE && t->pun != P_CARET)
+            return unsup(x, "the operator %s", punct_spelling[t->pun]);
+        if (sh && x->inspec)
             return unsup(x, "the operator %s", punct_spelling[t->pun]);
         a = ev(x, s, kid(L, n, 0));
         b = ev(x, s, kid(L, n, 1));
-        return ev_arith(x, t->pun, a, b, t->ty);
+        return sh ? ev_shift(x, s, t, a, b) : ev_arith(x, t->pun, a, b, t->ty);
     }
     case TO_CMP: {
         Val a = ev(x, s, kid(L, n, 0)), b = ev(x, s, kid(L, n, 1));

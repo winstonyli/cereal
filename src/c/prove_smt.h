@@ -21,6 +21,7 @@ enum {
     PS_P64,                             /* the Int 2^64 */
     PS_VAR,                             /* k: index into the variable table */
     PS_BVADD, PS_BVMUL, PS_BVAND, PS_BVOR, PS_BVXOR, PS_BVULT, PS_BVULE,
+    PS_BVSHL, PS_BVLSHR, PS_BVASHR,     /* a shifted by b, both w bits; a count of w or more gives 0 (the arithmetic one: the sign) */
     PS_BVSUB, PS_BVSLT, PS_BVSLE,
     PS_RESIZE,                          /* a: the operand; k: target width, | PS_SIGNED to sign-extend (truncates when narrower) */
     PS_IADD, PS_IMUL, PS_ISUB, PS_ILT, PS_ILE,

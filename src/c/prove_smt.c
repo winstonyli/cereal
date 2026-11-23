@@ -44,7 +44,7 @@ PsT ps_op(Ps *ps, int op, PsT a, PsT b)
     int sort = PS_BOOL;
     unsigned w = 0;
     switch (op) {
-    case PS_BVADD: case PS_BVMUL: case PS_BVAND: case PS_BVOR: case PS_BVXOR: case PS_BVSUB: sort = PS_BV; w = ps_at(ps, a)->w; break;
+    case PS_BVADD: case PS_BVMUL: case PS_BVAND: case PS_BVOR: case PS_BVXOR: case PS_BVSUB: case PS_BVSHL: case PS_BVLSHR: case PS_BVASHR: sort = PS_BV; w = ps_at(ps, a)->w; break;
     case PS_IADD: case PS_IMUL: case PS_ISUB: sort = PS_INT; break;
     case PS_SEL: sort = PS_BV; w = ps_at(ps, a)->w; break;      /* the array's element width */
     default: break;
@@ -324,7 +324,7 @@ static PsT img_fm(PsImg *c, PsT t)
 /* ---- printing ---- */
 
 static const char *const op_name[] = {
-    [PS_BVADD] = "bvadd", [PS_BVMUL] = "bvmul", [PS_BVAND] = "bvand", [PS_BVOR] = "bvor", [PS_BVXOR] = "bvxor", [PS_BVULT] = "bvult", [PS_BVULE] = "bvule",
+    [PS_BVADD] = "bvadd", [PS_BVMUL] = "bvmul", [PS_BVAND] = "bvand", [PS_BVOR] = "bvor", [PS_BVXOR] = "bvxor", [PS_BVSHL] = "bvshl", [PS_BVLSHR] = "bvlshr", [PS_BVASHR] = "bvashr", [PS_BVULT] = "bvult", [PS_BVULE] = "bvule",
     [PS_BVSUB] = "bvsub", [PS_BVSLT] = "bvslt", [PS_BVSLE] = "bvsle",
     [PS_IADD] = "+", [PS_IMUL] = "*", [PS_ISUB] = "-", [PS_ILT] = "<", [PS_ILE] = "<=",
     [PS_EQ] = "=", [PS_AND] = "and", [PS_OR] = "or", [PS_NOT] = "not", [PS_IMP] = "=>",
@@ -987,6 +987,13 @@ int prove_selftest(void)
         /* ite: min(u, v) <=u u; with the arms swapped it is max, which is not (the printer or evaluator swapping arms is the mutant) */
         expect(&failures, "ite(u <u v, u, v) <=u u", ps_valid(s, &ps, NULL, 0, ule(&ps, ps_ite(&ps, ult(&ps, u, v), u, v), u), 0), PS_VALID);
         expect(&failures, "ite(u <u v, v, u) <=u u", ps_valid(s, &ps, NULL, 0, ule(&ps, ps_ite(&ps, ult(&ps, u, v), v, u), u), 0), PS_INVALID);
+        /* shifts: left is doubling, the logical right never grows, the arithmetic right keeps the sign, and a count of w is 0 or the sign */
+        expect(&failures, "u << 1 == u + u", ps_valid(s, &ps, NULL, 0, ps_op(&ps, PS_EQ, ps_op(&ps, PS_BVSHL, u, one32), ps_op(&ps, PS_BVADD, u, u)), 0), PS_VALID);
+        expect(&failures, "u >>l 1 <=u u", ps_valid(s, &ps, NULL, 0, ule(&ps, ps_op(&ps, PS_BVLSHR, u, one32), u), 0), PS_VALID);
+        expect(&failures, "u >>l 1 == u >>a 1", ps_valid(s, &ps, NULL, 0, ps_op(&ps, PS_EQ, ps_op(&ps, PS_BVLSHR, u, one32), ps_op(&ps, PS_BVASHR, u, one32)), 0), PS_INVALID);
+        h[0] = ps_op(&ps, PS_BVSLT, u, z32);
+        expect(&failures, "u <s 0 means u >>a 31 == -1", ps_valid(s, &ps, h, 1, ps_op(&ps, PS_EQ, ps_op(&ps, PS_BVASHR, u, ps_bvc(&ps, 32, 31)), max32), 0), PS_VALID);
+        expect(&failures, "u << 32 == 0", ps_valid(s, &ps, NULL, 0, ps_op(&ps, PS_EQ, ps_op(&ps, PS_BVSHL, u, ps_bvc(&ps, 32, 32)), z32), 0), PS_VALID);
         /* signed order is not unsigned order (a signed compare read as unsigned is the mutant) */
         expect(&failures, "u <s 0 is satisfiable", ps_valid(s, &ps, NULL, 0, ps_op(&ps, PS_NOT, ps_op(&ps, PS_BVSLT, u, z32), 0), 0), PS_INVALID);
         expect(&failures, "u <u 0 is never", ps_valid(s, &ps, NULL, 0, ps_op(&ps, PS_NOT, ult(&ps, u, z32), 0), 0), PS_VALID);
