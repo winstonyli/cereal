@@ -1,0 +1,4 @@
+quot: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  div_zero_bad.c:4:14  not proved (sat)       divisor
+quot: 0 proved, 1 not proved, 0 unsupported
+exit 1

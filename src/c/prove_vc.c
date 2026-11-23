@@ -478,6 +478,21 @@ static Val ev_shift(Ctx *x, St *s, const TNode *t, Val a, Val b)
     return mkv(V_BV, op2(x, t->pun == P_SHL ? PS_BVSHL : sg ? PS_BVASHR : PS_BVLSHR, a.t, cnt), w, sg);
 }
 
+/* a / b and a % b: the divisor owes `b != 0`.  INT_MIN / -1 (and % -1) is UB in C17 but wraps here, under the banner's "no
+ * signed arithmetic overflows"; the quotient truncates toward zero and the remainder has a's sign, as the solver's signed ones. */
+static Val ev_div(Ctx *x, St *s, const TNode *t, Val a, Val b)
+{
+    unsigned w;
+    bool sg;
+    a = bv(x, a);
+    b = bv(x, b);
+    if (!int_ty(x, t->ty, &w, &sg) || a.w != w || b.w != w)
+        return unsup(x, "a division of a mixed or unsupported width");
+    if (ps_at(&x->ps, b.t)->op != PS_BVC || !ps_at(&x->ps, b.t)->k)
+        check(x, s, t->loc, "divisor", notq(x, op2(x, PS_EQ, b.t, ps_bvc(&x->ps, w, 0))));
+    return mkv(V_BV, op2(x, t->pun == P_SLASH ? (sg ? PS_BVSDIV : PS_BVUDIV) : sg ? PS_BVSREM : PS_BVUREM, a.t, b.t), w, sg);
+}
+
 static Val ev_cmp(Ctx *x, int pun, Val a, Val b)
 {
     bool sg;
@@ -657,14 +672,14 @@ static Val ev(Ctx *x, St *s, uint32_t n)
     }
     case TO_BINOP: {
         Val a, b;
-        bool sh = t->pun == P_SHL || t->pun == P_SHR;
-        if (!sh && t->pun != P_PLUS && t->pun != P_MINUS && t->pun != P_STAR && t->pun != P_AMP && t->pun != P_PIPE && t->pun != P_CARET)
+        bool sh = t->pun == P_SHL || t->pun == P_SHR, dv = t->pun == P_SLASH || t->pun == P_PERCENT;
+        if (!sh && !dv && t->pun != P_PLUS && t->pun != P_MINUS && t->pun != P_STAR && t->pun != P_AMP && t->pun != P_PIPE && t->pun != P_CARET)
             return unsup(x, "the operator %s", punct_spelling[t->pun]);
-        if (sh && x->inspec)
+        if ((sh || dv) && x->inspec)
             return unsup(x, "the operator %s", punct_spelling[t->pun]);
         a = ev(x, s, kid(L, n, 0));
         b = ev(x, s, kid(L, n, 1));
-        return sh ? ev_shift(x, s, t, a, b) : ev_arith(x, t->pun, a, b, t->ty);
+        return sh ? ev_shift(x, s, t, a, b) : dv ? ev_div(x, s, t, a, b) : ev_arith(x, t->pun, a, b, t->ty);
     }
     case TO_CMP: {
         Val a = ev(x, s, kid(L, n, 0)), b = ev(x, s, kid(L, n, 1));

@@ -1,0 +1,2 @@
+f: unsupported: the operator /
+exit 1

@@ -1,0 +1,4 @@
+trunc_rem: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  div_signed_bad.c:4:1  not proved (sat)       ensures
+trunc_rem: 0 proved, 1 not proved, 0 unsupported
+exit 1

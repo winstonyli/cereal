@@ -23,7 +23,8 @@ enum {
     PS_BVADD, PS_BVMUL, PS_BVAND, PS_BVOR, PS_BVXOR, PS_BVULT, PS_BVULE,
     PS_BVSHL, PS_BVLSHR, PS_BVASHR,     /* a shifted by b, both w bits; a count of w or more gives 0 (the arithmetic one: the sign) */
     PS_BVSUB, PS_BVSLT, PS_BVSLE,
-    PS_RESIZE,                          /* a: the operand; k: target width, | PS_SIGNED to sign-extend (truncates when narrower) */
+    PS_BVUDIV, PS_BVSDIV, PS_BVUREM, PS_BVSREM,     /* a / b and a % b, both w bits; C's truncating signed ones (a % b has a's sign); a zero b is the solver's (all ones; a), which the code owes against */
+    PS_RESIZE,                         /* a: the operand; k: target width, | PS_SIGNED to sign-extend (truncates when narrower) */
     PS_IADD, PS_IMUL, PS_ISUB, PS_ILT, PS_ILE,
     PS_EQ, PS_AND, PS_OR, PS_NOT, PS_IMP,
     PS_SEL, PS_STORE,                   /* array a, index b [, element c] */

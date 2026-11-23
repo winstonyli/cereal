@@ -1,6 +1,6 @@
 /* prove_fuzz.c - differential soundness check of the prover's solver tiers (docs/NARROW_INT_PLAN.md).
  *
- * Random goals over two 8-bit variables (terms of 8 and 16 bits: add, sub, mul, and, or, xor, shifts, ite, resize, signed and unsigned compares) are
+ * Random goals over two 8-bit variables (terms of 8 and 16 bits: add, sub, mul, and, or, xor, shifts, division, ite, resize, signed and unsigned compares) are
  * decided by brute force over all 65536 assignments and by the tiers.  Bit-vectors are exact, so ps_valid must agree with
  * the brute force in both directions (that checks the evaluator below; a goal with exact Int atoms over bit-vector readings,
  * PS_B2I, may be `unknown` there: the exact tier does not read them); the Int tier and ps_prove may say VALID only when
@@ -30,7 +30,7 @@ static PsT gen_bv(Fz *f, unsigned w, int depth)
 {
     static const uint64_t consts[] = {0, 1, 2, 3, 7, 8, 15, 16, 31, 100, 127, 128, 129, 200, 254, 255};
     Ps *ps = f->ps;
-    unsigned r = (unsigned)(rnd(f) % 16);
+    unsigned r = (unsigned)(rnd(f) % 20);
     if (depth == 0 || r < 3) {
         if (w == 8 && r % 2) return rnd(f) & 1 ? f->x : f->y;
         if (w == 16 && r % 2) return ps_resize(ps, rnd(f) & 1 ? f->x : f->y, 16, rnd(f) & 1);
@@ -41,6 +41,10 @@ static PsT gen_bv(Fz *f, unsigned w, int depth)
     if (r == 12) {                      /* a condition inline: ite(a <u b, c, d) */
         PsT l = gen_bv(f, w, depth - 1), m = gen_bv(f, w, depth - 1), t = gen_bv(f, w, depth - 1), e = gen_bv(f, w, depth - 1);
         return ps_ite(ps, ps_op(ps, rnd(f) & 1 ? PS_BVULT : PS_BVSLT, l, m), t, e);
+    }
+    if (r > 15 && w == 8) {             /* a division by any term (a zero divisor is the solver's: all ones, or the dividend); 8 bits only, as 16-bit ones nested make z3 take minutes */
+        PsT l = gen_bv(f, w, depth - 1), m = gen_bv(f, w, depth - 1);
+        return ps_op(ps, r == 16 ? PS_BVUDIV : r == 17 ? PS_BVSDIV : r == 18 ? PS_BVUREM : PS_BVSREM, l, m);
     }
     if (r > 12) {                       /* a shift by any term (a count of w or more is the solver's: 0, or the sign) */
         PsT l = gen_bv(f, w, depth - 1), m = gen_bv(f, w, depth - 1);
@@ -118,6 +122,16 @@ static uint64_t eval(const Ps *ps, PsT t, uint64_t x, uint64_t y)
     case PS_BVSHL: return b >= w ? 0 : (a << b) & mask(w);
     case PS_BVLSHR: return b >= w ? 0 : a >> b;
     case PS_BVASHR: return (uint64_t)(sgn(a, w) >> (b >= w ? w - 1 : b)) & mask(w);
+    case PS_BVUDIV: return b ? a / b : mask(w);
+    case PS_BVUREM: return b ? a % b : a;
+    case PS_BVSDIV: {
+        int64_t sa = sgn(a, w), sb = sgn(b, w);
+        return (uint64_t)(sb ? sa / sb : sa < 0 ? 1 : -1) & mask(w);
+    }
+    case PS_BVSREM: {
+        int64_t sa = sgn(a, w), sb = sgn(b, w);
+        return (uint64_t)(sb ? sa % sb : sa) & mask(w);
+    }
     case PS_BVULT: return a < b;
     case PS_BVULE: return a <= b;
     case PS_BVSLT: return sgn(a, ps_at(ps, n->a)->w) < sgn(b, ps_at(ps, n->a)->w);
@@ -185,7 +199,7 @@ int prove_fuzz(PsSolver *s, unsigned n, uint64_t seed)
         r = ps_prove(s, &ps, h, nh, goal, 1000000);
         if (r == PS_VALID && !truth) { report(&ps, "ps_prove", h, nh, goal, r, truth); failures++; }
     }
-    if (n >= 100 && (valid < n / 20 || int_valid < n / 80)) {      /* the generator must reach valid goals, or the check is empty (ite and shifts have no Int image, so few goals reach it) */
+    if (n >= 100 && (valid < n / 20 || int_valid < n / 160)) {     /* the generator must reach valid goals, or the check is empty (ite, shifts and division have no Int image, so few goals reach it) */
         fprintf(stderr, "prove fuzz: of %u goals only %u are valid and the Int tier proved %u\n", n, valid, int_valid);
         failures++;
     }

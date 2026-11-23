@@ -44,7 +44,8 @@ PsT ps_op(Ps *ps, int op, PsT a, PsT b)
     int sort = PS_BOOL;
     unsigned w = 0;
     switch (op) {
-    case PS_BVADD: case PS_BVMUL: case PS_BVAND: case PS_BVOR: case PS_BVXOR: case PS_BVSUB: case PS_BVSHL: case PS_BVLSHR: case PS_BVASHR: sort = PS_BV; w = ps_at(ps, a)->w; break;
+    case PS_BVADD: case PS_BVMUL: case PS_BVAND: case PS_BVOR: case PS_BVXOR: case PS_BVSUB: case PS_BVSHL: case PS_BVLSHR: case PS_BVASHR:
+    case PS_BVUDIV: case PS_BVSDIV: case PS_BVUREM: case PS_BVSREM: sort = PS_BV; w = ps_at(ps, a)->w; break;
     case PS_IADD: case PS_IMUL: case PS_ISUB: sort = PS_INT; break;
     case PS_SEL: sort = PS_BV; w = ps_at(ps, a)->w; break;      /* the array's element width */
     default: break;
@@ -326,6 +327,7 @@ static PsT img_fm(PsImg *c, PsT t)
 static const char *const op_name[] = {
     [PS_BVADD] = "bvadd", [PS_BVMUL] = "bvmul", [PS_BVAND] = "bvand", [PS_BVOR] = "bvor", [PS_BVXOR] = "bvxor", [PS_BVSHL] = "bvshl", [PS_BVLSHR] = "bvlshr", [PS_BVASHR] = "bvashr", [PS_BVULT] = "bvult", [PS_BVULE] = "bvule",
     [PS_BVSUB] = "bvsub", [PS_BVSLT] = "bvslt", [PS_BVSLE] = "bvsle",
+    [PS_BVUDIV] = "bvudiv", [PS_BVSDIV] = "bvsdiv", [PS_BVUREM] = "bvurem", [PS_BVSREM] = "bvsrem",
     [PS_IADD] = "+", [PS_IMUL] = "*", [PS_ISUB] = "-", [PS_ILT] = "<", [PS_ILE] = "<=",
     [PS_EQ] = "=", [PS_AND] = "and", [PS_OR] = "or", [PS_NOT] = "not", [PS_IMP] = "=>",
     [PS_SEL] = "select", [PS_STORE] = "store", [PS_ITE] = "ite"
@@ -994,6 +996,19 @@ int prove_selftest(void)
         h[0] = ps_op(&ps, PS_BVSLT, u, z32);
         expect(&failures, "u <s 0 means u >>a 31 == -1", ps_valid(s, &ps, h, 1, ps_op(&ps, PS_EQ, ps_op(&ps, PS_BVASHR, u, ps_bvc(&ps, 32, 31)), max32), 0), PS_VALID);
         expect(&failures, "u << 32 == 0", ps_valid(s, &ps, NULL, 0, ps_op(&ps, PS_EQ, ps_op(&ps, PS_BVSHL, u, ps_bvc(&ps, 32, 32)), z32), 0), PS_VALID);
+        /* division (kept to constant divisors: z3 does not settle a 32-bit variable one in a minute): a power of two divides as a shift and
+         * its remainder is a mask, signed ones truncate toward zero (the remainder takes the dividend's sign), and a zero divisor is the solver's (all ones; the dividend), which the code owes against */
+        expect(&failures, "u %u 8 == u & 7", ps_valid(s, &ps, NULL, 0, ps_op(&ps, PS_EQ,
+               ps_op(&ps, PS_BVUREM, u, ps_bvc(&ps, 32, 8)), ps_op(&ps, PS_BVAND, u, ps_bvc(&ps, 32, 7))), 0), PS_VALID);
+        expect(&failures, "u %s 8 <=s 0 is not valid", ps_valid(s, &ps, NULL, 0, ps_op(&ps, PS_BVSLE,
+               ps_op(&ps, PS_BVSREM, u, ps_bvc(&ps, 32, 8)), z32), 0), PS_INVALID);
+        expect(&failures, "u /u 4 == u >>l 2", ps_valid(s, &ps, NULL, 0, ps_op(&ps, PS_EQ,
+               ps_op(&ps, PS_BVUDIV, u, ps_bvc(&ps, 32, 4)), ps_op(&ps, PS_BVLSHR, u, ps_bvc(&ps, 32, 2))), 0), PS_VALID);
+        expect(&failures, "u /s 2 == u /u 2 is not valid", ps_valid(s, &ps, NULL, 0, ps_op(&ps, PS_EQ,
+               ps_op(&ps, PS_BVSDIV, u, ps_bvc(&ps, 32, 2)), ps_op(&ps, PS_BVUDIV, u, ps_bvc(&ps, 32, 2))), 0), PS_INVALID);
+        expect(&failures, "-7 %s 2 == -1", ps_valid(s, &ps, NULL, 0, ps_op(&ps, PS_EQ,
+               ps_op(&ps, PS_BVSREM, ps_bvc(&ps, 32, 0xfffffff9u), ps_bvc(&ps, 32, 2)), max32), 0), PS_VALID);
+        expect(&failures, "u /u 0 == all ones", ps_valid(s, &ps, NULL, 0, ps_op(&ps, PS_EQ, ps_op(&ps, PS_BVUDIV, u, z32), max32), 0), PS_VALID);
         /* signed order is not unsigned order (a signed compare read as unsigned is the mutant) */
         expect(&failures, "u <s 0 is satisfiable", ps_valid(s, &ps, NULL, 0, ps_op(&ps, PS_NOT, ps_op(&ps, PS_BVSLT, u, z32), 0), 0), PS_INVALID);
         expect(&failures, "u <u 0 is never", ps_valid(s, &ps, NULL, 0, ps_op(&ps, PS_NOT, ult(&ps, u, z32), 0), 0), PS_VALID);

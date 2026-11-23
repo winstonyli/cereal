@@ -1,0 +1,7 @@
+trunc_div: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  div_signed.c:4:1  proved                 ensures
+trunc_div: 1 proved, 0 not proved, 0 unsupported
+trunc_rem: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  div_signed.c:11:1  proved                 ensures
+trunc_rem: 1 proved, 0 not proved, 0 unsupported
+exit 0

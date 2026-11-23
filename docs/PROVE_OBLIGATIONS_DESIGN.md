@@ -22,7 +22,7 @@ A function is analysed only if every statement and expression in it is in the su
 
 - Parameters: integers of 8 to 64 bits (signed or unsigned, `_Bool`), and pointers to such integers. Each pointer parameter is its own allocation (v1). **A parameter is never assigned**, so a spec and the code see its entry value.
 - Locals: integer scalars of those types, no address taken, assigned by `=`, `++`, `--`, compound assignment of `+ - *`. No pointer locals.
-- Expressions: `+ - * & | ^ ~ << >>` (bitwise and shifts: bit-vector tier only, no Int image; refused inside a spec; a shift count is owed `< W`, W the promoted left width, judged at the count's own width), comparisons, `! && ||`, casts between integer types, constants, `?:`, `&&`, `||` and comparisons in value position (a slot per lowered register; a comparison is `ite(c, 1, 0)`, exact tier only; refused in a spec), and `p[i]` / `*(p + i)` where the pointer is a parameter plus an integer, consumed directly by a load or store. Anything else (`/ %`, floats, calls, structs, `&x`, `p - q`, a pointer that is stored, compared or passed, function pointers, `switch`, `goto` outside a loop's own jumps) is unsupported with the node's op named. None of those is needed by the copy loop; each is a separate rule.
+- Expressions: `+ - * & | ^ ~ << >> / %` (bitwise, shifts and division: bit-vector tier only, no Int image; refused inside a spec; a shift count is owed `< W`, W the promoted left width, judged at the count's own width; a divisor is owed `!= 0`, truncating as C, remainder with the dividend's sign), comparisons, `! && ||`, casts between integer types, constants, `?:`, `&&`, `||` and comparisons in value position (a slot per lowered register; a comparison is `ite(c, 1, 0)`, exact tier only; refused in a spec), and `p[i]` / `*(p + i)` where the pointer is a parameter plus an integer, consumed directly by a load or store. Anything else (floats, calls, structs, `&x`, `p - q`, a pointer that is stored, compared or passed, function pointers, `switch`, `goto` outside a loop's own jumps) is unsupported with the node's op named. None of those is needed by the copy loop; each is a separate rule.
 - Control: `if`, `while`, `do`, `for`, `break`, `continue`, `return`.
 - Specs: C expressions over parameters and locals in the subset above, `return` (an `ensures` only), `$len(p)` of a pointer parameter, and a slice equality `p[lo:hi] == q[lo2:hi2]` (or `!=`; the other operand must itself be a slice, else unsupported). No load `p[i]` in a spec (a spec's loads have no uniform meaning under `!`, `||` and `==>`; slices carry their own bounds, section 3). Spec `+` and `-` are allowed only on operands of at most 32 bits, at most three operators deep, and are computed exactly (each operand widened to a signed 64-bit value first, so an unsigned `a - b` may be negative; a spec operation is accepted when its value range (`ps_range`) fits signed 64 bits, so `r * c` over two `int`s is a signed 64-bit value, and a result that may pass it, a 64-bit operand included, is an exact Int the Int tier alone proves; docs/NARROW_INT_PLAN.md "As built"). A pointer-valued `return p` in the code is accepted and its value unconstrained: `return` in an `ensures` is integer-only. Slices over different element types are unsupported. Comparisons in a spec follow the C conversions, as in code.
 
@@ -66,7 +66,7 @@ Status: `proved`; `not proved (sat)` (a counterexample exists in the abstraction
 
 New tests in `tests/prove/` (need z3; run by `tests/run.sh` only when z3 is on `PATH`, like `selftest prove`). Goldens:
 
-(Built 2026-11-15 as slice 4a, see section 7; items 5 to 7 are built as `mixed_sign`, `loop_while`, `loop_do`, `loop_continue`, `loop_badentry`, `unsup_div`, `unsup_call`, `unsup_addr` and `ternary_max` (`unsup_ternary` until v1, 2026-11-23); a `signed char` index and a negative slice bound are built as `schar_index`, `schar_index_ok`, `slice_negbound` and `slice_negbound_ok`.)
+(Built 2026-11-15 as slice 4a, see section 7; items 5 to 7 are built as `mixed_sign`, `loop_while`, `loop_do`, `loop_continue`, `loop_badentry`, `div_idx`, `div_zero`, `div_signed` (each with a `_bad`, replacing `unsup_div`, 2026-11-23), `unsup_call`, `unsup_addr` and `ternary_max` (`unsup_ternary` until v1, 2026-11-23); a `signed char` index and a negative slice bound are built as `schar_index`, `schar_index_ok`, `slice_negbound` and `slice_negbound_ok`.)
 
 All of 1 to 4 use `size_t i, n` (unsigned: a signed `i` admits negatives under a bare `i <= n`; item 5 covers signed).
 1. `copy_ok`: `char *copy(char *dst, const char *src, size_t n)` with `requires n <= $len(dst) && n <= $len(src)`, `invariant i <= n && dst[0:i] == src[0:i]`, `ensures dst[0:n] == src[0:n]`, `return dst`: all proved. Also a variant over `int *` (4-byte elements), where the risk in section 3 shows if it is real.
@@ -75,7 +75,7 @@ All of 1 to 4 use `size_t i, n` (unsigned: a signed `i` admits negatives under a
 4. `copy_weak`: `invariant i <= n` only: the `ensures` is not proved, the bounds `proved`.
 5. `mixed_sign`: an `int i` against `unsigned long n` loop with `invariant 0 <= i && i <= n` (a sign extension decides a bound), a `signed char` index (negative means out of bounds), and a slice with an `int` bound that can be negative.
 6. `loops`: `while`, `do`, `for(;;)` and a `continue` (two back edges) each with an invariant: heads found, goals present.
-7. `unsup_*`: one function per excluded construct (`/`, a call, `&x`, `p - q`, a pointer local, an assigned parameter, a load in a spec, 64-bit spec arithmetic) with its reason line, and exit status 1.
+7. `unsup_*`: one function per excluded construct (`/` in a spec, a call, `&x`, `p - q`, a pointer local, an assigned parameter, a load in a spec, 64-bit spec arithmetic) with its reason line, and exit status 1.
 8. `tests/cfg/spec_result`: golden for section 4 (the old "unsupported" golden is regenerated), and a `--verify-cfg` plus x86 run on a function with all three new ops (no consumer walks a spec's kids).
 9. `prove_selftest` cases for each new term op (section 7).
 
@@ -135,8 +135,8 @@ My calls (change on a word): distinctness of pointer parameters is an assumption
 - Path joins (state merging with `ite`): trigger a function over 256 paths in a region.
 - Pointer parameters that alias: trigger stage 6 (the object table) or a function whose proof depends on distinctness.
 - a conversion of a spec value beyond signed 64 bits (such arithmetic is exact Int, `PS_B2I`, proved by the Int tier alone; `PARKED.md`, `docs/NARROW_INT_PLAN.md` "As built").
-- Signed-overflow and one-past-pointer goals: trigger the integer and pointer rules (`SPECS.md` UB list). A signed `<<` of a negative or unrepresentable value is in the same class: UB in C17, wrapped here, under the banner.
-- Division (PARKED.md), pointer locals and walks (`pcopy`), calls, loads in specs: each waits for its own rule (calls: contracts at call sites).
+- Signed-overflow and one-past-pointer goals: trigger the integer and pointer rules (`SPECS.md` UB list). A signed `<<` of a negative or unrepresentable value is in the same class: UB in C17, wrapped here, under the banner; so is `INT_MIN / -1` and `INT_MIN % -1` (the solver's signed division wraps them).
+- Pointer locals and walks (`pcopy`), calls, loads in specs: each waits for its own rule (calls: contracts at call sites).
 - Counterexample models and replay: stage 5. Inference (Houdini T1-T5): stage 4.
 
 ## 11. Review log
