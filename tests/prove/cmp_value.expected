@@ -1,0 +1,10 @@
+lt: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  cmp_value.c:5:1  proved                 ensures
+lt: 1 proved, 0 not proved, 0 unsupported
+either: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  cmp_value.c:12:1  proved                 ensures
+either: 1 proved, 0 not proved, 0 unsupported
+order: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  cmp_value.c:18:1  proved                 ensures
+order: 1 proved, 0 not proved, 0 unsupported
+exit 0

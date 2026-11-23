@@ -17,7 +17,7 @@ First refusal reason per function (top of the list):
 | 461 | binary `&` (bit and); with `\|` 60, `^` 40, `~` 7: 568 bitwise | none |
 | 344 | a load of a field | chunk heap |
 | 194 | a store to a reg | none |
-| 178 | a comparison or pointer used as a value | `PARKED.md` `?:` row |
+| 178 | a comparison or pointer used as a value | built (v1, 2026-11-23); the PARKED `?:` row keeps the spec and pointer cases |
 | 126 | a call | none |
 | 104 | a switch, computed goto or open block | none |
 

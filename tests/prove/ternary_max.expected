@@ -1,0 +1,4 @@
+pick: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ternary_max.c:4:1  proved                 ensures
+pick: 1 proved, 0 not proved, 0 unsupported
+exit 0

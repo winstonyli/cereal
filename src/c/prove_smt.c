@@ -56,6 +56,7 @@ PsT ps_resize(Ps *ps, PsT a, unsigned w, bool sign) { return mk(ps, PS_RESIZE, P
 PsT ps_b2i(Ps *ps, PsT a, bool sign) { return mk(ps, PS_B2I, PS_INT, 0, a, 0, 0, sign ? PS_SIGNED : 0); }
 PsT ps_store(Ps *ps, PsT arr, PsT idx, PsT val) { return mk(ps, PS_STORE, PS_ARR, ps_at(ps, arr)->w, arr, idx, val, 0); }
 PsT ps_forall(Ps *ps, PsT var, PsT body) { return mk(ps, PS_FORALL, PS_BOOL, 0, var, body, 0, 0); }
+PsT ps_ite(Ps *ps, PsT c, PsT a, PsT b) { return mk(ps, PS_ITE, PS_BV, ps_at(ps, a)->w, c, a, b, 0); }
 
 PsT ps_subst(Ps *ps, PsT t, PsT var, PsT repl)
 {
@@ -327,7 +328,7 @@ static const char *const op_name[] = {
     [PS_BVSUB] = "bvsub", [PS_BVSLT] = "bvslt", [PS_BVSLE] = "bvsle",
     [PS_IADD] = "+", [PS_IMUL] = "*", [PS_ISUB] = "-", [PS_ILT] = "<", [PS_ILE] = "<=",
     [PS_EQ] = "=", [PS_AND] = "and", [PS_OR] = "or", [PS_NOT] = "not", [PS_IMP] = "=>",
-    [PS_SEL] = "select", [PS_STORE] = "store"
+    [PS_SEL] = "select", [PS_STORE] = "store", [PS_ITE] = "ite"
 };
 
 static void put_sort(StrBuf *sb, int sort, unsigned w)
@@ -983,6 +984,9 @@ int prove_selftest(void)
         expect(&failures, "32-bit u < u + 1 below the top", ps_valid(s, &ps, h, 1, k, 0), PS_VALID);
         expect(&failures, "(u - v) + v == u", ps_valid(s, &ps, NULL, 0,
                ps_op(&ps, PS_EQ, ps_op(&ps, PS_BVADD, ps_op(&ps, PS_BVSUB, u, v), v), u), 0), PS_VALID);
+        /* ite: min(u, v) <=u u; with the arms swapped it is max, which is not (the printer or evaluator swapping arms is the mutant) */
+        expect(&failures, "ite(u <u v, u, v) <=u u", ps_valid(s, &ps, NULL, 0, ule(&ps, ps_ite(&ps, ult(&ps, u, v), u, v), u), 0), PS_VALID);
+        expect(&failures, "ite(u <u v, v, u) <=u u", ps_valid(s, &ps, NULL, 0, ule(&ps, ps_ite(&ps, ult(&ps, u, v), v, u), u), 0), PS_INVALID);
         /* signed order is not unsigned order (a signed compare read as unsigned is the mutant) */
         expect(&failures, "u <s 0 is satisfiable", ps_valid(s, &ps, NULL, 0, ps_op(&ps, PS_NOT, ps_op(&ps, PS_BVSLT, u, z32), 0), 0), PS_INVALID);
         expect(&failures, "u <u 0 is never", ps_valid(s, &ps, NULL, 0, ps_op(&ps, PS_NOT, ult(&ps, u, z32), 0), 0), PS_VALID);

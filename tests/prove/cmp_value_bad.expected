@@ -1,0 +1,7 @@
+lt: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  cmp_value_bad.c:4:1  not proved (sat)       ensures
+lt: 0 proved, 1 not proved, 0 unsupported
+order: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  cmp_value_bad.c:11:1  not proved (sat)       ensures
+order: 0 proved, 1 not proved, 0 unsupported
+exit 1

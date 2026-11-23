@@ -25,7 +25,8 @@ typedef struct Val {
     PsT t;                  /* V_PTR: the offset in elements, 64 bits; V_INT: an Int term (a spec value that left 64 bits) */
 } Val;
 
-typedef struct Slot { uint32_t sym; uint8_t w; bool sgn, param; } Slot;
+/* a local or parameter (sym), or a virtual register of the lowering (reg: sym is the register number) */
+typedef struct Slot { uint32_t sym; uint8_t w; bool sgn, param, reg; } Slot;
 typedef struct Alloc { uint32_t sym; uint8_t w; bool sgn, stored; PsT len, mem0; } Alloc;
 
 typedef struct St {
@@ -61,7 +62,6 @@ typedef struct Ctx {
     VEC(PsT) base;
     unsigned cur, npaths, nfresh;
     bool inspec;
-    int cdepth;
     Val ret;
     unsigned proved, bad;       /* the report's counts (in Ctx: prove_func's locals would be clobbered by longjmp) */
 } Ctx;
@@ -138,11 +138,11 @@ static bool int_ty(Ctx *x, TypeId t, unsigned *w, bool *sgn)
     return true;
 }
 
-static int slot_of(Ctx *x, uint32_t sym)
+static int slot_of(Ctx *x, uint32_t sym, bool reg)
 {
     size_t i;
     for (i = 0; i < x->sl.len; i++)
-        if (x->sl.data[i].sym == sym)
+        if (x->sl.data[i].sym == sym && x->sl.data[i].reg == reg)
             return (int)i;
     return -1;
 }
@@ -192,7 +192,17 @@ static void scan_syms(Ctx *x)
         bool isdecl = false;
         unsigned w;
         bool sg;
-        if (t->op != TO_SYM || slot_of(x, t->sym) >= 0 || alloc_of_sym(x, t->sym) >= 0)
+        if (t->op == TO_REG && slot_of(x, (uint32_t)t->val, true) < 0) {      /* a register the lowering made: an integer slot */
+            Slot sl;
+            if (!int_ty(x, t->ty, &w, &sg)) {
+                vec_free(&decl);
+                unsup(x, "a register of a type outside the subset");
+            }
+            sl.sym = (uint32_t)t->val; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = false; sl.reg = true;
+            vec_push(&x->sl, sl);
+            continue;
+        }
+        if (t->op != TO_SYM || slot_of(x, t->sym, false) >= 0 || alloc_of_sym(x, t->sym) >= 0)
             continue;
         s = csym(c, t->sym);
         if (!(t->sym & SYM_LOCAL) || s->kind != CS_OBJ || s->sc == SC_STATIC || s->sc == SC_EXTERN) {
@@ -216,7 +226,7 @@ static void scan_syms(Ctx *x)
             vec_push(&x->al, a);
         } else if (int_ty(x, t->ty, &w, &sg)) {
             Slot sl;
-            sl.sym = t->sym; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = !isdecl;
+            sl.sym = t->sym; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = !isdecl; sl.reg = false;
             vec_push(&x->sl, sl);
         } else {
             vec_free(&decl);
@@ -247,6 +257,8 @@ static St *st_init(Ctx *x, unsigned rg)
         const Slot *sl = &x->sl.data[i];
         if (sl->param)
             snprintf(nm, sizeof nm, "p%zu_%.14s", i, sym_name(x, sl->sym));
+        else if (sl->reg)
+            snprintf(nm, sizeof nm, "t%zu_r%u", i, rg);
         else
             snprintf(nm, sizeof nm, "v%zu_%.14s_r%u", i, sym_name(x, sl->sym), rg);
         s->loc[i] = ps_var(&x->ps, nm, PS_BV, sl->w);
@@ -319,9 +331,21 @@ static Val bv(Ctx *x, Val v)
 {
     if (v.k == V_INT)
         return unsup(x, "an exact spec value beyond 64 bits where a bit-vector is expected");
+    if (v.k == V_BOOL && v.w && !x->inspec)     /* a comparison used as a value: 1 or 0 at its C type */
+        return mkv(V_BV, ps_ite(&x->ps, v.t, ps_bvc(&x->ps, v.w, 1), ps_bvc(&x->ps, v.w, 0)), v.w, v.sgn);
     if (v.k != V_BV)
         return unsup(x, "a comparison or pointer used as a value");
     return v;
+}
+
+/* A condition result, typed as the node it came from (int for a comparison, _Bool for a cast), so bv() can read it as a number. */
+static Val boolv(Ctx *x, TypeId ty, PsT c)
+{
+    unsigned w;
+    bool sg;
+    if (!int_ty(x, ty, &w, &sg))
+        return mkv(V_BOOL, c, 0, false);
+    return mkv(V_BOOL, c, w, sg);
 }
 
 /* A spec number (a bit-vector Val or an exact Int one) as an Int term: the value its bits mean. */
@@ -470,8 +494,12 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
 {
     uint32_t lv = kid(x->L, n, 0);
     const TNode *t = nd(x->L, lv);
+    if (t->op == TO_REG) {
+        int i = slot_of(x, (uint32_t)t->val, true);
+        return mkv(V_BV, s->loc[i], x->sl.data[i].w, x->sl.data[i].sgn);
+    }
     if (t->op == TO_SYM) {
-        int i = slot_of(x, t->sym), a;
+        int i = slot_of(x, t->sym, false), a;
         if (i >= 0)
             return mkv(V_BV, s->loc[i], x->sl.data[i].w, x->sl.data[i].sgn);
         a = alloc_of_sym(x, t->sym);
@@ -501,10 +529,17 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
     uint32_t lv = kid(x->L, n, 0);
     const TNode *t = nd(x->L, lv);
     Val v = bv(x, ev(x, s, kid(x->L, n, 1)));
-    if (x->cdepth)
-        return unsup(x, "a store under && or ||");
+    if (x->inspec)
+        return unsup(x, "an assignment in a spec");
+    if (t->op == TO_REG) {
+        int i = slot_of(x, (uint32_t)t->val, true);
+        if (v.w != x->sl.data[i].w)
+            return unsup(x, "a store of another width");
+        s->loc[i] = v.t;
+        return v;
+    }
     if (t->op == TO_SYM) {
-        int i = slot_of(x, t->sym);
+        int i = slot_of(x, t->sym, false);
         if (i < 0 || x->sl.data[i].param)
             return unsup(x, "an assignment to a parameter or a pointer");
         if (v.w != x->sl.data[i].w)
@@ -541,7 +576,7 @@ static Val ev(Ctx *x, St *s, uint32_t n)
     case TO_POST: {
         const TNode *st = nd(L, kid(L, n, 0)), *lv;
         int i;
-        if (st->op != TO_STORE || (lv = nd(L, kid_at(L, kid(L, n, 0), 0)))->op != TO_SYM || (i = slot_of(x, lv->sym)) < 0)
+        if (st->op != TO_STORE || (lv = nd(L, kid_at(L, kid(L, n, 0), 0)))->op != TO_SYM || (i = slot_of(x, lv->sym, false)) < 0)
             return unsup(x, "a post-increment of something but a local");
         {
             Val old = mkv(V_BV, s->loc[i], x->sl.data[i].w, x->sl.data[i].sgn);
@@ -552,7 +587,7 @@ static Val ev(Ctx *x, St *s, uint32_t n)
     case TO_CAST: {
         Val a = ev(x, s, kid(L, n, 0));
         if (tkind(x->c, t->ty) == TY_BOOL)
-            return mkv(V_BOOL, cnd(x, a), 0, false);
+            return boolv(x, t->ty, cnd(x, a));
         if (is_ptr(x->c, t->ty)) {
             if (a.k != V_PTR)
                 return unsup(x, "a cast to a pointer");
@@ -572,7 +607,7 @@ static Val ev(Ctx *x, St *s, uint32_t n)
     case TO_UNOP: {
         Val a = ev(x, s, kid(L, n, 0));
         if (t->pun == P_BANG)
-            return mkv(V_BOOL, notq(x, cnd(x, a)), 0, false);
+            return boolv(x, t->ty, notq(x, cnd(x, a)));
         if (x->inspec && a.k == V_INT) {
             if (t->pun == P_PLUS)
                 return a;
@@ -613,17 +648,12 @@ static Val ev(Ctx *x, St *s, uint32_t n)
         Val a = ev(x, s, kid(L, n, 0)), b = ev(x, s, kid(L, n, 1));
         if (a.k == V_PTR || b.k == V_PTR)
             return unsup(x, "a pointer comparison");
-        return ev_cmp(x, t->pun, a, b);
+        a = ev_cmp(x, t->pun, a, b);
+        return boolv(x, t->ty, a.t);
     }
-    case TO_LOGAND: case TO_LOGOR: {
-        PsT a = cnd(x, ev(x, s, kid(L, n, 0))), b;
-        size_t mark = s->hy.len;
-        push_hy(s, t->op == TO_LOGAND ? a : notq(x, a));
-        x->cdepth++;
-        b = cnd(x, ev(x, s, kid(L, n, 1)));
-        x->cdepth--;
-        s->hy.len = mark;
-        return mkv(V_BOOL, op2(x, t->op == TO_LOGAND ? PS_AND : PS_OR, a, b), 0, false);
+    case TO_LOGAND: case TO_LOGOR: {            /* code's are lowered to branches (T8); only a spec's reach here, and a spec owes nothing */
+        PsT a = cnd(x, ev(x, s, kid(L, n, 0))), b = cnd(x, ev(x, s, kid(L, n, 1)));
+        return boolv(x, t->ty, op2(x, t->op == TO_LOGAND ? PS_AND : PS_OR, a, b));
     }
     case TO_PTRADD: {
         Val p = ev(x, s, kid(L, n, 0)), i = bv(x, ev(x, s, kid(L, n, 1)));
@@ -779,7 +809,7 @@ static void run_block(Ctx *x, St *s, uint32_t b)
         switch (nd(L, n)->op) {
         case TO_EXPRSTMT: ev(x, s, kid(L, n, 0)); break;
         case TO_LOCAL: {            /* `T x = e;` stores e; a declaration alone leaves x free */
-            int sl = slot_of(x, nd(L, n)->sym);
+            int sl = slot_of(x, nd(L, n)->sym, false);
             if (nd(L, n)->nkids == 1 && sl >= 0) {
                 Val v = bv(x, ev(x, s, kid(L, n, 0)));
                 if (v.w != x->sl.data[sl].w)
