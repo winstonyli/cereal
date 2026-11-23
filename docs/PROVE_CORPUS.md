@@ -32,3 +32,10 @@ The 568 bitwise rows are 39 distinct functions (544 rows are header functions: `
 count of functions. With `& | ^ ~` supported, 6 of the 39 functions (52 of 568 rows) translate; the next refusals are a call (15 functions,
 67% of rows, mostly `punct_ent()` and glibc's ctype macros), a shift (13) and an assignment to a parameter (4); this is from
 reading the bodies, not a run.
+
+## After bitwise operators (run `2026-11-22-t1-corpus-bitwise`, commit 7f3ac9d)
+
+Distinct functions with a proof report: 18 -> 22 (`line_vcol`, `ref_file_scope`, `round_up`, `type_qual`; `line_vcol` has 1 not proved).
+No first refusal names `& | ^ ~` any more (568 rows -> 0). The survey predicted 6: `is_pow2` and `observed_edge` instead stop at
+"a store to a reg" (a local assigned in a way the evaluator refuses). Calls are now 165 rows, 51 distinct functions (the top refusal
+behind the bitwise ones), then `>>` 60, then `addr` 60. Raw: `~/n1b` in WSL (before: `~/n1`).
