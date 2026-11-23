@@ -39,3 +39,14 @@ Distinct functions with a proof report: 18 -> 22 (`line_vcol`, `ref_file_scope`,
 No first refusal names `& | ^ ~` any more (568 rows -> 0). The survey predicted 6: `is_pow2` and `observed_edge` instead stop at
 "a store to a reg" (a local assigned in a way the evaluator refuses). Calls are now 165 rows, 51 distinct functions (the top refusal
 behind the bitwise ones), then `>>` 60, then `addr` 60. Raw: `~/n1b` in WSL (before: `~/n1`).
+
+## Calls (t2 survey, 2026-11-22; supersedes the call figures above)
+
+Call-first functions after bitwise support: 48 distinct in `src/` (62 with 14 test programs), not "15 functions, 67% of rows" and not
+"51" (the n1 figure). 111 of the 165 rows are 8 header functions (7 in `hash.h`, `bi_find_call`) repeated per translation unit.
+`punct_ent` is not the main case: `punct_is_*` now stop at "a load of a field"; only `is_binary_op` is call-first there. Call-first is a lower bound,
+since struct-pointer, global and pointer-local refusals come first (scan_syms runs before `ev`).
+By callee class (a caller can touch several): libc/ctype 33, pure integer leaf 11, callee with a loop or further calls 11, extern without a body 2,
+table lookup 1. With contract-only call support about 7 of the 48 would pass, all with empty or hand-written summaries; the rest stop next at
+string literals (~14), shifts (~8), `?:`/`||` as a value (6), assignment to a parameter (~5), `&` of a local (5), ctype's pointer-to-pointer (5).
+That tally is from 32 traced callers (reading, not a prototype). Calls alone barely move the corpus.
