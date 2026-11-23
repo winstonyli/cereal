@@ -22,4 +22,13 @@ First refusal reason per function (top of the list):
 | 104 | a switch, computed goto or open block | none |
 
 None of the refusals is index arithmetic: the Int tier's gaps (conversions, path facts into loops) do not show up here.
-Cheapest next step by count: bitwise operators in the bit-vector tier. Largest: structs (a design change, see the chunk heap row).
+Next steps by count: see the correction below (the counts are per translation unit).
+
+## Correction (2026-11-22, o1 survey)
+
+The counts above are per translation unit: a `static inline` function in a header is listed once per file that includes it.
+The 568 bitwise rows are 39 distinct functions (544 rows are header functions: `punct_is_*` 344, `cindex_rename_blocker` 53,
+`type_qual` 42, hash.h helpers 15 each). The same inflation applies to the 10663 total, so read the table as a ranking, not a
+count of functions. With `& | ^ ~` supported, 6 of the 39 functions (52 of 568 rows) translate; the next refusals are a call (15 functions,
+67% of rows, mostly `punct_ent()` and glibc's ctype macros), a shift (13) and an assignment to a parameter (4); this is from
+reading the bodies, not a run.
