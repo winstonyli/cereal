@@ -349,13 +349,20 @@ static void widen2(Ctx *x, Val *a, Val *b)
     }
 }
 
-/* A checked access: the goal, and the assumption that it holds afterwards on this path. */
+/* A checked operation: the goal g owed at loc, and the assumption that it holds afterwards on this path.  Every node that owes
+ * something goes through here, and none runs in a spec (a spec's value has no path to owe on). */
+static void check(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g)
+{
+    if (x->inspec)
+        unsup(x, "an operation that owes a proof, in a spec");
+    add_goal(x, s, loc, label, g);
+    push_hy(s, g);
+}
+
 static void access(Ctx *x, St *s, Val p, SrcLoc loc, bool write)
 {
     const Alloc *a = &x->al.data[p.al];
-    PsT g = op2(x, PS_BVULT, p.t, a->len);
-    add_goal(x, s, loc, fmt_a(x, write ? "bounds write %s" : "bounds read %s", sym_name(x, a->sym)), g);
-    push_hy(s, g);
+    check(x, s, loc, fmt_a(x, write ? "bounds write %s" : "bounds read %s", sym_name(x, a->sym)), op2(x, PS_BVULT, p.t, a->len));
 }
 
 static Val ev_slice(Ctx *x, St *s, uint32_t n)
