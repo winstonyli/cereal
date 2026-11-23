@@ -84,6 +84,9 @@ void ps_close(PsSolver *s);
 /* Is goal true whenever all n hyps are?  One pipe serves many queries; each starts from a (reset), so
  * variables are declared again.  rlimit is z3's deterministic budget (0: none).  A term with PS_B2I (a spec's exact arithmetic)
  * is PS_UNKNOWN here: only the Int tier reads it. */
+/* After a query answered PS_INVALID by the bit-vector tier: z3's `((name value) ...)` for that query's bit-vector variables, or
+ * NULL (an Int-tier answer, or none).  Valid until the next query. */
+const char *ps_model(const PsSolver *s);
 int ps_valid(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, unsigned long rlimit);
 /* The same, by the Int tier (docs/PROVER_DESIGN.md S7, docs/NARROW_INT_PLAN.md): bit-vectors of any width become Int values
  * in a signed or unsigned view; each add, subtract or multiply owes that its result stays in its width's range, proved from

@@ -393,6 +393,7 @@ struct PsSolver {
     SxSolver *sx;
     const Ps *ps;               /* the DAG whose variables are declared on the pipe */
     VEC(uint8_t) declared;      /* per variable of ps */
+    char *model;                /* z3's reply to get-value for the last query's bit-vector variables when it was `sat`, else NULL */
 };
 
 PsSolver *ps_open(const char *cmd, char *err, size_t errn)
@@ -410,7 +411,27 @@ void ps_close(PsSolver *s)
     if (!s) return;
     sx_close(s->sx);
     vec_free(&s->declared);
+    free(s->model);
     free(s);
+}
+
+const char *ps_model(const PsSolver *s) { return s->model; }
+
+/* After a `sat` answer: the values of the query's bit-vector variables (arrays and Ints are left out), kept for ps_model. */
+static void fetch_model(PsSolver *s, const Ps *ps)
+{
+    StrBuf q = {0};
+    const char *a;
+    size_t i;
+    for (i = 0; i < s->declared.len && i < ps->v.len; i++)
+        if (s->declared.data[i] && ps->v.data[i].sort == PS_BV)
+            sb_printf(&q, "%s%s", q.len ? " " : "(get-value (", ps->v.data[i].name);
+    if (q.len) {
+        sb_puts(&q, "))\n");
+        a = sx_raw(s->sx, sb_cstr(&q));
+        if (a && !strstr(a, "(error")) s->model = xstrdup(a);
+    }
+    sb_free(&q);
 }
 
 /* Declares, in text, the free variables of t that the pipe has not seen.  A variable a quantifier binds is not free. */
@@ -533,6 +554,8 @@ static int valid_q(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, uns
      * queries that a fresh state proves (checked on the int copy loop's "preserved" goal), and the variable numbers
      * of another DAG mean other things. */
     /* The logic picks z3's solver: QF_ABV answered the instantiated copy-loop goal in 0.09 s where ALL took 16 s. */
+    free(s->model);
+    s->model = NULL;
     full = beyond_abv(ps, goal);
     for (i = 0; i < n && !full; i++) full = beyond_abv(ps, hyps[i]);
     a = sx_raw(s->sx, full ? "(reset)\n(set-option :produce-models true)\n(set-logic ALL)\n"
@@ -563,6 +586,7 @@ static int valid_q(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, uns
     if (!a || strstr(a, "(error")) return PS_ERROR;
     while (*a == ' ' || *a == '\n' || *a == '\r') a++;
     r = !strncmp(a, "unsat", 5) ? PS_VALID : !strncmp(a, "sat", 3) ? PS_INVALID : !strncmp(a, "unknown", 7) ? PS_UNKNOWN : PS_ERROR;
+    if (r == PS_INVALID) fetch_model(s, ps);
     return r;
 }
 

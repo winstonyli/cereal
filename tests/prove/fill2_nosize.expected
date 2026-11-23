@@ -2,6 +2,7 @@ fill2: assuming pointer parameters are distinct allocations; proved provided no 
   fill2_nosize.c:7:1  proved                 invariant holds on entry
   fill2_nosize.c:9:1  proved                 invariant holds on entry
   fill2_nosize.c:10:14  not proved (sat)       bounds write a
+      with $len(a) = 744743590, r = 1187899977, c = 1
   fill2_nosize.c:9:1  proved                 invariant preserved
   fill2_nosize.c:7:1  proved                 invariant preserved
 fill2: 4 proved, 1 not proved, 0 unsupported

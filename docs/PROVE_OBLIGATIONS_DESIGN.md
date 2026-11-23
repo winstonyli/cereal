@@ -60,7 +60,7 @@ copy: assuming pointer parameters are distinct allocations; proved provided no s
 copy: 5 proved, 0 not proved, 0 unsupported
 ```
 
-Status: `proved`; `not proved (sat)` (a counterexample exists in the abstraction: a missing invariant or a real bug, not told apart until stage 5's replay); `not proved (unknown)` (timeout or solver `unknown`); `unsupported: why` (function level). Exit status 1 if any obligation is not proved or any function is unsupported, 0 otherwise, so the mutation tests can be goldens. Models are not printed.
+Status: `proved`; `not proved (sat)` (a counterexample exists in the abstraction: a missing invariant or a real bug, not told apart until stage 5's replay); `not proved (unknown)` (timeout or solver `unknown`); `unsupported: why` (function level). Exit status 1 if any obligation is not proved or any function is unsupported, 0 otherwise, so the mutation tests can be goldens. A `not proved (sat)` goal is followed by a line `      with n = 0, $len(a) = 4` (g2, 2026-11-23): z3's values for the parameters (at their own width and sign) and the pointer parameters' allocation lengths, from the bit-vector query that answered `sat`; locals and registers are not shown, and the values are the abstraction's, not a replay.
 
 ## 6. Checks
 
@@ -137,7 +137,7 @@ My calls (change on a word): distinctness of pointer parameters is an assumption
 - a conversion of a spec value beyond signed 64 bits (such arithmetic is exact Int, `PS_B2I`, proved by the Int tier alone; `PARKED.md`, `docs/NARROW_INT_PLAN.md` "As built").
 - Signed-overflow and one-past-pointer goals: trigger the integer and pointer rules (`SPECS.md` UB list). A signed `<<` of a negative or unrepresentable value is in the same class: UB in C17, wrapped here, under the banner; so is `INT_MIN / -1` and `INT_MIN % -1` (the solver's signed division wraps them).
 - Pointer locals and walks (`pcopy`), calls, loads in specs: each waits for its own rule (calls: contracts at call sites).
-- Counterexample models and replay: stage 5. Inference (Houdini T1-T5): stage 4.
+- Counterexample replay (running the model): stage 5; printing the model is built (g2). Inference (Houdini T1-T5): stage 4.
 
 ## 11. Review log
 

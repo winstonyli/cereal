@@ -1,6 +1,8 @@
 rotl: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   shift_rot_bad.c:5:15  not proved (sat)       shift count
+      with n = 32
   shift_rot_bad.c:5:26  not proved (sat)       shift count
+      with n = 0
   shift_rot_bad.c:4:1  proved                 ensures
 rotl: 1 proved, 2 not proved, 0 unsupported
 exit 1

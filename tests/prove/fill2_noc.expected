@@ -1,6 +1,7 @@
 fill2: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   fill2_noc.c:7:1  proved                 invariant holds on entry
   fill2_noc.c:9:1  not proved (sat)       invariant holds on entry
+      with $len(a) = 17013566375013351409, r = 1095221247, c = -1308573681
   fill2_noc.c:10:14  proved                 bounds write a
   fill2_noc.c:9:1  proved                 invariant preserved
   fill2_noc.c:7:1  proved                 invariant preserved

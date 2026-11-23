@@ -1,4 +1,5 @@
 back: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   bit_not_promote_bad.c:6:13  not proved (sat)       bounds read a
+      with $len(a) = 256, c = 255
 back: 0 proved, 1 not proved, 0 unsupported
 exit 1

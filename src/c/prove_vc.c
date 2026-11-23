@@ -920,6 +920,57 @@ static void put_loc(Checker *c, FILE *out, SrcLoc loc)
     fprintf(out, "%s:%u:%u", f ? f->name : "?", line, col);
 }
 
+/* A `sat` goal's counterexample, from z3's `((name value) ...)`: the parameters (p<slot>_<name>, read at their own width and sign) and
+ * the lengths of the pointer parameters' allocations (len<alloc>, as $len(name)); locals and registers are the path's, not an input's. */
+static void put_model(Ctx *x, FILE *out, const char *m)
+{
+    bool first = true;
+    while (m && *m && *m != '(') m++;
+    if (m) m++;
+    while (m && *m) {
+        const char *nm, *v, *e;
+        char name[64];
+        size_t k;
+        unsigned long long u;
+        unsigned bits;
+        while (*m == ' ' || *m == '\n' || *m == '\r') m++;
+        if (*m != '(') break;
+        nm = ++m;
+        while (*m && *m != ' ') m++;
+        k = (size_t)(m - nm);
+        if (k >= sizeof name || *m != ' ') break;
+        memcpy(name, nm, k);
+        name[k] = 0;
+        v = ++m;
+        while (*m && *m != ')') m++;
+        e = m;
+        if (*m) m++;
+        if (e - v < 3 || v[0] != '#' || (v[1] != 'x' && v[1] != 'b')) continue;
+        u = strtoull(v + 2, NULL, v[1] == 'x' ? 16 : 2);
+        bits = (unsigned)(e - v - 2) * (v[1] == 'x' ? 4 : 1);
+        if (name[0] == 'p' && name[1] >= '0' && name[1] <= '9') {
+            char *us;
+            size_t i = strtoul(name + 1, &us, 10);
+            if (*us != '_' || i >= x->sl.len || !x->sl.data[i].param) continue;
+            fprintf(out, "%s%s = ", first ? "      with " : ", ", sym_name(x, x->sl.data[i].sym));
+            if (!x->sl.data[i].sgn)
+                fprintf(out, "%llu", u);
+            else {
+                if (bits < 64 && (u >> (bits - 1) & 1))
+                    u |= ~0ULL << bits;
+                fprintf(out, "%lld", (long long)u);
+            }
+        } else if (!strncmp(name, "len", 3) && name[3] >= '0' && name[3] <= '9') {
+            size_t i = strtoul(name + 3, NULL, 10);
+            if (i >= x->al.len) continue;
+            fprintf(out, "%s$len(%s) = %llu", first ? "      with " : ", ", sym_name(x, x->al.data[i].sym), u);
+        } else
+            continue;
+        first = false;
+    }
+    if (!first) fputc('\n', out);
+}
+
 static void analyse(Ctx *x, PsSolver *sv, FILE *out)
 {
     Cfg *L = x->L;
@@ -969,6 +1020,8 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
             fputs("  ", out);
             put_loc(x->c, out, g->loc);
             fprintf(out, "  %-22s %s\n", st, g->label);
+            if (res == PS_INVALID)
+                put_model(x, out, ps_model(sv));
             if (res == PS_VALID)
                 ++x->proved;
             else
