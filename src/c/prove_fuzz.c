@@ -1,6 +1,6 @@
 /* prove_fuzz.c - differential soundness check of the prover's solver tiers (docs/NARROW_INT_PLAN.md).
  *
- * Random goals over two 8-bit variables (terms of 8 and 16 bits: add, sub, mul, resize, signed and unsigned compares) are
+ * Random goals over two 8-bit variables (terms of 8 and 16 bits: add, sub, mul, and, or, xor, resize, signed and unsigned compares) are
  * decided by brute force over all 65536 assignments and by the tiers.  Bit-vectors are exact, so ps_valid must agree with
  * the brute force in both directions (that checks the evaluator below; a goal with exact Int atoms over bit-vector readings,
  * PS_B2I, may be `unknown` there: the exact tier does not read them); the Int tier and ps_prove may say VALID only when
@@ -29,7 +29,7 @@ static PsT gen_bv(Fz *f, unsigned w, int depth)
 {
     static const uint64_t consts[] = {0, 1, 2, 3, 7, 8, 15, 16, 31, 100, 127, 128, 129, 200, 254, 255};
     Ps *ps = f->ps;
-    unsigned r = (unsigned)(rnd(f) % 10);
+    unsigned r = (unsigned)(rnd(f) % 12);
     if (depth == 0 || r < 3) {
         if (w == 8 && r % 2) return rnd(f) & 1 ? f->x : f->y;
         if (w == 16 && r % 2) return ps_resize(ps, rnd(f) & 1 ? f->x : f->y, 16, rnd(f) & 1);
@@ -37,7 +37,8 @@ static PsT gen_bv(Fz *f, unsigned w, int depth)
     }
     if (r == 3 && w == 16) return ps_resize(ps, gen_bv(f, 8, depth - 1), 16, rnd(f) & 1);
     if (r == 4 && w == 8) return ps_resize(ps, gen_bv(f, 16, depth - 1), 8, false);
-    return ps_op(ps, r < 7 ? PS_BVADD : r < 9 ? PS_BVSUB : PS_BVMUL, gen_bv(f, w, depth - 1), gen_bv(f, w, depth - 1));
+    return ps_op(ps, r < 7 ? PS_BVADD : r < 9 ? PS_BVSUB : r == 9 ? PS_BVMUL : r == 10 ? PS_BVAND : rnd(f) & 1 ? PS_BVOR : PS_BVXOR,
+                 gen_bv(f, w, depth - 1), gen_bv(f, w, depth - 1));
 }
 
 /* exact arithmetic over bit-vector readings, as a spec's: small enough (8- and 16-bit leaves) that no product leaves int64 */
@@ -101,6 +102,9 @@ static uint64_t eval(const Ps *ps, PsT t, uint64_t x, uint64_t y)
     case PS_BVADD: return (a + b) & mask(w);
     case PS_BVSUB: return (a - b) & mask(w);
     case PS_BVMUL: return (a * b) & mask(w);
+    case PS_BVAND: return a & b;
+    case PS_BVOR: return a | b;
+    case PS_BVXOR: return a ^ b;
     case PS_BVULT: return a < b;
     case PS_BVULE: return a <= b;
     case PS_BVSLT: return sgn(a, ps_at(ps, n->a)->w) < sgn(b, ps_at(ps, n->a)->w);

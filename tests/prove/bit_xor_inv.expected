@@ -1,0 +1,4 @@
+twice: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  bit_xor_inv.c:5:13  proved                 bounds read a
+twice: 1 proved, 0 not proved, 0 unsupported
+exit 0

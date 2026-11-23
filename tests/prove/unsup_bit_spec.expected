@@ -1,0 +1,2 @@
+get: unsupported: a bitwise operator in a spec
+exit 1

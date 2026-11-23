@@ -20,7 +20,7 @@ enum {
     PS_INTC,                            /* k: the value */
     PS_P64,                             /* the Int 2^64 */
     PS_VAR,                             /* k: index into the variable table */
-    PS_BVADD, PS_BVMUL, PS_BVNOT, PS_BVULT, PS_BVULE,
+    PS_BVADD, PS_BVMUL, PS_BVAND, PS_BVOR, PS_BVXOR, PS_BVULT, PS_BVULE,
     PS_BVSUB, PS_BVSLT, PS_BVSLE,
     PS_RESIZE,                          /* a: the operand; k: target width, | PS_SIGNED to sign-extend (truncates when narrower) */
     PS_IADD, PS_IMUL, PS_ISUB, PS_ILT, PS_ILE,
@@ -55,7 +55,7 @@ PsT ps_true(Ps *ps);
 PsT ps_bvc(Ps *ps, unsigned w, uint64_t v);
 PsT ps_intc(Ps *ps, uint64_t v);
 PsT ps_var(Ps *ps, const char *name, int sort, unsigned w);   /* the same name, the same variable */
-PsT ps_op(Ps *ps, int op, PsT a, PsT b);                      /* the binary and unary operations (b: 0 for PS_BVNOT, PS_NOT) */
+PsT ps_op(Ps *ps, int op, PsT a, PsT b);                      /* the binary and unary operations (b: 0 for PS_NOT) */
 PsT ps_resize(Ps *ps, PsT a, unsigned w, bool sign);          /* a bit-vector as w bits: zero- or sign-extended, or truncated */
 PsT ps_b2i(Ps *ps, PsT a, bool sign);                         /* the number a bit-vector's bits mean (exact arithmetic over it is Int) */
 PsT ps_store(Ps *ps, PsT arr, PsT idx, PsT val);

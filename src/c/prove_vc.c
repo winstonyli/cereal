@@ -398,7 +398,17 @@ static Val ev_arith(Ctx *x, int pun, Val a, Val b, TypeId ty)
 {
     unsigned w;
     bool sg;
-    int op = pun == P_PLUS ? PS_BVADD : pun == P_MINUS ? PS_BVSUB : PS_BVMUL;
+    int op;
+    switch (pun) {
+    case P_PLUS: op = PS_BVADD; break;
+    case P_MINUS: op = PS_BVSUB; break;
+    case P_STAR: op = PS_BVMUL; break;
+    case P_AMP: op = PS_BVAND; break;
+    case P_PIPE: op = PS_BVOR; break;
+    default: op = PS_BVXOR; break;          /* P_CARET: the caller passes only these six */
+    }
+    if (x->inspec && (op == PS_BVAND || op == PS_BVOR || op == PS_BVXOR))
+        return unsup(x, "a bitwise operator in a spec");
     if (x->inspec) {                        /* exact: signed 64 bits where no value can wrap, else an Int */
         if (a.k != V_INT && b.k != V_INT) {
             Val r;
@@ -576,11 +586,17 @@ static Val ev(Ctx *x, St *s, uint32_t n)
             a.t = op2(x, PS_BVSUB, ps_bvc(&x->ps, a.w, 0), a.t);
             return a;
         }
+        if (t->pun == P_TILDE) {            /* ~a is 2^w - 1 - a at a's (promoted) width and sign */
+            if (x->inspec)
+                return unsup(x, "a bitwise operator in a spec");
+            a.t = op2(x, PS_BVSUB, ps_bvc(&x->ps, a.w, ~UINT64_C(0)), a.t);
+            return a;
+        }
         return unsup(x, "the unary operator %s", punct_spelling[t->pun]);
     }
     case TO_BINOP: {
         Val a, b;
-        if (t->pun != P_PLUS && t->pun != P_MINUS && t->pun != P_STAR)
+        if (t->pun != P_PLUS && t->pun != P_MINUS && t->pun != P_STAR && t->pun != P_AMP && t->pun != P_PIPE && t->pun != P_CARET)
             return unsup(x, "the operator %s", punct_spelling[t->pun]);
         a = ev(x, s, kid(L, n, 0));
         b = ev(x, s, kid(L, n, 1));

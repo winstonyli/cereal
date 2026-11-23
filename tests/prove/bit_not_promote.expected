@@ -1,0 +1,4 @@
+back: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  bit_not_promote.c:6:13  proved                 bounds read a
+back: 1 proved, 0 not proved, 0 unsupported
+exit 0

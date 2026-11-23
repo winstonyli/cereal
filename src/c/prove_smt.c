@@ -44,7 +44,7 @@ PsT ps_op(Ps *ps, int op, PsT a, PsT b)
     int sort = PS_BOOL;
     unsigned w = 0;
     switch (op) {
-    case PS_BVADD: case PS_BVMUL: case PS_BVNOT: case PS_BVSUB: sort = PS_BV; w = ps_at(ps, a)->w; break;
+    case PS_BVADD: case PS_BVMUL: case PS_BVAND: case PS_BVOR: case PS_BVXOR: case PS_BVSUB: sort = PS_BV; w = ps_at(ps, a)->w; break;
     case PS_IADD: case PS_IMUL: case PS_ISUB: sort = PS_INT; break;
     case PS_SEL: sort = PS_BV; w = ps_at(ps, a)->w; break;      /* the array's element width */
     default: break;
@@ -323,7 +323,7 @@ static PsT img_fm(PsImg *c, PsT t)
 /* ---- printing ---- */
 
 static const char *const op_name[] = {
-    [PS_BVADD] = "bvadd", [PS_BVMUL] = "bvmul", [PS_BVNOT] = "bvnot", [PS_BVULT] = "bvult", [PS_BVULE] = "bvule",
+    [PS_BVADD] = "bvadd", [PS_BVMUL] = "bvmul", [PS_BVAND] = "bvand", [PS_BVOR] = "bvor", [PS_BVXOR] = "bvxor", [PS_BVULT] = "bvult", [PS_BVULE] = "bvule",
     [PS_BVSUB] = "bvsub", [PS_BVSLT] = "bvslt", [PS_BVSLE] = "bvsle",
     [PS_IADD] = "+", [PS_IMUL] = "*", [PS_ISUB] = "-", [PS_ILT] = "<", [PS_ILE] = "<=",
     [PS_EQ] = "=", [PS_AND] = "and", [PS_OR] = "or", [PS_NOT] = "not", [PS_IMP] = "=>",
