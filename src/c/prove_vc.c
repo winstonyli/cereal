@@ -921,29 +921,30 @@ static St *merge(Ctx *x, St *list)
     return r;
 }
 
-static void run_block(Ctx *x, St *s, uint32_t b)
+static void do_stmt(Ctx *x, St *s, uint32_t n)
+{
+    Cfg *L = x->L;
+    switch (nd(L, n)->op) {
+    case TO_EXPRSTMT: ev(x, s, kid(L, n, 0)); break;
+    case TO_LOCAL: {            /* `T x = e;` stores e; a declaration alone leaves x free */
+        int sl = slot_of(x, nd(L, n)->sym, false);
+        if (nd(L, n)->nkids == 1 && sl >= 0) {
+            Val v = bv(x, ev(x, s, kid(L, n, 0)));
+            if (v.w != x->sl.data[sl].w)
+                unsup(x, "an initializer of another width");
+            s->loc[sl] = v.t;
+        }
+        break;
+    }
+    case TO_SPEC: case TO_NOP: break;
+    default: unsup(x, "the statement %s", opn[nd(L, n)->op]);
+    }
+}
+
+static void do_term(Ctx *x, St *s, uint32_t b)
 {
     Cfg *L = x->L;
     const CBlk *B = &L->b.data[b];
-    size_t i;
-    for (i = 0; i < B->st.len; i++) {
-        uint32_t n = B->st.data[i];
-        switch (nd(L, n)->op) {
-        case TO_EXPRSTMT: ev(x, s, kid(L, n, 0)); break;
-        case TO_LOCAL: {            /* `T x = e;` stores e; a declaration alone leaves x free */
-            int sl = slot_of(x, nd(L, n)->sym, false);
-            if (nd(L, n)->nkids == 1 && sl >= 0) {
-                Val v = bv(x, ev(x, s, kid(L, n, 0)));
-                if (v.w != x->sl.data[sl].w)
-                    unsup(x, "an initializer of another width");
-                s->loc[sl] = v.t;
-            }
-            break;
-        }
-        case TO_SPEC: case TO_NOP: break;
-        default: unsup(x, "the statement %s", opn[nd(L, n)->op]);
-        }
-    }
     switch (B->term) {
     case TK_JMP: arrive(x, s, B->a, b); break;
     case TK_BR: {
@@ -967,6 +968,29 @@ static void run_block(Ctx *x, St *s, uint32_t b)
     }
     default: unsup(x, "a switch, computed goto or open block");
     }
+}
+
+/* Runs f; a refusal inside it is noted and ends only that step, so the run goes on and lists every refusal it can reach (the
+ * function is unsupported at the end and no goal is proved).  A refused statement is skipped and a refused terminator ends
+ * its path: what lies past a refused branch condition is not seen. */
+static void guard(Ctx *x, void (*f)(Ctx *, St *, uint32_t), St *s, uint32_t n)
+{
+    jmp_buf save;
+    memcpy(&save, &x->jb, sizeof save);
+    if (setjmp(x->jb))
+        note(x, "%s", x->why);
+    else
+        f(x, s, n);
+    memcpy(&x->jb, &save, sizeof save);
+}
+
+static void run_block(Ctx *x, St *s, uint32_t b)
+{
+    const CBlk *B = &x->L->b.data[b];
+    size_t i;
+    for (i = 0; i < B->st.len; i++)
+        guard(x, do_stmt, s, B->st.data[i]);
+    guard(x, do_term, s, b);
 }
 
 static void arrive(Ctx *x, St *s, uint32_t t, uint32_t from)
@@ -1104,7 +1128,7 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
                 run_block(x, merge(x, w), b);
             }
         }
-        for (k = g0; k < x->goals.len; k++) {
+        for (k = g0; k < x->goals.len && !x->refs[0]; k++) {
             const Goal *g = &x->goals.data[k];
             int res = ps_prove(sv, &x->ps, x->base.data, x->base.len, g->conj, RLIMIT);
             const char *st = res == PS_VALID ? "proved" : res == PS_INVALID ? "not proved (sat)"
@@ -1119,6 +1143,10 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
             else
                 ++x->bad;
         }
+    }
+    if (x->refs[0]) {
+        snprintf(x->why, sizeof x->why, "%s", x->refs);
+        longjmp(x->jb, 1);
     }
     (void)L;
 }

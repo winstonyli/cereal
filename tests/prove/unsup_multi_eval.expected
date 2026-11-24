@@ -1,0 +1,2 @@
+h: unsupported: the call operation; an assignment to a parameter or a pointer
+exit 1
