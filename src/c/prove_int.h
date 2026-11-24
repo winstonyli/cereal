@@ -1,0 +1,96 @@
+/* prove_int.h - the shared types and entry points of the --prove obligation generator (prove_state.c: state and
+ * helpers; prove_vc.c: the evaluator; prove_run.c: the graph walk and the report). */
+#ifndef CEREAL_PROVE_INT_H
+#define CEREAL_PROVE_INT_H
+
+#include <setjmp.h>
+#include <stdarg.h>
+#include <stdio.h>
+#include <string.h>
+
+#include "c/cexpr_int.h"
+#include "c/prove_smt.h"
+#include "c/tcfg_int.h"
+
+#define RLIMIT 100000000UL
+
+enum { V_BV, V_BOOL, V_PTR, V_INT };
+
+typedef struct Val {
+    uint8_t k, w;
+    bool sgn;
+    int al;                 /* V_PTR: the allocation */
+    PsT t;                  /* V_PTR: the offset in elements, 64 bits; V_INT: an Int term (a spec value that left 64 bits) */
+} Val;
+
+/* a local or parameter (sym), or a virtual register of the lowering (reg: sym is the register number) */
+typedef struct Slot { uint32_t sym; uint8_t w; bool sgn, param, reg; } Slot;
+typedef struct Alloc { uint32_t sym; uint8_t w; bool sgn, stored; PsT len, mem0; } Alloc;
+
+typedef struct St {
+    PsT *loc, *mem;         /* per slot, per allocation */
+    VEC(PsT) hy;            /* the path condition and the accesses assumed in bounds */
+    struct St *next;        /* the states waiting at one block (Ctx.pend) */
+} St;
+
+typedef struct Goal { SrcLoc loc; const char *label; uint32_t region; PsT conj; } Goal;
+typedef struct Region { uint32_t blk; PsT *base; size_t nbase; } Region;
+typedef struct SpecAt { uint32_t cut, node; } SpecAt;
+
+typedef struct Ctx {
+    Cfg *L;
+    Checker *c;
+    Ps ps;
+    const uint32_t *ord;
+    jmp_buf jb;
+    char why[400];
+    char refs[400];         /* scan_syms: the distinct symbol refusals so far, "; "-joined */
+    VEC(Slot) sl;
+    VEC(Alloc) al;
+    uint32_t nblk;
+    uint8_t *cut;           /* per block id */
+    uint8_t *body;          /* nblk x nblk: body[c * nblk + b], b in c's natural loop */
+    uint8_t *queued;
+    VEC(SpecAt) inv;
+    VEC(uint32_t) ens, req;
+    VEC(PsT) reqt;
+    VEC(Goal) goals;
+    VEC(Region) regs;
+    VEC(void *) blobs;
+    VEC(struct St *) sts;
+    VEC(uint32_t) es, et;
+    VEC(PsT) base;
+    St **pend;              /* per block: the states that arrived and wait for the block to run */
+    unsigned cur, nfresh;
+    bool inspec;
+    Val ret;
+    unsigned proved, bad;       /* the report's counts (in Ctx: prove_func's locals would be clobbered by longjmp) */
+} Ctx;
+
+extern const char *const opn[TO_COUNT];
+
+Val unsup(Ctx *x, const char *fmt, ...);
+void note(Ctx *x, const char *fmt, ...);
+void *xa(Ctx *x, size_t n);
+const char *fmt_a(Ctx *x, const char *fmt, const char *a);
+PsT op2(Ctx *x, int op, PsT a, PsT b);
+PsT notq(Ctx *x, PsT a);
+PsT andq(Ctx *x, PsT a, PsT b);
+Val mkv(int k, PsT t, unsigned w, bool sgn);
+bool int_ty(Ctx *x, TypeId t, unsigned *w, bool *sgn);
+int slot_of(Ctx *x, uint32_t sym, bool reg);
+int alloc_of_sym(Ctx *x, uint32_t sym);
+const char *sym_name(Ctx *x, uint32_t sym);
+void scan_syms(Ctx *x);
+void push_hy(St *s, PsT t);
+St *st_init(Ctx *x, unsigned rg);
+St *st_copy(Ctx *x, const St *s);
+void add_goal(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g);
+St *merge(Ctx *x, St *list);
+
+/* prove_vc.c */
+Val ev(Ctx *x, St *s, uint32_t n);
+PsT cnd(Ctx *x, Val v);
+Val bv(Ctx *x, Val v);
+
+#endif

@@ -1072,6 +1072,11 @@ if "$CEREAL" selftest punct </dev/null; then ok; else bad "selftest punct"; fi
 if "$CEREAL" selftest intarith </dev/null; then ok; else bad "selftest intarith"; fi
 if "$CEREAL" selftest fparith </dev/null; then ok; else bad "selftest fparith"; fi
 if "$CEREAL" selftest idxset </dev/null; then ok; else bad "selftest idxset"; fi
+# size guard: no src/c/prove_*.c over 1000 lines; the allowlist (prove_smt.c, 1085 lines) may only shrink
+for f in "$ROOT"/src/c/prove_*.c; do
+    case "$f" in */prove_smt.c) lim=1085 ;; *) lim=1000 ;; esac
+    if [ "$(wc -l <"$f")" -le "$lim" ]; then ok; else bad "size guard: ${f##*/} exceeds $lim lines"; fi
+done
 if command -v z3 >/dev/null 2>&1; then   # the prover's term DAG and solver pipe (docs/PROVER_DESIGN.md)
     if "$CEREAL" selftest prove </dev/null; then ok; else bad "selftest prove"; fi
     # differential soundness check of the tiers against brute force (src/c/prove_fuzz.c); 200 goals, about 15 s; sweep more seeds by hand

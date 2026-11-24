@@ -1,0 +1,413 @@
+/* prove_run.c - the driver of --prove: one function's Cfg and its #pragma cereal specs become solver goals
+ * (prove_smt.h) and a per-obligation report.
+ *
+ * Execution is symbolic and forward over the placed blocks.  A cut point is the target of a retreating edge
+ * (design decision e3); the code after it is a region analysed from a havoced state, under the requires and the
+ * invariants of that cut point.  Reaching a cut point ends a path and yields that point's invariant goals. */
+#include "c/prove_int.h"
+
+/* ---- the graph ---- */
+
+static unsigned succs(Ctx *x, uint32_t b, uint32_t out[2])
+{
+    const CBlk *B = &x->L->b.data[b];
+    switch (B->term) {
+    case TK_JMP: out[0] = B->a; return 1;
+    case TK_BR: out[0] = B->a; out[1] = B->b; return 2;
+    case TK_RET: return 0;
+    default: unsup(x, "a switch, computed goto or open block"); return 0;
+    }
+}
+
+/* Cut points (targets of retreating edges) and each one's natural loop. */
+static void find_loops(Ctx *x)
+{
+    Cfg *L = x->L;
+    size_t pos, i, j;
+    VEC(uint32_t) es = {0}, et = {0};
+    for (pos = 0; pos < L->npl; pos++) {         /* before any vector is live: succs may give up */
+        uint32_t t[2];
+        succs(x, x->ord[pos], t);
+    }
+    for (pos = 0; pos < L->npl; pos++) {
+        uint32_t b = x->ord[pos], t[2];
+        unsigned k = succs(x, b, t), q;
+        for (q = 0; q < k; q++) {
+            vec_push(&es, b);
+            vec_push(&et, t[q]);
+        }
+    }
+    x->nblk = (uint32_t)L->b.len;
+    x->cut = xa(x, x->nblk);
+    x->queued = xa(x, x->nblk);
+    x->body = xa(x, (size_t)x->nblk * x->nblk);
+    for (i = 0; i < es.len; i++)
+        if (L->b.data[et.data[i]].pos <= L->b.data[es.data[i]].pos)
+            x->cut[et.data[i]] = 1;
+    for (j = 0; j < x->nblk; j++) {
+        uint8_t *in = x->body + j * x->nblk;
+        VEC(uint32_t) stack = {0};
+        if (!x->cut[j])
+            continue;
+        in[j] = 1;
+        for (i = 0; i < es.len; i++)
+            if (et.data[i] == j && L->b.data[es.data[i]].pos >= L->b.data[j].pos && !in[es.data[i]]) {
+                in[es.data[i]] = 1;
+                vec_push(&stack, es.data[i]);
+            }
+        while (stack.len) {
+            uint32_t m = stack.data[--stack.len];
+            for (i = 0; i < es.len; i++)
+                if (et.data[i] == m && !in[es.data[i]]) {
+                    in[es.data[i]] = 1;
+                    vec_push(&stack, es.data[i]);
+                }
+        }
+        vec_free(&stack);
+        if (in[x->ord[0]] && x->ord[0] != j) {
+            vec_free(&es);
+            vec_free(&et);
+            unsup(x, "a loop with more than one entry");
+        }
+    }
+    vec_free(&es);
+    vec_free(&et);
+}
+
+static size_t body_size(Ctx *x, uint32_t c)
+{
+    size_t n = 0, i;
+    for (i = 0; i < x->nblk; i++)
+        n += x->body[(size_t)c * x->nblk + i];
+    return n;
+}
+
+/* Sorts the specs: requires and ensures lead the entry block, an invariant belongs to its innermost loop. */
+static void collect_specs(Ctx *x)
+{
+    Cfg *L = x->L;
+    size_t pos, i;
+    for (pos = 0; pos < L->npl; pos++) {
+        uint32_t b = x->ord[pos];
+        const CBlk *B = &L->b.data[b];
+        for (i = 0; i < B->st.len; i++) {
+            uint32_t n = B->st.data[i];
+            int kind;
+            if (nd(L, n)->op != TO_SPEC)
+                continue;
+            kind = (int)nd(L, n)->val;
+            if (kind == SPEC_INVARIANT) {
+                SpecAt sa;
+                uint32_t c, best = TN;
+                for (c = 0; c < x->nblk; c++)
+                    if (x->cut[c] && x->body[(size_t)c * x->nblk + b] && (best == TN || body_size(x, c) < body_size(x, best)))
+                        best = c;
+                if (best == TN)
+                    unsup(x, "an invariant outside a loop");
+                sa.cut = best; sa.node = n;
+                vec_push(&x->inv, sa);
+            } else if ((kind == SPEC_REQUIRES || kind == SPEC_ENSURES) && pos == 0) {
+                vec_push(kind == SPEC_REQUIRES ? &x->req : &x->ens, n);
+            } else {
+                unsup(x, "a contract that is not at the start of the function");
+            }
+        }
+    }
+}
+
+static PsT spec_term(Ctx *x, St *s, uint32_t spec)
+{
+    PsT r;
+    x->inspec = true;
+    r = cnd(x, ev(x, s, kid(x->L, spec, 0)));
+    x->inspec = false;
+    return r;
+}
+
+static void arrive(Ctx *x, St *s, uint32_t t, uint32_t from);
+static void do_stmt(Ctx *x, St *s, uint32_t n)
+{
+    Cfg *L = x->L;
+    switch (nd(L, n)->op) {
+    case TO_EXPRSTMT: ev(x, s, kid(L, n, 0)); break;
+    case TO_LOCAL: {            /* `T x = e;` stores e; a declaration alone leaves x free */
+        int sl = slot_of(x, nd(L, n)->sym, false);
+        if (nd(L, n)->nkids == 1 && sl >= 0) {
+            Val v = bv(x, ev(x, s, kid(L, n, 0)));
+            if (v.w != x->sl.data[sl].w)
+                unsup(x, "an initializer of another width");
+            s->loc[sl] = v.t;
+        }
+        break;
+    }
+    case TO_SPEC: case TO_NOP: break;
+    default: unsup(x, "the statement %s", opn[nd(L, n)->op]);
+    }
+}
+
+static void do_term(Ctx *x, St *s, uint32_t b)
+{
+    Cfg *L = x->L;
+    const CBlk *B = &L->b.data[b];
+    switch (B->term) {
+    case TK_JMP: arrive(x, s, B->a, b); break;
+    case TK_BR: {
+        PsT c = cnd(x, ev(x, s, B->val));
+        St *s2;
+        s2 = st_copy(x, s);
+        push_hy(s, c);
+        push_hy(s2, notq(x, c));
+        arrive(x, s, B->a, b);
+        arrive(x, s2, B->b, b);
+        break;
+    }
+    case TK_RET: {
+        size_t k;
+        x->ret = mkv(V_BV, 0, 0, false);
+        if (B->val != TN)
+            x->ret = ev(x, s, B->val);
+        for (k = 0; k < x->ens.len; k++)
+            add_goal(x, s, nd(L, x->ens.data[k])->loc, "ensures", spec_term(x, s, x->ens.data[k]));
+        break;
+    }
+    default: unsup(x, "a switch, computed goto or open block");
+    }
+}
+
+/* Runs f; a refusal inside it is noted and ends only that step, so the run goes on and lists every refusal it can reach (the
+ * function is unsupported at the end and no goal is proved).  A refused statement is skipped and a refused terminator ends
+ * its path: what lies past a refused branch condition is not seen. */
+static void guard(Ctx *x, void (*f)(Ctx *, St *, uint32_t), St *s, uint32_t n)
+{
+    jmp_buf save;
+    memcpy(&save, &x->jb, sizeof save);
+    if (setjmp(x->jb))
+        note(x, "%s", x->why);
+    else
+        f(x, s, n);
+    memcpy(&x->jb, &save, sizeof save);
+}
+
+static void run_block(Ctx *x, St *s, uint32_t b)
+{
+    const CBlk *B = &x->L->b.data[b];
+    size_t i;
+    for (i = 0; i < B->st.len; i++)
+        guard(x, do_stmt, s, B->st.data[i]);
+    guard(x, do_term, s, b);
+}
+
+static void arrive(Ctx *x, St *s, uint32_t t, uint32_t from)
+{
+    if (!x->cut[t]) {
+        s->next = x->pend[t];
+        x->pend[t] = s;
+        return;
+    }
+    {
+        bool back = from != TN && x->body[(size_t)t * x->nblk + from];
+        size_t i;
+        for (i = 0; i < x->inv.len; i++)
+            if (x->inv.data[i].cut == t)
+                add_goal(x, s, nd(x->L, x->inv.data[i].node)->loc,
+                         back ? "invariant preserved" : "invariant holds on entry",
+                         spec_term(x, s, x->inv.data[i].node));
+        if (!x->queued[t]) {
+            Region r;
+            x->queued[t] = 1;
+            r.blk = t; r.base = NULL; r.nbase = 0;
+            vec_push(&x->regs, r);
+        }
+    }
+}
+
+/* ---- the run ---- */
+
+static void put_loc(Checker *c, FILE *out, SrcLoc loc)
+{
+    SrcFile *f = srcmgr_file_of(c->sm, loc);
+    uint32_t line = 0, col = 0;
+    if (f)
+        srcmgr_linecol(f, loc, &line, &col);
+    fprintf(out, "%s:%u:%u", f ? f->name : "?", line, col);
+}
+
+/* A `sat` goal's counterexample, from z3's `((name value) ...)`: the parameters (p<slot>_<name>, read at their own width and sign) and
+ * the lengths of the pointer parameters' allocations (len<alloc>, as $len(name)); locals and registers are the path's, not an input's. */
+static void put_model(Ctx *x, FILE *out, const char *m)
+{
+    bool first = true;
+    while (m && *m && *m != '(') m++;
+    if (m) m++;
+    while (m && *m) {
+        const char *nm, *v, *e;
+        char name[64];
+        size_t k;
+        unsigned long long u;
+        unsigned bits;
+        while (*m == ' ' || *m == '\n' || *m == '\r') m++;
+        if (*m != '(') break;
+        nm = ++m;
+        while (*m && *m != ' ') m++;
+        k = (size_t)(m - nm);
+        if (k >= sizeof name || *m != ' ') break;
+        memcpy(name, nm, k);
+        name[k] = 0;
+        v = ++m;
+        while (*m && *m != ')') m++;
+        e = m;
+        if (*m) m++;
+        if (e - v < 3 || v[0] != '#' || (v[1] != 'x' && v[1] != 'b')) continue;
+        u = strtoull(v + 2, NULL, v[1] == 'x' ? 16 : 2);
+        bits = (unsigned)(e - v - 2) * (v[1] == 'x' ? 4 : 1);
+        if (name[0] == 'p' && name[1] >= '0' && name[1] <= '9') {
+            char *us;
+            size_t i = strtoul(name + 1, &us, 10);
+            if (*us != '_' || i >= x->sl.len || !x->sl.data[i].param) continue;
+            fprintf(out, "%s%s = ", first ? "      with " : ", ", sym_name(x, x->sl.data[i].sym));
+            if (!x->sl.data[i].sgn)
+                fprintf(out, "%llu", u);
+            else {
+                if (bits < 64 && (u >> (bits - 1) & 1))
+                    u |= ~0ULL << bits;
+                fprintf(out, "%lld", (long long)u);
+            }
+        } else if (!strncmp(name, "len", 3) && name[3] >= '0' && name[3] <= '9') {
+            size_t i = strtoul(name + 3, NULL, 10);
+            if (i >= x->al.len) continue;
+            fprintf(out, "%s$len(%s) = %llu", first ? "      with " : ", ", sym_name(x, x->al.data[i].sym), u);
+        } else
+            continue;
+        first = false;
+    }
+    if (!first) fputc('\n', out);
+}
+
+static void analyse(Ctx *x, PsSolver *sv, FILE *out)
+{
+    Cfg *L = x->L;
+    size_t i, r;
+    char nm[48];
+    scan_syms(x);
+    for (i = 0; i < x->al.len; i++) {
+        Alloc *a = &x->al.data[i];
+        snprintf(nm, sizeof nm, "len%zu", i);
+        a->len = ps_var(&x->ps, nm, PS_BV, 64);
+        snprintf(nm, sizeof nm, "M%zu", i);
+        a->mem0 = ps_var(&x->ps, nm, PS_ARR, a->w);
+    }
+    find_loops(x);
+    x->pend = xa(x, (size_t)x->nblk * sizeof *x->pend);
+    collect_specs(x);
+    {
+        Region r0;
+        r0.blk = TN; r0.base = NULL; r0.nbase = 0;
+        vec_push(&x->regs, r0);
+    }
+    for (r = 0; r < x->regs.len; r++) {
+        St *s;
+        size_t g0 = x->goals.len, k;
+        x->cur = (unsigned)r;
+        x->base.len = 0;
+        s = st_init(x, (unsigned)r);
+        if (r == 0) {
+            for (k = 0; k < x->req.len; k++)
+                vec_push(&x->reqt, spec_term(x, s, x->req.data[k]));
+        }
+        for (k = 0; k < x->reqt.len; k++)
+            vec_push(&x->base, x->reqt.data[k]);
+        if (r > 0)
+            for (k = 0; k < x->inv.len; k++)
+                if (x->inv.data[k].cut == x->regs.data[r].blk)
+                    vec_push(&x->base, spec_term(x, s, x->inv.data[k].node));
+        if (r == 0)
+            arrive(x, s, x->ord[0], TN);
+        else
+            x->pend[x->regs.data[r].blk] = s;
+        for (k = 0; k < L->npl; k++) {          /* the blocks in placed order: a block's forward predecessors come first */
+            uint32_t b = x->ord[k];
+            St *w = x->pend[b];
+            if (w) {
+                x->pend[b] = NULL;
+                run_block(x, merge(x, w), b);
+            }
+        }
+        for (k = g0; k < x->goals.len && !x->refs[0]; k++) {
+            const Goal *g = &x->goals.data[k];
+            int res = ps_prove(sv, &x->ps, x->base.data, x->base.len, g->conj, RLIMIT);
+            const char *st = res == PS_VALID ? "proved" : res == PS_INVALID ? "not proved (sat)"
+                           : res == PS_UNKNOWN ? "not proved (unknown)" : "not proved (solver error)";
+            fputs("  ", out);
+            put_loc(x->c, out, g->loc);
+            fprintf(out, "  %-22s %s\n", st, g->label);
+            if (res == PS_INVALID)
+                put_model(x, out, ps_model(sv));
+            if (res == PS_VALID)
+                ++x->proved;
+            else
+                ++x->bad;
+        }
+    }
+    if (x->refs[0]) {
+        snprintf(x->why, sizeof x->why, "%s", x->refs);
+        longjmp(x->jb, 1);
+    }
+    (void)L;
+}
+
+void prove_func(Cfg *L, const uint32_t *ord, FILE *out)
+{
+    Ctx x;
+    PsSolver *sv;
+    char err[200];
+    volatile unsigned unsupported = 0;
+    size_t i;
+    const char *fn = L->e->fsym ? cident(L->e->c, csym(L->e->c, L->e->fsym)->name) : "?";
+    memset(&x, 0, sizeof x);
+    x.L = L;
+    x.c = L->e->c;
+    x.ord = ord;
+    sv = ps_open("z3 -in -smt2", err, sizeof err);
+    if (!sv) {
+        fprintf(out, "%s: unsupported: no solver: %s\n", fn, err);
+        unsupported = 1;
+    } else {
+        FILE *buf = tmpfile();
+        long len;
+        if (!buf)
+            buf = out;
+        if (setjmp(x.jb)) {
+            if (buf != out)
+                fclose(buf);
+            fprintf(out, "%s: unsupported: %s\n", fn, x.why);
+            unsupported = 1;
+        } else {
+            analyse(&x, sv, buf);
+            if (buf != out) {
+                char chunk[512];
+                size_t n;
+                len = ftell(buf);
+                (void)len;
+                rewind(buf);
+                fprintf(out, "%s: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows\n", fn);
+                while ((n = fread(chunk, 1, sizeof chunk, buf)) > 0)
+                    fwrite(chunk, 1, n, out);
+                fclose(buf);
+            }
+            fprintf(out, "%s: %u proved, %u not proved, 0 unsupported\n", fn, x.proved, x.bad);
+        }
+        ps_close(sv);
+    }
+    if ((x.bad || unsupported) && x.c->opt.tast_bad)
+        ++*x.c->opt.tast_bad;
+    for (i = 0; i < x.sts.len; i++)
+        vec_free(&x.sts.data[i]->hy);
+    vec_free(&x.sts);
+    vec_free(&x.base);
+    for (i = 0; i < x.blobs.len; i++)
+        free(x.blobs.data[i]);
+    vec_free(&x.blobs);
+    ps_free(&x.ps);
+    vec_free(&x.sl); vec_free(&x.al); vec_free(&x.inv); vec_free(&x.ens); vec_free(&x.req);
+    vec_free(&x.reqt); vec_free(&x.goals); vec_free(&x.regs);
+}

@@ -45,7 +45,7 @@ typedef struct CheckOptions {
     bool eval_state;            /* the sweep also builds state with constructors and fills record parameters from it (--eval-state) */
     const char *eval_only;      /* the sweep covers only these functions (comma-separated) and prints each call's outcome on stderr (--eval-only=) */
     bool eval_miss;             /* the solver sweep also prints, per function, its untaken edges by class (--eval-miss) */
-    bool prove;                 /* --prove: the proof obligations of each function (prove_vc.c) */
+    bool prove;                 /* --prove: the proof obligations of each function (prove_run.c) */
     bool dump_cfg, verify_cfg;  /* --dump-cfg: print the lowered control-flow graph;
                                  * --verify-cfg: and check it (tcfg.c) */
     bool verify_tast;           /* --verify-tast: check each tree, print findings */

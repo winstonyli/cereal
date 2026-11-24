@@ -1,0 +1,333 @@
+/* prove_state.c - the symbolic state of --prove: values, slots, allocations, the per-path state, goals and the join
+ * (docs/PROVE_OBLIGATIONS_DESIGN.md). */
+#include "c/prove_int.h"
+
+const char *const opn[TO_COUNT] = {
+#define X(n, s) s,
+    TAST_OPS(X)
+#undef X
+};
+
+Val unsup(Ctx *x, const char *fmt, ...)
+{
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(x->why, sizeof x->why, fmt, ap);
+    va_end(ap);
+    longjmp(x->jb, 1);
+}
+
+/* A refusal that scan_syms may collect instead of ending the run: every distinct reason is listed in the report, so what
+ * hides behind the first one is visible (survey q2). */
+void note(Ctx *x, const char *fmt, ...)
+{
+    char r[160];
+    size_t n = strlen(x->refs);
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(r, sizeof r, fmt, ap);
+    va_end(ap);
+    if (strstr(x->refs, r))
+        return;
+    if (n + strlen(r) + 6 > sizeof x->refs) {
+        if (n + 4 <= sizeof x->refs && !strstr(x->refs, "..."))
+            snprintf(x->refs + n, sizeof x->refs - n, "...");
+        return;
+    }
+    snprintf(x->refs + n, sizeof x->refs - n, "%s%s", n ? "; " : "", r);
+}
+
+void *xa(Ctx *x, size_t n)
+{
+    void *p = xcalloc(1, n ? n : 1);
+    vec_push(&x->blobs, p);
+    return p;
+}
+
+const char *fmt_a(Ctx *x, const char *fmt, const char *a)
+{
+    size_t n = strlen(fmt) + strlen(a) + 1;
+    char *s = xa(x, n);
+    snprintf(s, n, fmt, a);
+    return s;
+}
+
+PsT op2(Ctx *x, int op, PsT a, PsT b) { return ps_op(&x->ps, op, a, b); }
+PsT notq(Ctx *x, PsT a) { return ps_op(&x->ps, PS_NOT, a, 0); }
+PsT andq(Ctx *x, PsT a, PsT b) { return a ? op2(x, PS_AND, a, b) : b; }
+
+static PsT and_all(Ctx *x, const PsT *t, size_t n)
+{
+    PsT r = 0;
+    size_t i;
+    for (i = 0; i < n; i++)
+        r = andq(x, r, t[i]);
+    return r;
+}
+
+Val mkv(int k, PsT t, unsigned w, bool sgn)
+{
+    Val v;
+    memset(&v, 0, sizeof v);
+    v.k = (uint8_t)k;
+    v.t = t;
+    v.w = (uint8_t)w;
+    v.sgn = sgn;
+    return v;
+}
+
+/* ---- types ---- */
+
+bool int_ty(Ctx *x, TypeId t, unsigned *w, bool *sgn)
+{
+    Checker *c = x->c;
+    unsigned b;
+    if (!type_is_integer(&c->tt, t))
+        return false;
+    b = int_bits(c, t);
+    if (b < 8)
+        b = 8;                              /* _Bool */
+    if (b != 8 && b != 16 && b != 32 && b != 64)
+        return false;
+    *w = b;
+    *sgn = type_is_signed(&c->tt, t);
+    return true;
+}
+
+int slot_of(Ctx *x, uint32_t sym, bool reg)
+{
+    size_t i;
+    for (i = 0; i < x->sl.len; i++)
+        if (x->sl.data[i].sym == sym && x->sl.data[i].reg == reg)
+            return (int)i;
+    return -1;
+}
+
+int alloc_of_sym(Ctx *x, uint32_t sym)
+{
+    size_t i;
+    for (i = 0; i < x->al.len; i++)
+        if (x->al.data[i].sym == sym)
+            return (int)i;
+    return -1;
+}
+
+const char *sym_name(Ctx *x, uint32_t sym) { return cident(x->c, csym(x->c, sym)->name); }
+
+/* The allocation a pointer expression walks from, read off its tree. */
+static int ptr_alloc(Ctx *x, uint32_t n)
+{
+    const TNode *t = nd(x->L, n);
+    int a;
+    switch (t->op) {
+    case TO_PTRADD: case TO_CAST: case TO_DEREF: return ptr_alloc(x, kid(x->L, n, 0));
+    case TO_LOAD:
+        t = nd(x->L, kid(x->L, n, 0));
+        if (t->op == TO_SYM && (a = alloc_of_sym(x, t->sym)) >= 0)
+            return a;
+        break;
+    default: break;
+    }
+    unsup(x, "a pointer that is not a parameter plus an index");
+    return -1;
+}
+
+/* Finds the parameters and locals, and which allocations are stored to.  A symbol outside the subset is noted and skipped, so
+ * the refusal lists every one; the run ends after the scan. */
+void scan_syms(Ctx *x)
+{
+    El *e = x->L->e;
+    Checker *c = x->c;
+    size_t i, j;
+    U32Vec decl = {0};
+    x->refs[0] = 0;
+    for (i = 0; i < e->nodes.len; i++)
+        if (e->nodes.data[i].op == TO_LOCAL)
+            vec_push(&decl, e->nodes.data[i].sym);
+    for (i = 0; i < e->nodes.len; i++) {
+        const TNode *t = &e->nodes.data[i];
+        const CSym *s;
+        bool isdecl = false;
+        unsigned w;
+        bool sg;
+        if (t->op == TO_REG && slot_of(x, (uint32_t)t->val, true) < 0) {      /* a register the lowering made: an integer slot */
+            Slot sl;
+            if (!int_ty(x, t->ty, &w, &sg)) {
+                note(x, "a register of a type outside the subset");
+                continue;
+            }
+            sl.sym = (uint32_t)t->val; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = false; sl.reg = true;
+            vec_push(&x->sl, sl);
+            continue;
+        }
+        if (t->op != TO_SYM || slot_of(x, t->sym, false) >= 0 || alloc_of_sym(x, t->sym) >= 0)
+            continue;
+        s = csym(c, t->sym);
+        if (!(t->sym & SYM_LOCAL) || s->kind != CS_OBJ || s->sc == SC_STATIC || s->sc == SC_EXTERN) {
+            note(x, "the global, static or function %s", cident(c, s->name));
+            continue;
+        }
+        for (j = 0; j < decl.len; j++)
+            isdecl |= decl.data[j] == t->sym;
+        if (is_ptr(c, t->ty)) {
+            Alloc a;
+            memset(&a, 0, sizeof a);
+            if (isdecl) {
+                note(x, "the pointer local %s", cident(c, s->name));
+                continue;
+            }
+            if (!int_ty(x, pointee(c, t->ty), &w, &sg)) {
+                note(x, "the pointer %s to a non-integer", cident(c, s->name));
+                continue;
+            }
+            a.sym = t->sym; a.w = (uint8_t)w; a.sgn = sg;
+            vec_push(&x->al, a);
+        } else if (int_ty(x, t->ty, &w, &sg)) {
+            Slot sl;
+            sl.sym = t->sym; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = !isdecl; sl.reg = false;
+            vec_push(&x->sl, sl);
+        } else {
+            note(x, "the object %s of a type outside the subset", cident(c, s->name));
+        }
+    }
+    vec_free(&decl);
+    if (x->refs[0]) {
+        snprintf(x->why, sizeof x->why, "%s", x->refs);
+        longjmp(x->jb, 1);
+    }
+    for (i = 0; i < e->nodes.len; i++) {
+        const TNode *t = &e->nodes.data[i];
+        if (t->op == TO_STORE && e->nodes.data[e->kids.data[t->kid0]].op == TO_DEREF)
+            x->al.data[ptr_alloc(x, e->kids.data[t->kid0])].stored = true;
+    }
+}
+
+/* ---- the state ---- */
+
+void push_hy(St *s, PsT t) { vec_push(&s->hy, t); }
+
+St *st_init(Ctx *x, unsigned rg)
+{
+    size_t i;
+    char nm[48];
+    St *s = xa(x, sizeof *s);
+    vec_push(&x->sts, s);
+    s->loc = xa(x, x->sl.len * sizeof(PsT));
+    s->mem = xa(x, x->al.len * sizeof(PsT));
+    for (i = 0; i < x->sl.len; i++) {
+        const Slot *sl = &x->sl.data[i];
+        if (sl->param)
+            snprintf(nm, sizeof nm, "p%zu_%.14s", i, sym_name(x, sl->sym));
+        else if (sl->reg)
+            snprintf(nm, sizeof nm, "t%zu_r%u", i, rg);
+        else
+            snprintf(nm, sizeof nm, "v%zu_%.14s_r%u", i, sym_name(x, sl->sym), rg);
+        s->loc[i] = ps_var(&x->ps, nm, PS_BV, sl->w);
+    }
+    for (i = 0; i < x->al.len; i++) {
+        const Alloc *a = &x->al.data[i];
+        if (rg == 0 || !a->stored)
+            s->mem[i] = a->mem0;
+        else {
+            snprintf(nm, sizeof nm, "M%zu_r%u", i, rg);
+            s->mem[i] = ps_var(&x->ps, nm, PS_ARR, a->w);
+        }
+    }
+    return s;
+}
+
+St *st_copy(Ctx *x, const St *s)
+{
+    St *r = xa(x, sizeof *r);
+    vec_push(&x->sts, r);
+    r->loc = xa(x, x->sl.len * sizeof(PsT));
+    r->mem = xa(x, x->al.len * sizeof(PsT));
+    memcpy(r->loc, s->loc, x->sl.len * sizeof(PsT));
+    memcpy(r->mem, s->mem, x->al.len * sizeof(PsT));
+    r->hy.data = NULL;
+    r->hy.len = 0;
+    r->hy.cap = 0;
+    r->next = NULL;
+    {
+        size_t i;
+        for (i = 0; i < s->hy.len; i++)
+            vec_push(&r->hy, s->hy.data[i]);
+    }
+    return r;
+}
+
+/* ---- goals ---- */
+
+void add_goal(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g)
+{
+    PsT pc = and_all(x, s->hy.data, s->hy.len), term = pc ? op2(x, PS_IMP, pc, g) : g;
+    size_t i;
+    Goal n;
+    for (i = 0; i < x->goals.len; i++) {
+        Goal *o = &x->goals.data[i];
+        if (o->region == x->cur && o->loc == loc && !strcmp(o->label, label)) {
+            o->conj = op2(x, PS_AND, o->conj, term);
+            return;
+        }
+    }
+    n.loc = loc; n.label = label; n.region = x->cur; n.conj = term;
+    vec_push(&x->goals, n);
+}
+
+
+/* The states that reached one block, as one: after the hypotheses they share, each path's own are R_i, and the join assumes
+ * their disjunction; a slot or allocation that differs is `ite(R_0, v_0, ite(R_1, v_1, ... v_n))` (the R_i exclude each other:
+ * two paths part at a branch, whose condition or its negation is among their own hypotheses). */
+St *merge(Ctx *x, St *list)
+{
+    size_t n = 0, p, i, k;
+    St *q, **v, *r;
+    PsT *R, dis;
+    for (q = list; q; q = q->next)
+        n++;
+    if (n == 1)
+        return list;
+    v = xa(x, n * sizeof *v);
+    R = xa(x, n * sizeof *R);
+    for (q = list, i = 0; q; q = q->next)
+        v[i++] = q;
+    for (p = 0; p < v[0]->hy.len; p++) {
+        bool same = true;
+        for (i = 1; i < n; i++)
+            same &= p < v[i]->hy.len && v[i]->hy.data[p] == v[0]->hy.data[p];
+        if (!same)
+            break;
+    }
+    for (i = 0; i < n; i++) {
+        R[i] = and_all(x, v[i]->hy.data + p, v[i]->hy.len - p);
+        if (!R[i])
+            unsup(x, "a join of paths with nothing between them");
+    }
+    dis = R[0];
+    for (i = 1; i < n; i++)
+        dis = op2(x, PS_OR, dis, R[i]);
+    r = st_copy(x, v[0]);
+    r->hy.len = p;
+    push_hy(r, dis);
+    for (k = 0; k < x->sl.len; k++) {
+        PsT val = v[n - 1]->loc[k];
+        bool same = true;
+        for (i = 0; i + 1 < n; i++)
+            same &= v[i]->loc[k] == val;
+        if (!same)
+            for (i = n - 1; i-- > 0;)
+                val = ps_ite(&x->ps, R[i], v[i]->loc[k], val);
+        r->loc[k] = val;
+    }
+    for (k = 0; k < x->al.len; k++) {
+        PsT val = v[n - 1]->mem[k];
+        bool same = true;
+        for (i = 0; i + 1 < n; i++)
+            same &= v[i]->mem[k] == val;
+        if (!same)
+            for (i = n - 1; i-- > 0;)
+                val = ps_ite(&x->ps, R[i], v[i]->mem[k], val);
+        r->mem[k] = val;
+    }
+    return r;
+}
