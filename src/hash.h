@@ -110,8 +110,9 @@ static inline uint64_t hash64_str(const char *s, uint64_t seed)
 
 static inline uint64_t m61_reduce(uint64_t x)
 {
-    x = (x & M61) + (x >> 61);
-    return x >= M61 ? x - M61 : x;
+#pragma cereal ensures return < 0x1FFFFFFFFFFFFFFF
+    uint64_t y = (x & M61) + (x >> 61);
+    return y >= M61 ? y - M61 : y;
 }
 
 /* a, b < M61 */
@@ -129,12 +130,16 @@ static inline uint64_t m61_mul(uint64_t a, uint64_t b)
 
 static inline uint64_t m61_add(uint64_t a, uint64_t b)
 {
+#pragma cereal requires a < 0x1FFFFFFFFFFFFFFF && b < 0x1FFFFFFFFFFFFFFF
+#pragma cereal ensures return < 0x1FFFFFFFFFFFFFFF
     uint64_t r = a + b;
     return r >= M61 ? r - M61 : r;
 }
 
 static inline uint64_t m61_sub(uint64_t a, uint64_t b)
 {
+#pragma cereal requires a < 0x1FFFFFFFFFFFFFFF && b < 0x1FFFFFFFFFFFFFFF
+#pragma cereal ensures return < 0x1FFFFFFFFFFFFFFF
     return a >= b ? a - b : a + M61 - b;
 }
 
