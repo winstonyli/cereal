@@ -57,7 +57,7 @@ PsT ps_resize(Ps *ps, PsT a, unsigned w, bool sign) { return mk(ps, PS_RESIZE, P
 PsT ps_b2i(Ps *ps, PsT a, bool sign) { return mk(ps, PS_B2I, PS_INT, 0, a, 0, 0, sign ? PS_SIGNED : 0); }
 PsT ps_store(Ps *ps, PsT arr, PsT idx, PsT val) { return mk(ps, PS_STORE, PS_ARR, ps_at(ps, arr)->w, arr, idx, val, 0); }
 PsT ps_forall(Ps *ps, PsT var, PsT body) { return mk(ps, PS_FORALL, PS_BOOL, 0, var, body, 0, 0); }
-PsT ps_ite(Ps *ps, PsT c, PsT a, PsT b) { return mk(ps, PS_ITE, PS_BV, ps_at(ps, a)->w, c, a, b, 0); }
+PsT ps_ite(Ps *ps, PsT c, PsT a, PsT b) { return mk(ps, PS_ITE, ps_at(ps, a)->sort, ps_at(ps, a)->w, c, a, b, 0); }
 
 PsT ps_subst(Ps *ps, PsT t, PsT var, PsT repl)
 {

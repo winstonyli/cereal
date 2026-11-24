@@ -1,5 +1,5 @@
 pick: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   ternary_max_bad.c:4:1  not proved (sat)       ensures
-      with a = 1003670, b = -2146479978
+      with a = 1073872896, b = 131070
 pick: 0 proved, 1 not proved, 0 unsupported
 exit 1

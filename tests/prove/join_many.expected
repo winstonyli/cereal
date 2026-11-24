@@ -1,0 +1,4 @@
+count: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  join_many.c:4:1  proved                 ensures
+count: 1 proved, 0 not proved, 0 unsupported
+exit 0

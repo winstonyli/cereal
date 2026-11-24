@@ -62,7 +62,7 @@ PsT ps_op(Ps *ps, int op, PsT a, PsT b);                      /* the binary and 
 PsT ps_resize(Ps *ps, PsT a, unsigned w, bool sign);          /* a bit-vector as w bits: zero- or sign-extended, or truncated */
 PsT ps_b2i(Ps *ps, PsT a, bool sign);                         /* the number a bit-vector's bits mean (exact arithmetic over it is Int) */
 PsT ps_store(Ps *ps, PsT arr, PsT idx, PsT val);
-PsT ps_ite(Ps *ps, PsT c, PsT a, PsT b);                      /* a if the Bool c holds, else b (bit-vectors of one width) */
+PsT ps_ite(Ps *ps, PsT c, PsT a, PsT b);                      /* a if the Bool c holds, else b (bit-vectors of one width, or arrays of one element width) */
 PsT ps_forall(Ps *ps, PsT var, PsT body);
 
 PsT ps_subst(Ps *ps, PsT t, PsT var, PsT repl);               /* t with variable var replaced */

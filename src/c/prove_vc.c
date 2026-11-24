@@ -13,7 +13,6 @@
 #include "c/prove_smt.h"
 #include "c/tcfg_int.h"
 
-#define MAX_PATHS 256
 #define RLIMIT 100000000UL
 
 enum { V_BV, V_BOOL, V_PTR, V_INT };
@@ -32,6 +31,7 @@ typedef struct Alloc { uint32_t sym; uint8_t w; bool sgn, stored; PsT len, mem0;
 typedef struct St {
     PsT *loc, *mem;         /* per slot, per allocation */
     VEC(PsT) hy;            /* the path condition and the accesses assumed in bounds */
+    struct St *next;        /* the states waiting at one block (Ctx.pend) */
 } St;
 
 typedef struct Goal { SrcLoc loc; const char *label; uint32_t region; PsT conj; } Goal;
@@ -44,7 +44,8 @@ typedef struct Ctx {
     Ps ps;
     const uint32_t *ord;
     jmp_buf jb;
-    char why[120];
+    char why[400];
+    char refs[400];         /* scan_syms: the distinct symbol refusals so far, "; "-joined */
     VEC(Slot) sl;
     VEC(Alloc) al;
     uint32_t nblk;
@@ -60,7 +61,8 @@ typedef struct Ctx {
     VEC(struct St *) sts;
     VEC(uint32_t) es, et;
     VEC(PsT) base;
-    unsigned cur, npaths, nfresh;
+    St **pend;              /* per block: the states that arrived and wait for the block to run */
+    unsigned cur, nfresh;
     bool inspec;
     Val ret;
     unsigned proved, bad;       /* the report's counts (in Ctx: prove_func's locals would be clobbered by longjmp) */
@@ -79,6 +81,26 @@ static Val unsup(Ctx *x, const char *fmt, ...)
     vsnprintf(x->why, sizeof x->why, fmt, ap);
     va_end(ap);
     longjmp(x->jb, 1);
+}
+
+/* A refusal that scan_syms may collect instead of ending the run: every distinct reason is listed in the report, so what
+ * hides behind the first one is visible (survey q2). */
+static void note(Ctx *x, const char *fmt, ...)
+{
+    char r[160];
+    size_t n = strlen(x->refs);
+    va_list ap;
+    va_start(ap, fmt);
+    vsnprintf(r, sizeof r, fmt, ap);
+    va_end(ap);
+    if (strstr(x->refs, r))
+        return;
+    if (n + strlen(r) + 6 > sizeof x->refs) {
+        if (n + 4 <= sizeof x->refs && !strstr(x->refs, "..."))
+            snprintf(x->refs + n, sizeof x->refs - n, "...");
+        return;
+    }
+    snprintf(x->refs + n, sizeof x->refs - n, "%s%s", n ? "; " : "", r);
 }
 
 static void *xa(Ctx *x, size_t n)
@@ -176,13 +198,15 @@ static int ptr_alloc(Ctx *x, uint32_t n)
     return -1;
 }
 
-/* Finds the parameters and locals, and which allocations are stored to. */
+/* Finds the parameters and locals, and which allocations are stored to.  A symbol outside the subset is noted and skipped, so
+ * the refusal lists every one; the run ends after the scan. */
 static void scan_syms(Ctx *x)
 {
     El *e = x->L->e;
     Checker *c = x->c;
     size_t i, j;
     U32Vec decl = {0};
+    x->refs[0] = 0;
     for (i = 0; i < e->nodes.len; i++)
         if (e->nodes.data[i].op == TO_LOCAL)
             vec_push(&decl, e->nodes.data[i].sym);
@@ -195,8 +219,8 @@ static void scan_syms(Ctx *x)
         if (t->op == TO_REG && slot_of(x, (uint32_t)t->val, true) < 0) {      /* a register the lowering made: an integer slot */
             Slot sl;
             if (!int_ty(x, t->ty, &w, &sg)) {
-                vec_free(&decl);
-                unsup(x, "a register of a type outside the subset");
+                note(x, "a register of a type outside the subset");
+                continue;
             }
             sl.sym = (uint32_t)t->val; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = false; sl.reg = true;
             vec_push(&x->sl, sl);
@@ -206,8 +230,8 @@ static void scan_syms(Ctx *x)
             continue;
         s = csym(c, t->sym);
         if (!(t->sym & SYM_LOCAL) || s->kind != CS_OBJ || s->sc == SC_STATIC || s->sc == SC_EXTERN) {
-            vec_free(&decl);
-            unsup(x, "the global, static or function %s", cident(c, s->name));
+            note(x, "the global, static or function %s", cident(c, s->name));
+            continue;
         }
         for (j = 0; j < decl.len; j++)
             isdecl |= decl.data[j] == t->sym;
@@ -215,12 +239,12 @@ static void scan_syms(Ctx *x)
             Alloc a;
             memset(&a, 0, sizeof a);
             if (isdecl) {
-                vec_free(&decl);
-                unsup(x, "the pointer local %s", cident(c, s->name));
+                note(x, "the pointer local %s", cident(c, s->name));
+                continue;
             }
             if (!int_ty(x, pointee(c, t->ty), &w, &sg)) {
-                vec_free(&decl);
-                unsup(x, "the pointer %s to a non-integer", cident(c, s->name));
+                note(x, "the pointer %s to a non-integer", cident(c, s->name));
+                continue;
             }
             a.sym = t->sym; a.w = (uint8_t)w; a.sgn = sg;
             vec_push(&x->al, a);
@@ -229,11 +253,14 @@ static void scan_syms(Ctx *x)
             sl.sym = t->sym; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = !isdecl; sl.reg = false;
             vec_push(&x->sl, sl);
         } else {
-            vec_free(&decl);
-            unsup(x, "the object %s of a type outside the subset", cident(c, s->name));
+            note(x, "the object %s of a type outside the subset", cident(c, s->name));
         }
     }
     vec_free(&decl);
+    if (x->refs[0]) {
+        snprintf(x->why, sizeof x->why, "%s", x->refs);
+        longjmp(x->jb, 1);
+    }
     for (i = 0; i < e->nodes.len; i++) {
         const TNode *t = &e->nodes.data[i];
         if (t->op == TO_STORE && e->nodes.data[e->kids.data[t->kid0]].op == TO_DEREF)
@@ -286,6 +313,7 @@ static St *st_copy(Ctx *x, const St *s)
     r->hy.data = NULL;
     r->hy.len = 0;
     r->hy.cap = 0;
+    r->next = NULL;
     {
         size_t i;
         for (i = 0; i < s->hy.len; i++)
@@ -836,6 +864,63 @@ static PsT spec_term(Ctx *x, St *s, uint32_t spec)
 
 static void arrive(Ctx *x, St *s, uint32_t t, uint32_t from);
 
+/* The states that reached one block, as one: after the hypotheses they share, each path's own are R_i, and the join assumes
+ * their disjunction; a slot or allocation that differs is `ite(R_0, v_0, ite(R_1, v_1, ... v_n))` (the R_i exclude each other:
+ * two paths part at a branch, whose condition or its negation is among their own hypotheses). */
+static St *merge(Ctx *x, St *list)
+{
+    size_t n = 0, p, i, k;
+    St *q, **v, *r;
+    PsT *R, dis;
+    for (q = list; q; q = q->next)
+        n++;
+    if (n == 1)
+        return list;
+    v = xa(x, n * sizeof *v);
+    R = xa(x, n * sizeof *R);
+    for (q = list, i = 0; q; q = q->next)
+        v[i++] = q;
+    for (p = 0; p < v[0]->hy.len; p++) {
+        bool same = true;
+        for (i = 1; i < n; i++)
+            same &= p < v[i]->hy.len && v[i]->hy.data[p] == v[0]->hy.data[p];
+        if (!same)
+            break;
+    }
+    for (i = 0; i < n; i++) {
+        R[i] = and_all(x, v[i]->hy.data + p, v[i]->hy.len - p);
+        if (!R[i])
+            unsup(x, "a join of paths with nothing between them");
+    }
+    dis = R[0];
+    for (i = 1; i < n; i++)
+        dis = op2(x, PS_OR, dis, R[i]);
+    r = st_copy(x, v[0]);
+    r->hy.len = p;
+    push_hy(r, dis);
+    for (k = 0; k < x->sl.len; k++) {
+        PsT val = v[n - 1]->loc[k];
+        bool same = true;
+        for (i = 0; i + 1 < n; i++)
+            same &= v[i]->loc[k] == val;
+        if (!same)
+            for (i = n - 1; i-- > 0;)
+                val = ps_ite(&x->ps, R[i], v[i]->loc[k], val);
+        r->loc[k] = val;
+    }
+    for (k = 0; k < x->al.len; k++) {
+        PsT val = v[n - 1]->mem[k];
+        bool same = true;
+        for (i = 0; i + 1 < n; i++)
+            same &= v[i]->mem[k] == val;
+        if (!same)
+            for (i = n - 1; i-- > 0;)
+                val = ps_ite(&x->ps, R[i], v[i]->mem[k], val);
+        r->mem[k] = val;
+    }
+    return r;
+}
+
 static void run_block(Ctx *x, St *s, uint32_t b)
 {
     Cfg *L = x->L;
@@ -864,8 +949,6 @@ static void run_block(Ctx *x, St *s, uint32_t b)
     case TK_BR: {
         PsT c = cnd(x, ev(x, s, B->val));
         St *s2;
-        if (++x->npaths > MAX_PATHS)
-            unsup(x, "more than %d paths in a region", MAX_PATHS);
         s2 = st_copy(x, s);
         push_hy(s, c);
         push_hy(s2, notq(x, c));
@@ -889,7 +972,8 @@ static void run_block(Ctx *x, St *s, uint32_t b)
 static void arrive(Ctx *x, St *s, uint32_t t, uint32_t from)
 {
     if (!x->cut[t]) {
-        run_block(x, s, t);
+        s->next = x->pend[t];
+        x->pend[t] = s;
         return;
     }
     {
@@ -985,6 +1069,7 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
         a->mem0 = ps_var(&x->ps, nm, PS_ARR, a->w);
     }
     find_loops(x);
+    x->pend = xa(x, (size_t)x->nblk * sizeof *x->pend);
     collect_specs(x);
     {
         Region r0;
@@ -996,7 +1081,6 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
         size_t g0 = x->goals.len, k;
         x->cur = (unsigned)r;
         x->base.len = 0;
-        x->npaths = 1;
         s = st_init(x, (unsigned)r);
         if (r == 0) {
             for (k = 0; k < x->req.len; k++)
@@ -1011,7 +1095,15 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
         if (r == 0)
             arrive(x, s, x->ord[0], TN);
         else
-            run_block(x, s, x->regs.data[r].blk);
+            x->pend[x->regs.data[r].blk] = s;
+        for (k = 0; k < L->npl; k++) {          /* the blocks in placed order: a block's forward predecessors come first */
+            uint32_t b = x->ord[k];
+            St *w = x->pend[b];
+            if (w) {
+                x->pend[b] = NULL;
+                run_block(x, merge(x, w), b);
+            }
+        }
         for (k = g0; k < x->goals.len; k++) {
             const Goal *g = &x->goals.data[k];
             int res = ps_prove(sv, &x->ps, x->base.data, x->base.len, g->conj, RLIMIT);
