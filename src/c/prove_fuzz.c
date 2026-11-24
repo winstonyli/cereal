@@ -11,6 +11,9 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* `#pragma cereal` contracts are proved by `cereal check --prove`; other compilers skip them. */
+#pragma GCC diagnostic ignored "-Wunknown-pragmas"
+
 typedef struct Fz {
     Ps *ps;
     uint64_t rng;
@@ -23,8 +26,16 @@ static uint64_t rnd(Fz *f)
     return f->rng;
 }
 
-static uint64_t mask(unsigned w) { return w == 64 ? ~UINT64_C(0) : (UINT64_C(1) << w) - 1; }
-static int64_t sgn(uint64_t v, unsigned w) { return (int64_t)(v << (64 - w)) >> (64 - w); }
+static uint64_t mask(unsigned w)
+{
+#pragma cereal requires w >= 1 && w <= 64
+    return w == 64 ? ~UINT64_C(0) : (UINT64_C(1) << w) - 1;
+}
+static int64_t sgn(uint64_t v, unsigned w)
+{
+#pragma cereal requires w >= 1 && w <= 64
+    return (int64_t)(v << (64 - w)) >> (64 - w);
+}
 
 static PsT gen_bv(Fz *f, unsigned w, int depth)
 {

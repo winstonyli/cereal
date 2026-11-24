@@ -9,6 +9,9 @@
 #include <stdint.h>
 #include <string.h>
 
+/* `#pragma cereal` contracts are proved by `cereal check --prove`; other compilers skip them. */
+#pragma GCC diagnostic ignored "-Wunknown-pragmas"
+
 #define H64_P1 0x9E3779B185EBCA87ull
 #define H64_P2 0xC2B2AE3D27D4EB4Full
 #define H64_P3 0x165667B19E3779F9ull
@@ -17,6 +20,7 @@
 
 static inline uint64_t h64_rotl(uint64_t x, int r)
 {
+#pragma cereal requires r > 0 && r < 64
     return (x << r) | (x >> (64 - r));
 }
 
