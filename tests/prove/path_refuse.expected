@@ -1,0 +1,12 @@
+elem_index: unsupported: a pointer field of an indexed element
+elem_array: unsupported: a field of a pointer that is not a parameter plus an index
+cast_field: unsupported: a field through a pointer of another struct type
+int_parent: unsupported: a field of the integer pointer p
+union_ancestor: unsupported: a union member
+store_ptr: unsupported: a field that is not one of the pointer's integer arrays
+incr_ptr: unsupported: a field that is not one of the pointer's integer arrays
+copy_struct: unsupported: a field that is not one of the pointer's integer arrays
+copy_inner: unsupported: a field that is not one of the pointer's integer arrays
+global_beside: unsupported: the global, static or function gp
+copy_inner_int: unsupported: a struct copy
+exit 1

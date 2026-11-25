@@ -96,6 +96,10 @@ bool field_chain(Ctx *x, uint32_t fld, uint32_t *deref, uint32_t *off, const cha
 bool is_const0(Ctx *x, PsT t);
 int slot_of(Ctx *x, uint32_t sym, bool reg);
 int alloc_of_sym(Ctx *x, uint32_t sym);
+bool param_rec(Ctx *x, int al);
+int path_find(Ctx *x, int parent, uint32_t poff);
+bool path_under(Ctx *x, int al, int anc);
+bool path_key(Ctx *x, uint32_t fld, int *parent, uint32_t *poff, const char **why);
 const char *sym_name(Ctx *x, uint32_t sym);
 void scan_syms(Ctx *x);
 void push_hy(St *s, PsT t);

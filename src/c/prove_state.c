@@ -168,17 +168,67 @@ const char *sym_name(Ctx *x, uint32_t sym)
     return n ? cident(x->c, n) : "unnamed";
 }
 
+/* A struct allocation a parameter points to (not one a pointer field holds): the b1 hypothesis 0 < len is its alone. */
+bool param_rec(Ctx *x, int al) { return x->al.data[al].parent < 0 && x->al.data[al].rec; }
+
+/* The path allocation of the pointer field at byte offset poff of allocation parent; -1 when there is none. */
+int path_find(Ctx *x, int parent, uint32_t poff)
+{
+    size_t i;
+    for (i = 0; i < x->al.len; i++)
+        if (x->al.data[i].parent == parent && x->al.data[i].poff == poff && parent >= 0)
+            return (int)i;
+    return -1;
+}
+
+/* Is anc a proper ancestor of path allocation al? */
+bool path_under(Ctx *x, int al, int anc)
+{
+    for (al = x->al.data[al].parent; al >= 0; al = x->al.data[al].parent)
+        if (al == anc)
+            return true;
+    return false;
+}
+
+static int ptr_root(Ctx *x, uint32_t n);
+
+/* The pointer field a load of the field chain fld reads: the allocation parent of the struct it lies in and its byte offset.  False,
+ * with the reason, when the chain is not rooted at a struct allocation of the dereferenced type. */
+bool path_key(Ctx *x, uint32_t fld, int *parent, uint32_t *poff, const char **why)
+{
+    uint32_t d;
+    TypeId rt;
+    if (!field_chain(x, fld, &d, poff, why))
+        return false;
+    *parent = ptr_root(x, kid(x->L, d, 0));
+    if (*parent < 0) {
+        *why = "a field of a pointer that is not a parameter plus an index";
+        return false;
+    }
+    rt = type_is_record(&x->c->tt, nd(x->L, d)->ty) ? type_record(&x->c->tt, nd(x->L, d)->ty)->ty : 0;
+    if (!x->al.data[*parent].rec || x->al.data[*parent].rec != rt) {
+        *why = x->al.data[*parent].rec ? "a pointer field through a pointer of another struct type" : "a pointer field through an integer pointer";
+        return false;
+    }
+    return true;
+}
+
 /* The allocation a pointer expression walks from, read off its tree; -1 when it walks from none. */
 static int ptr_root(Ctx *x, uint32_t n)
 {
     const TNode *t = nd(x->L, n);
-    int a;
+    int a, parent;
+    uint32_t poff;
+    const char *why;
     switch (t->op) {
     case TO_PTRADD: case TO_CAST: case TO_DEREF: return ptr_root(x, kid(x->L, n, 0));
     case TO_LOAD:
-        t = nd(x->L, kid(x->L, n, 0));
+        n = kid(x->L, n, 0);
+        t = nd(x->L, n);
         if (t->op == TO_SYM && (a = alloc_of_sym(x, t->sym)) >= 0)
             return a;
+        if (t->op == TO_FIELD && path_key(x, n, &parent, &poff, &why))
+            return path_find(x, parent, poff);
         break;
     default: break;
     }
@@ -261,6 +311,8 @@ static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t pof
     memset(&f, 0, sizeof f);
     a.sym = sym; a.parent = parent; a.poff = poff;
     snprintf(a.name, sizeof a.name, "%s", nm);
+    if (parent >= 0)
+        x->assume |= 64;
     if (type_is_record(&x->c->tt, pt)) {
         const char *why = rec_refusal(x, pt);
         bool ok;
@@ -284,6 +336,35 @@ static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t pof
     vec_push(&x->fa, f);
 }
 
+/* The allocation for the pointer field the load ld reads (made once per parent allocation and offset; kids come before their parents,
+ * so the parent's own allocation exists).  Named for a witness: the parent's name, `->` and the field at that offset of the parent's
+ * record, else `+offset` (a pointer inside an inline nested struct). */
+static void make_path(Ctx *x, uint32_t ld)
+{
+    const Record *r;
+    const char *why, *fname = NULL;
+    char nm[160];
+    uint32_t off, k;
+    int parent;
+    if (!path_key(x, kid(x->L, ld, 0), &parent, &off, &why)) {
+        note(x, "%s", why);
+        return;
+    }
+    if (path_find(x, parent, off) >= 0)
+        return;
+    r = type_record(&x->c->tt, x->al.data[parent].rec);
+    for (k = 0; r && k < r->nfields; k++) {
+        const Field *f = &x->c->tt.fields.data[r->fields + k];
+        if (f->off_bits == (uint64_t)off * 8 && f->name && is_ptr(x->c, f->ty))
+            fname = cident(x->c, f->name);
+    }
+    if (fname)
+        snprintf(nm, sizeof nm, "%.47s->%.100s", x->al.data[parent].name, fname);
+    else
+        snprintf(nm, sizeof nm, "%.47s+%u", x->al.data[parent].name, off);
+    make_alloc(x, SYM_NONE, pointee(x->c, nd(x->L, ld)->ty), parent, off, nm);
+}
+
 /* The parameters and locals the nodes of x->L name (a retained spec's, when x->pool is set: its parameters are this function's). */
 static void scan_nodes(Ctx *x, const U32Vec *decl)
 {
@@ -297,6 +378,10 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
         bool isdecl = false;
         unsigned w;
         bool sg;
+        if (t->op == TO_LOAD && is_ptr(c, t->ty) && nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_FIELD) {
+            make_path(x, (uint32_t)i);
+            continue;
+        }
         if (x->pool && t->op == TO_REG)
             continue;
         if (t->op == TO_REG && slot_of(x, (uint32_t)t->val, true) < 0) {      /* a register the lowering made: an integer slot */

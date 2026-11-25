@@ -1,0 +1,10 @@
+chain_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other and from the parameters, and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
+  path_chain.c:7:18  proved                 bounds read p->a
+chain_ok: 1 proved, 0 not proved, 0 unsupported
+chain_index: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other and from the parameters, and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
+  path_chain.c:12:18  proved                 valid pointer for p->a
+  path_chain.c:12:19  not proved (sat)       bounds read p->a->b
+      with $len(p) = 18446744073709551615, $len(p->a) = 1, $len(p->a->b) = 0, i = 0
+chain_index: 1 proved, 1 not proved, 0 unsupported
+chain_spec: unsupported: a pointer field of a pointer field in a spec
+exit 1

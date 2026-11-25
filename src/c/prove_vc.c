@@ -79,7 +79,7 @@ static void check(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g)
 static void access(Ctx *x, St *s, Val p, SrcLoc loc, bool write)
 {
     const Alloc *a = &x->al.data[p.al];
-    check(x, s, loc, fmt_a(x, write ? "bounds write %s" : "bounds read %s", sym_name(x, a->sym)), op2(x, PS_BVULT, p.t, a->len));
+    check(x, s, loc, fmt_a(x, write ? "bounds write %s" : "bounds read %s", a->name), op2(x, PS_BVULT, p.t, a->len));
 }
 
 static Val ev_slice(Ctx *x, St *s, uint32_t n)
@@ -230,19 +230,51 @@ static Val field_access(Ctx *x, St *s, uint32_t fld, int *f, bool write)
     uint32_t d, off;
     const char *why;
     Val p;
-    if (x->inspec)
-        return unsup(x, "a load through a pointer in a spec");
     if (!field_chain(x, fld, &d, &off, &why))
         return unsup(x, "%s", why);
+    if (type_is_record(&x->c->tt, nd(x->L, fld)->ty) || tkind(x->c, nd(x->L, fld)->ty) == TY_ARRAY)
+        return unsup(x, "a struct copy");         /* it would move the pointers inside */
     p = ev(x, s, kid(x->L, d, 0));
     if (p.k != V_PTR)
         return unsup(x, "a dereference of a non-pointer");
     if (!ptr_compatible(x, p.al, nd(x->L, d)->ty, NULL))
         return unsup(x, "an access of another element type");
     *f = farr_of(x, p.al, off);
-    if (!is_const0(x, p.t))
+    if (!is_const0(x, p.t) || !param_rec(x, p.al))
         access(x, s, p, nd(x->L, d)->loc, write);
     return p;
+}
+
+/* The load ld of a pointer field: a static pointer to the path allocation of the field of the struct its parent pointer addresses
+ * (it reads no state).  Only the first element of the parent's allocation has one: `s[1].d` and `(c+1)->p` refuse. */
+static Val path_load(Ctx *x, St *s, uint32_t ld)
+{
+    uint32_t fld = kid(x->L, ld, 0), d, off;
+    const char *why;
+    Val p, r;
+    int a;
+    if (x->args)
+        return unsup(x, "a pointer field named by a callee's contract");
+    if (!field_chain(x, fld, &d, &off, &why))
+        return unsup(x, "%s", why);
+    p = ev(x, s, kid(x->L, d, 0));
+    if (p.k != V_PTR)
+        return unsup(x, "a dereference of a non-pointer");
+    if (!is_const0(x, p.t))
+        return unsup(x, "a pointer field of an indexed element");
+    if (x->al.data[p.al].rec != (type_is_record(&x->c->tt, nd(x->L, d)->ty) ? type_record(&x->c->tt, nd(x->L, d)->ty)->ty : 0))
+        return unsup(x, "a pointer field through a pointer of another struct type");
+    a = path_find(x, p.al, off);
+    if (a < 0)
+        return unsup(x, "a pointer field that is not one of the pointer's allocations");
+    if (!param_rec(x, p.al)) {                  /* the parent is itself a path: its first element is not assumed to exist */
+        if (x->inspec)
+            return unsup(x, "a pointer field of a pointer field in a spec");
+        check(x, s, nd(x->L, ld)->loc, fmt_a(x, "valid pointer for %s", x->al.data[p.al].name), op2(x, PS_BVULT, p.t, x->al.data[p.al].len));
+    }
+    r = mkv(V_PTR, zero64(x), 64, false);
+    r.al = a;
+    return r;
 }
 
 static Val ev_load(Ctx *x, St *s, uint32_t n)
@@ -290,7 +322,10 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
         return mkv(V_BV, op2(x, PS_SEL, s->mem[f], p.t), a->w, sg);
     } else if (t->op == TO_FIELD) {
         int f;
-        Val p = field_access(x, s, lv, &f, false);
+        Val p;
+        if (is_ptr(x->c, nd(x->L, n)->ty))
+            return path_load(x, s, n);
+        p = field_access(x, s, lv, &f, false);
         return mkv(V_BV, op2(x, PS_SEL, s->mem[f], p.t), x->fa.data[f].w, x->fa.data[f].sgn);
     }
     return unsup(x, "a load of a %s", opn[t->op]);
@@ -422,6 +457,9 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
             for (i = 0; i < j; i++)
                 if (a[i].k == V_PTR && a[i].al == a[j].al)
                     return unsup(x, "aliased pointer arguments");
+            for (i = 0; i < na; i++)
+                if (i != j && a[i].k == V_PTR && path_under(x, a[j].al, a[i].al))
+                    return unsup(x, "a pointer argument beside a pointer field of it");
             if (!ptr_compatible(x, a[j].al, pointee(x->c, nd(x->L, kid(x->L, n, j))->ty), NULL))
                 return unsup(x, "an argument of another element type");
         }

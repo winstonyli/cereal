@@ -322,7 +322,7 @@ static void put_model(Ctx *x, FILE *out, const char *m)
         } else if (!strncmp(name, "len", 3) && name[3] >= '0' && name[3] <= '9') {
             size_t i = strtoul(name + 3, NULL, 10);
             if (i >= x->al.len) continue;
-            fprintf(out, "%s$len(%s) = %llu", first ? "      with " : ", ", sym_name(x, x->al.data[i].sym), u);
+            fprintf(out, "%s$len(%s) = %llu", first ? "      with " : ", ", x->al.data[i].name, u);
         } else
             continue;
         first = false;
@@ -338,7 +338,8 @@ static const char *const assume_txt[] = {
     "calls are modelled by their contracts only (partial correctness)",
     "callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked)",
     "there is no lifetime model (free and realloc are plain calls)",
-    "a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen)"};
+    "a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen)",
+    "the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other and from the parameters, and a call does not re-point a pointer field"};
 
 static void analyse(Ctx *x, PsSolver *sv, FILE *out)
 {
@@ -376,7 +377,7 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
                 vec_push(&x->reqt, spec_term(x, s, x->req.data[k], x->inh));
         }
         for (k = 0; k < x->al.len; k++)         /* b1: a struct pointer parameter points to at least one element */
-            if (x->al.data[k].rec)
+            if (param_rec(x, (int)k))
                 vec_push(&x->base, op2(x, PS_BVULT, ps_bvc(&x->ps, 64, 0), x->al.data[k].len));
         for (k = 0; k < x->reqt.len; k++)
             vec_push(&x->base, x->reqt.data[k]);
