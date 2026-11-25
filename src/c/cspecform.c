@@ -5,10 +5,17 @@
 #include "c/cexpr_int.h"
 
 /* The spec kind (SPEC_*) of the pragma that holds expression node i. */
-static int spec_of(const Checker *c, uint32_t i)
+/* The pragma that holds expression node i, NO_NODE for none. */
+static uint32_t pragma_of(const Checker *c, uint32_t i)
 {
     while (i != NO_NODE && ntag(c, i) != N_PRAGMA)
         i = c->par[i];
+    return i;
+}
+
+static int spec_of(const Checker *c, uint32_t i)
+{
+    i = pragma_of(c, i);
     return i == NO_NODE ? SPEC_NONE : c->nodes[i].aux;
 }
 
@@ -16,21 +23,31 @@ void e_spec_result(Checker *c, uint32_t i)
 {
     SrcLoc loc = cnode_loc(c, i);
     TypeId fty, vt;
+    uint32_t pr;
     if (spec_of(c, i) != SPEC_ENSURES) {
         cerror(c, loc, "'return' is only available in an 'ensures' spec");
         set_err(c, i);
         return;
     }
-    if (c->func_sym == SYM_NONE) {
+    pr = pragma_of(c, i);
+    if (pr != NO_NODE && c->par[pr] != NO_NODE && ntag(c, c->par[pr]) == N_FUNC) {
+        /* a prototype's spec: its function has no type yet */
+        vt = cdecl_proto_result(c, c->par[pr], loc);
+        if (is_err(c, vt)) {
+            set_err(c, i);
+            return;
+        }
+    } else if (c->func_sym != SYM_NONE) {
+        fty = type_canon(TT, csym(c, c->func_sym)->ty);
+        if (type_ckind(TT, fty) != TY_FUNC) {
+            set_err(c, i);
+            return;
+        }
+        vt = type_base(TT, fty);
+    } else {
         set_err(c, i);
         return;
     }
-    fty = type_canon(TT, csym(c, c->func_sym)->ty);
-    if (type_ckind(TT, fty) != TY_FUNC) {
-        set_err(c, i);
-        return;
-    }
-    vt = type_base(TT, fty);
     if (type_ckind(TT, vt) == TY_VOID) {
         cerror(c, loc, "'return' in an 'ensures' of a function returning void");
         set_err(c, i);

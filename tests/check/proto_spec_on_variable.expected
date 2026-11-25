@@ -1,0 +1,9 @@
+proto_spec_on_variable.c:3:16: error: '#pragma cereal requires' must be on a function declaration
+    3 | #pragma cereal requires 1
+      |                ^
+proto_spec_on_variable.c:6:16: error: '#pragma cereal requires' must be on a function declaration
+    6 | #pragma cereal requires 1
+      |                ^
+proto_spec_on_variable.c:9:16: error: '#pragma cereal ensures' must be on a function declaration
+    9 | #pragma cereal ensures return >= 0
+      |                ^

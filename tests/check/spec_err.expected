@@ -7,9 +7,6 @@ spec_err.c:3:25: note: each undeclared identifier is reported only once for each
 spec_err.c:9:16: error: '#pragma cereal requires' must start a function body
     9 | #pragma cereal requires n > 0
       |                ^
-spec_err.c:12:16: error: '#pragma cereal requires' must start a function body
-   12 | #pragma cereal requires 1
-      |                ^
 spec_err.c:14:16: error: '#pragma cereal requires' must start a function body
    14 | #pragma cereal requires 1
       |                ^

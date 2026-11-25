@@ -1002,4 +1002,7 @@ void cinit_free(Checker *c);
 /* cdecl.c: gcc's input_location while the parser looks at token tok. */
 SrcLoc cdecl_iloc(Checker *c, uint32_t tok);
 
+/* cdecl.c: the result type of a function declarator, for a spec inside it. */
+TypeId cdecl_proto_result(Checker *c, uint32_t fn, SrcLoc loc);
+
 #endif

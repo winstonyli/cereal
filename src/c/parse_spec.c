@@ -89,8 +89,22 @@ int spec_kind(Parser *p, const Tok *t, const char **kw)
     return k;
 }
 
-/* The pragma at toks[pt] is a spec of kind k in a body of kind ctx (SCTX_*). */
-void spec_pragma(Parser *p, uint32_t pt, int k, const char *kw, int ctx)
+/* The spec at toks[pt] is where it may not be: the error only, no node.
+ * what finishes "'#pragma cereal KIND' must ". */
+void spec_reject(Parser *p, uint32_t pt, int k, const char *kw, const char *what)
+{
+    SrcLoc loc = p->toks.data[pt].t.loc;
+    const char *r = srcmgr_ptr(p->sm, loc);
+    p_err_at(p, pt, loc + (SrcLoc)(kw - r), "'#pragma cereal %s' must %s", spec_kw[k],
+             what);
+    p->err.live = false;
+}
+
+/* The pragma at toks[pt] is a spec of kind k in a body of kind ctx (SCTX_*).
+ * Its expression's tokens go in at toks[at] and parsing resumes behind them:
+ * at is pt + 1 in a body, and the current token for a declaration's spec
+ * (SCTX_DECL), which waited for its parameter names. */
+void spec_pragma(Parser *p, uint32_t pt, uint32_t at, int k, const char *kw, int ctx)
 {
     SrcLoc loc = p->toks.data[pt].t.loc;
     const char *r = srcmgr_ptr(p->sm, loc);
@@ -99,17 +113,17 @@ void spec_pragma(Parser *p, uint32_t pt, int k, const char *kw, int ctx)
                 k == SPEC_UNKNOWN ? "unknown '#pragma cereal' directive"
                                   : "a spec must be written as '#pragma cereal'");
         p->err.live = false;
-    } else if (ctx != (k == SPEC_INVARIANT ? SCTX_LOOP : SCTX_FUNC)) {
-        p_err_at(p, pt, loc + (SrcLoc)(kw - r), "'#pragma cereal %s' must start a %s body",
-                spec_kw[k], k == SPEC_INVARIANT ? "loop" : "function");
-        p->err.live = false;
+    } else if (k == SPEC_INVARIANT ? ctx != SCTX_LOOP
+                                      : ctx != SCTX_FUNC && ctx != SCTX_DECL) {
+        spec_reject(p, pt, k, kw, k == SPEC_INVARIANT ? "start a loop body"
+                                                      : "start a function body");
     } else {
         const char *a = kw + strlen(spec_kw[k]), *q;
         Lexer L;
         LexOptions o;
         Tok t;
         VEC(PTok) v = {0};
-        size_t i, n, at = pt + 1, old = p->toks.len;
+        size_t i, n, old = p->toks.len;
         uint32_t start;
         PTok eof;
         while (blank(*a))
@@ -163,7 +177,7 @@ void spec_pragma(Parser *p, uint32_t pt, int k, const char *kw, int ctx)
         return;
     }
     p_leaf(p, N_PRAGMA, pt);
-    p->pos = pt + 1;
+    p->pos = at;
 }
 
 

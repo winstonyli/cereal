@@ -26,6 +26,12 @@
 /* The next token and its presentation location; false at the end. */
 typedef bool (*ParseSource)(void *ctx, Tok *t, SrcLoc *exp_loc, SrcLoc *mloc);
 
+typedef struct PendSpec {         /* a spec before a file-scope declaration */
+    uint32_t pt;                /* its pragma token */
+    int k;                      /* SPEC_REQUIRES or SPEC_ENSURES */
+    const char *kw;             /* where its expression starts in the source */
+} PendSpec;
+
 typedef struct Parser {
     ParseSource src;
     void *src_ctx;
@@ -65,6 +71,8 @@ typedef struct Parser {
                                  * statement being parsed */
     uint8_t spec_ctx;           /* SCTX_*: the next compound is a function or loop body
                                  * whose leading #pragma cereal lines are specs */
+    VEC(PendSpec) pend;         /* specs waiting for the declaration they belong to; */
+    uint32_t pend_lo;           /* those from here on are visible to its declarator */
     ScratchCursor spec_cur;     /* spec text lexed from the pragma line */
     bool in_spec;               /* parsing a spec expression: ==> is an operator */
     uint32_t unwind_to;

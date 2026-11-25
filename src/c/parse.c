@@ -1028,7 +1028,7 @@ static void item_pragmas(Parser *p, int ctx)
         const char *kw;
         int sk = spec_kind(p, t, &kw);
         if (sk) {
-            spec_pragma(p, p->pos, sk, kw, ctx);
+            spec_pragma(p, p->pos, p->pos + 1, sk, kw, ctx);
             continue;
         }
         while (s < e && (*s == ' ' || *s == '	'))
@@ -2109,6 +2109,33 @@ static void params(Parser *p, unsigned *flags)
     }
 }
 
+/* The declaration's specs belong to the function declarator whose parameter
+ * list ends here.  They are parsed now, at the ')', so the parameter names
+ * resolve (docs/PROVE_CALLS_FIELDS_PLAN.md, T6).  A definition's specs stay in
+ * its body (gcc reads what follows the ')' the same way: declaration()). */
+static void pend_attach(Parser *p)
+{
+    uint32_t lo = p->pend_lo, i, n = (uint32_t)p->pend.len;
+    PTok t;
+    bool def;
+    if (n == lo || !at(p, P_RPAREN))
+        return;
+    t = pk(p, 1);
+    def = is_p(&t, P_LBRACE) ||
+          !(is_p(&t, P_RPAREN) || is_p(&t, P_ASSIGN) || is_p(&t, P_COMMA) ||
+            is_p(&t, P_SEMI) ||
+            ckw_of(p, &t) == CK_ASM ||
+            (ckw_of(p, &t) == CK_ATTRIBUTE && !t.stdattr));
+    for (i = lo; i < n; i++) {
+        PendSpec e = p->pend.data[i];
+        if (def)
+            spec_reject(p, e.pt, e.k, e.kw, "start a function body");
+        else
+            spec_pragma(p, e.pt, p_ci(p), e.k, e.kw, SCTX_DECL);
+    }
+    p->pend.len = lo;
+}
+
 static void direct_declarator(Parser *p, int mode, DeclInfo *di)
 {
     uint32_t start = p_nmark(p);
@@ -2170,7 +2197,15 @@ static void direct_declarator(Parser *p, int mode, DeclInfo *di)
             bool adjacent = di->inner == DK_NONE;
             uint64_t nerrs = p->errors, nbound = p->bound_errors;
             open_scope(p, lp, 0); /* function prototype scope */
-            params(p, &flags);
+            {
+                uint32_t lo = p->pend_lo;   /* a parameter's own function declarator
+                                               takes none of the declaration's specs */
+                p->pend_lo = (uint32_t)p->pend.len;
+                params(p, &flags);
+                p->pend_lo = lo;
+            }
+            if (adjacent)
+                pend_attach(p);
             /* only this declarator's own parameters are saved (not
              * those of a function declarator among them) */
             p->saved.len = save;
@@ -3294,6 +3329,8 @@ static void function_def(Parser *p, const DeclInfo *d, uint32_t start,
 static void declaration(Parser *p, bool top)
 {
     uint32_t start = p_nmark(p), first = p_ci(p);
+    uint32_t vis = p->pend_lo;  /* the specs before this declaration wait for its declarator */
+    p->pend_lo = (uint32_t)p->pend.len;
     unsigned flags = 0;
     Specs s;
     PTok t;
@@ -3356,6 +3393,16 @@ static void declaration(Parser *p, bool top)
     if (accept(p, P_SEMI)) {
         p_emit(p, N_DECL, first, start, flags);
         return;
+    }
+    if (top) {
+        p->pend_lo = vis;
+        if (s.is_typedef) {    /* a typedef is no function */
+            uint32_t i;
+            for (i = vis; i < p->pend.len; i++)
+                spec_reject(p, p->pend.data[i].pt, p->pend.data[i].k,
+                            p->pend.data[i].kw, "be on a function declaration");
+            p->pend.len = vis;
+        }
     }
     for (n = 0;; n++) {
         uint32_t is = p_nmark(p);
@@ -3558,9 +3605,37 @@ void parser_free(Parser *p)
     vec_free(&p->toks);
     vec_free(&p->nodes);
     vec_free(&p->saved);
+    vec_free(&p->pend);
     vec_free(&p->open_braces);
     scope_free(&p->scope);
     scope_free(&p->tags);
+}
+
+/* At a spec pragma at file scope: the specs that run up to a declaration are
+ * stored in p->pend and the token after them is returned; 0 if no run
+ * (a bad or loop spec, or nothing but a pragma or the end follows), which
+ * leaves the first pragma to be the error it always was. */
+static uint32_t spec_run(Parser *p)
+{
+    uint32_t j = p->pos;
+    p->pend.len = 0;
+    while (fill(p, j) && p->toks.data[j].t.kind == TK_PRAGMA) {
+        const char *kw;
+        int k = spec_kind(p, &p->toks.data[j].t, &kw);
+        PendSpec e;
+        if (!kw || (k != SPEC_REQUIRES && k != SPEC_ENSURES))
+            break;
+        e.pt = j;
+        e.k = k;
+        e.kw = kw;
+        vec_push(&p->pend, e);
+        j++;
+    }
+    if (p->pend.len && fill(p, j) && p->toks.data[j].t.kind != TK_PRAGMA &&
+        p->toks.data[j].t.kind != TK_EOF)
+        return j;
+    p->pend.len = 0;
+    return 0;
 }
 
 bool parser_next(Parser *p, ParseUnit *u)
@@ -3578,12 +3653,33 @@ bool parser_next(Parser *p, ParseUnit *u)
     p->nodes.len = 0;
     p->saved.len = 0;
     p->err.have = false;
-    if (fill(p, p->pos) && p->toks.data[p->pos].t.kind == TK_PRAGMA) {
+    p->pend.len = 0;
+    p->pend_lo = 0;
+    if (fill(p, p->pos) && p->toks.data[p->pos].t.kind == TK_PRAGMA &&
+        (i = spec_run(p)) != 0) {
+        /* specs, then a declaration: they belong to it */
+        p->pos = i;
+        declaration(p, true);
+        if (p->unwind) {
+            p->unwind = false;
+            p->pos = p->unwind_to;
+        }
+        if (p->pos == i) { /* no progress: skip a token */
+            expected(p, "declaration");
+            adv(p);
+            p->nodes.len = 0;
+            p_leaf(p, N_ERROR, i);
+            p_set_aux(p, 1);
+        }
+        for (i = 0; i < p->pend.len; i++)   /* specs the declarator took none of: it is no function */
+            spec_reject(p, p->pend.data[i].pt, p->pend.data[i].k,
+                        p->pend.data[i].kw, "be on a function declaration");
+    } else if (fill(p, p->pos) && p->toks.data[p->pos].t.kind == TK_PRAGMA) {
         const char *kw;
         int sk = spec_kind(p, &p->toks.data[p->pos].t, &kw);
         pch_pragma_check(p);
         if (sk) {                   /* a spec at file scope: an error */
-            spec_pragma(p, p->pos, sk, kw, SCTX_NONE);
+            spec_pragma(p, p->pos, p->pos + 1, sk, kw, SCTX_NONE);
         } else {
             p_leaf(p, N_PRAGMA, p->pos);
             p->pos++;

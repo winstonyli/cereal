@@ -18,9 +18,10 @@ Diagnostic *p_err_at(Parser *p, uint32_t i, SrcLoc loc, const char *fmt, ...);
 void parse_expr(Parser *p);
 
 /* parse_spec.c: what a body's leading specs may be (Parser.spec_ctx). */
-enum { SCTX_NONE, SCTX_FUNC, SCTX_LOOP };
+enum { SCTX_NONE, SCTX_FUNC, SCTX_LOOP, SCTX_DECL };
 int spec_kind(Parser *p, const Tok *t, const char **kw);
-void spec_pragma(Parser *p, uint32_t pt, int k, const char *kw, int ctx);
+void spec_pragma(Parser *p, uint32_t pt, uint32_t at, int k, const char *kw, int ctx);
+void spec_reject(Parser *p, uint32_t pt, int k, const char *kw, const char *what);
 void spec_skipped(Parser *p, uint32_t from, uint32_t to);
 
 #endif

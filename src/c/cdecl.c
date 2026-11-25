@@ -1682,6 +1682,37 @@ int cdecl_find_spec(Checker *c, uint32_t specs_node)
     return -1;
 }
 
+/* The result type of the function declarator fn, for a spec written inside
+ * it (a prototype's `ensures`): its declaration's base type under the
+ * pointers around it.  The function type itself is built only when the whole
+ * declaration is visited, after its specs.  ERRT, with the reason given, for a
+ * declarator whose result is derived any other way (a function returning a
+ * pointer to function or array). */
+TypeId cdecl_proto_result(Checker *c, uint32_t fn, SrcLoc loc)
+{
+    uint32_t q = c->par[fn], decl;
+    unsigned nptr = 0;
+    int si;
+    TypeId t;
+    while (q != NO_NODE && ntag(c, q) == N_PTR) {
+        nptr++;
+        q = c->par[q];
+    }
+    if (q == NO_NODE || ntag(c, q) != N_INIT_DECL || c->par[q] == NO_NODE ||
+        ntag(c, decl = c->par[q]) != N_DECL) {
+        cerror(c, loc, "'return' in a spec of a declaration whose result type "
+               "is not a plain type or pointer");
+        return ERRT;
+    }
+    si = cdecl_find_spec(c, first_child(c, decl));
+    if (si < 0)
+        return ERRT;
+    t = c->specs.data[si].ty;
+    while (nptr--)
+        t = type_ptr(TT, t);
+    return t;
+}
+
 /* Drops the specifiers of the consumer node and of what it contains. */
 void cdecl_pop_specs(Checker *c, uint32_t consumer)
 {
