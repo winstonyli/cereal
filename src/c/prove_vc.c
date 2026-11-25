@@ -234,15 +234,17 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
     } else if (t->op == TO_DEREF) {
         Val p = ev(x, s, kid(x->L, lv, 0));
         const Alloc *a;
+        bool sg;
         if (x->inspec)
             return unsup(x, "a load through a pointer in a spec");
         if (p.k != V_PTR)
             return unsup(x, "a dereference of a non-pointer");
         a = &x->al.data[p.al];
-        if (nd(x->L, n)->ty && !(type_is_integer(&x->c->tt, nd(x->L, n)->ty) && int_bits(x->c, nd(x->L, n)->ty) <= a->w))
+        sg = a->sgn;
+        if (nd(x->L, n)->ty && !ptr_compatible(x, p.al, nd(x->L, n)->ty, &sg))
             return unsup(x, "an access of another element type");
         access(x, s, p, nd(x->L, lv)->loc, false);
-        return mkv(V_BV, op2(x, PS_SEL, s->mem[p.al], p.t), a->w, a->sgn);
+        return mkv(V_BV, op2(x, PS_SEL, s->mem[p.al], p.t), a->w, sg);
     }
     return unsup(x, "a load of a %s", opn[t->op]);
 }
@@ -274,7 +276,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
         Val p = ev(x, s, kid(x->L, lv, 0));
         if (p.k != V_PTR)
             return unsup(x, "a store through a non-pointer");
-        if (v.w != x->al.data[p.al].w)
+        if (v.w != x->al.data[p.al].w || (nd(x->L, lv)->ty && !ptr_compatible(x, p.al, nd(x->L, lv)->ty, NULL)))
             return unsup(x, "a store of another element width");
         access(x, s, p, nd(x->L, lv)->loc, true);
         s->mem[p.al] = ps_store(&x->ps, s->mem[p.al], p.t, v.t);

@@ -1,0 +1,5 @@
+get: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  load_bool.c:6:13  proved                 bounds read b
+  load_bool.c:5:1  proved                 ensures
+get: 2 proved, 0 not proved, 0 unsupported
+exit 0

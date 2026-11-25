@@ -1,0 +1,2 @@
+put: unsupported: a store of another element width
+exit 1

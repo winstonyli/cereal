@@ -94,6 +94,19 @@ bool int_ty(Ctx *x, TypeId t, unsigned *w, bool *sgn)
     return true;
 }
 
+/* May an access of type `ty` read or write allocation `al`?  Its integer width must equal the element's (`int_ty` widths, so
+ * _Bool is 8 bits); the access type's sign comes back in *sgn (the same bits, reinterpreted). */
+bool ptr_compatible(Ctx *x, int al, TypeId ty, bool *sgn)
+{
+    unsigned w;
+    bool sg;
+    if (!int_ty(x, ty, &w, &sg) || w != x->al.data[al].w)
+        return false;
+    if (sgn)
+        *sgn = sg;
+    return true;
+}
+
 int slot_of(Ctx *x, uint32_t sym, bool reg)
 {
     size_t i;

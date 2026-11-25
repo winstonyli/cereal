@@ -1,0 +1,6 @@
+f: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  load_signflip.c:6:10  proved                 bounds read p
+  load_signflip.c:5:1  proved                 ensures
+  load_signflip.c:8:20  proved                 bounds read p
+f: 3 proved, 0 not proved, 0 unsupported
+exit 0

@@ -78,6 +78,7 @@ PsT notq(Ctx *x, PsT a);
 PsT andq(Ctx *x, PsT a, PsT b);
 Val mkv(int k, PsT t, unsigned w, bool sgn);
 bool int_ty(Ctx *x, TypeId t, unsigned *w, bool *sgn);
+bool ptr_compatible(Ctx *x, int al, TypeId ty, bool *sgn);
 int slot_of(Ctx *x, uint32_t sym, bool reg);
 int alloc_of_sym(Ctx *x, uint32_t sym);
 const char *sym_name(Ctx *x, uint32_t sym);
