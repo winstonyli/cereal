@@ -100,11 +100,22 @@ bool ptr_compatible(Ctx *x, int al, TypeId ty, bool *sgn)
 {
     unsigned w;
     bool sg;
-    if (!int_ty(x, ty, &w, &sg) || w != x->al.data[al].w)
+    if (!int_ty(x, ty, &w, &sg) || w != x->fa.data[farr_of(x, al, 0)].w)
         return false;
     if (sgn)
         *sgn = sg;
     return true;
+}
+
+/* The integer array of allocation al at byte offset off (every pointer parameter has one at 0 for now). */
+int farr_of(Ctx *x, int al, uint32_t off)
+{
+    size_t i;
+    for (i = 0; i < x->fa.len; i++)
+        if (x->fa.data[i].al == al && x->fa.data[i].off == off)
+            return (int)i;
+    unsup(x, "a field that is not one of the pointer's integer arrays");
+    return -1;
 }
 
 int slot_of(Ctx *x, uint32_t sym, bool reg)
@@ -184,7 +195,9 @@ void scan_syms(Ctx *x)
             isdecl |= decl.data[j] == t->sym;
         if (is_ptr(c, t->ty)) {
             Alloc a;
+            FArr f;
             memset(&a, 0, sizeof a);
+            memset(&f, 0, sizeof f);
             if (isdecl) {
                 note(x, "the pointer local %s", cident(c, s->name));
                 continue;
@@ -193,8 +206,10 @@ void scan_syms(Ctx *x)
                 note(x, "the pointer %s to a non-integer", cident(c, s->name));
                 continue;
             }
-            a.sym = t->sym; a.w = (uint8_t)w; a.sgn = sg;
+            a.sym = t->sym; a.elem_bytes = w / 8u;
+            f.al = (int)x->al.len; f.w = (uint8_t)w; f.sgn = sg;
             vec_push(&x->al, a);
+            vec_push(&x->fa, f);
         } else if (int_ty(x, t->ty, &w, &sg)) {
             Slot sl;
             sl.sym = t->sym; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = !isdecl; sl.reg = false;
@@ -211,7 +226,7 @@ void scan_syms(Ctx *x)
     for (i = 0; i < e->nodes.len; i++) {
         const TNode *t = &e->nodes.data[i];
         if (t->op == TO_STORE && e->nodes.data[e->kids.data[t->kid0]].op == TO_DEREF)
-            x->al.data[ptr_alloc(x, e->kids.data[t->kid0])].stored = true;
+            x->fa.data[farr_of(x, ptr_alloc(x, e->kids.data[t->kid0]), 0)].stored = true;
     }
 }
 
@@ -226,7 +241,7 @@ St *st_init(Ctx *x, unsigned rg)
     St *s = xa(x, sizeof *s);
     vec_push(&x->sts, s);
     s->loc = xa(x, x->sl.len * sizeof(PsT));
-    s->mem = xa(x, x->al.len * sizeof(PsT));
+    s->mem = xa(x, x->fa.len * sizeof(PsT));
     for (i = 0; i < x->sl.len; i++) {
         const Slot *sl = &x->sl.data[i];
         if (sl->param)
@@ -237,8 +252,8 @@ St *st_init(Ctx *x, unsigned rg)
             snprintf(nm, sizeof nm, "v%zu_%.14s_r%u", i, sym_name(x, sl->sym), rg);
         s->loc[i] = ps_var(&x->ps, nm, PS_BV, sl->w);
     }
-    for (i = 0; i < x->al.len; i++) {
-        const Alloc *a = &x->al.data[i];
+    for (i = 0; i < x->fa.len; i++) {
+        const FArr *a = &x->fa.data[i];
         if (rg == 0 || !a->stored)
             s->mem[i] = a->mem0;
         else {
@@ -254,9 +269,9 @@ St *st_copy(Ctx *x, const St *s)
     St *r = xa(x, sizeof *r);
     vec_push(&x->sts, r);
     r->loc = xa(x, x->sl.len * sizeof(PsT));
-    r->mem = xa(x, x->al.len * sizeof(PsT));
+    r->mem = xa(x, x->fa.len * sizeof(PsT));
     memcpy(r->loc, s->loc, x->sl.len * sizeof(PsT));
-    memcpy(r->mem, s->mem, x->al.len * sizeof(PsT));
+    memcpy(r->mem, s->mem, x->fa.len * sizeof(PsT));
     r->hy.data = NULL;
     r->hy.len = 0;
     r->hy.cap = 0;
@@ -332,7 +347,7 @@ St *merge(Ctx *x, St *list)
                 val = ps_ite(&x->ps, R[i], v[i]->loc[k], val);
         r->loc[k] = val;
     }
-    for (k = 0; k < x->al.len; k++) {
+    for (k = 0; k < x->fa.len; k++) {
         PsT val = v[n - 1]->mem[k];
         bool same = true;
         for (i = 0; i + 1 < n; i++)

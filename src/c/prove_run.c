@@ -283,6 +283,10 @@ static void put_model(Ctx *x, FILE *out, const char *m)
     if (!first) fputc('\n', out);
 }
 
+/* The assumptions the report states (Ctx.assume bit i selects entry i).  Entry 0 is always stated; the others appear between
+ * it and "; proved provided ...". */
+static const char *const assume_txt[] = {"pointer parameters are distinct allocations"};
+
 static void analyse(Ctx *x, PsSolver *sv, FILE *out)
 {
     Cfg *L = x->L;
@@ -293,8 +297,11 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
         Alloc *a = &x->al.data[i];
         snprintf(nm, sizeof nm, "len%zu", i);
         a->len = ps_var(&x->ps, nm, PS_BV, 64);
+    }
+    for (i = 0; i < x->fa.len; i++) {
+        FArr *f = &x->fa.data[i];
         snprintf(nm, sizeof nm, "M%zu", i);
-        a->mem0 = ps_var(&x->ps, nm, PS_ARR, a->w);
+        f->mem0 = ps_var(&x->ps, nm, PS_ARR, f->w);
     }
     find_loops(x);
     x->pend = xa(x, (size_t)x->nblk * sizeof *x->pend);
@@ -365,6 +372,7 @@ void prove_func(Cfg *L, const uint32_t *ord, FILE *out)
     const char *fn = L->e->fsym ? cident(L->e->c, csym(L->e->c, L->e->fsym)->name) : "?";
     memset(&x, 0, sizeof x);
     x.L = L;
+    x.assume = 1;
     x.c = L->e->c;
     x.ord = ord;
     sv = ps_open("z3 -in -smt2", err, sizeof err);
@@ -389,7 +397,11 @@ void prove_func(Cfg *L, const uint32_t *ord, FILE *out)
                 len = ftell(buf);
                 (void)len;
                 rewind(buf);
-                fprintf(out, "%s: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows\n", fn);
+                fprintf(out, "%s: assuming", fn);
+                for (n = 0; n < sizeof assume_txt / sizeof *assume_txt; n++)
+                    if (x.assume >> n & 1)
+                        fprintf(out, "%s %s", n ? "," : "", assume_txt[n]);
+                fprintf(out, "; proved provided no signed arithmetic overflows\n");
                 while ((n = fread(chunk, 1, sizeof chunk, buf)) > 0)
                     fwrite(chunk, 1, n, out);
                 fclose(buf);

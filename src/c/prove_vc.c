@@ -83,6 +83,7 @@ static Val ev_slice(Ctx *x, St *s, uint32_t n)
     Val v[6];
     PsT lo, hi, lo2, hi2, a, b, d, k, bound, eq;
     const Alloc *A, *B;
+    const FArr *FA, *FB;
     char nm[24];
     int j;
     for (j = 0; j < 6; j++)
@@ -94,7 +95,9 @@ static Val ev_slice(Ctx *x, St *s, uint32_t n)
             v[j] = bv(x, v[j]);
     A = &x->al.data[v[0].al];
     B = &x->al.data[v[3].al];
-    if (A->w != B->w || A->sgn != B->sgn)
+    FA = &x->fa.data[farr_of(x, v[0].al, 0)];
+    FB = &x->fa.data[farr_of(x, v[3].al, 0)];
+    if (FA->w != FB->w || FA->sgn != FB->sgn)
         return unsup(x, "slices of different element types");
     if (ps_at(&x->ps, v[0].t)->op != PS_BVC || ps_at(&x->ps, v[3].t)->op != PS_BVC ||
         ps_at(&x->ps, v[0].t)->k || ps_at(&x->ps, v[3].t)->k)
@@ -108,8 +111,8 @@ static Val ev_slice(Ctx *x, St *s, uint32_t n)
     bound = andq(x, bound, op2(x, PS_EQ, d, op2(x, PS_BVSUB, hi2, lo2)));
     snprintf(nm, sizeof nm, "k%u", x->nfresh++);
     k = ps_var(&x->ps, nm, PS_BV, 64);
-    a = op2(x, PS_SEL, s->mem[v[0].al], op2(x, PS_BVADD, lo, k));
-    b = op2(x, PS_SEL, s->mem[v[3].al], op2(x, PS_BVADD, lo2, k));
+    a = op2(x, PS_SEL, s->mem[farr_of(x, v[0].al, 0)], op2(x, PS_BVADD, lo, k));
+    b = op2(x, PS_SEL, s->mem[farr_of(x, v[3].al, 0)], op2(x, PS_BVADD, lo2, k));
     eq = ps_forall(&x->ps, k, op2(x, PS_IMP, op2(x, PS_BVULT, k, d), op2(x, PS_EQ, a, b)));
     return mkv(V_BOOL, andq(x, bound, eq), 0, false);
 }
@@ -233,18 +236,20 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
         }
     } else if (t->op == TO_DEREF) {
         Val p = ev(x, s, kid(x->L, lv, 0));
-        const Alloc *a;
+        const FArr *a;
+        int f;
         bool sg;
         if (x->inspec)
             return unsup(x, "a load through a pointer in a spec");
         if (p.k != V_PTR)
             return unsup(x, "a dereference of a non-pointer");
-        a = &x->al.data[p.al];
+        f = farr_of(x, p.al, 0);
+        a = &x->fa.data[f];
         sg = a->sgn;
         if (nd(x->L, n)->ty && !ptr_compatible(x, p.al, nd(x->L, n)->ty, &sg))
             return unsup(x, "an access of another element type");
         access(x, s, p, nd(x->L, lv)->loc, false);
-        return mkv(V_BV, op2(x, PS_SEL, s->mem[p.al], p.t), a->w, sg);
+        return mkv(V_BV, op2(x, PS_SEL, s->mem[f], p.t), a->w, sg);
     }
     return unsup(x, "a load of a %s", opn[t->op]);
 }
@@ -274,12 +279,14 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
     }
     if (t->op == TO_DEREF) {
         Val p = ev(x, s, kid(x->L, lv, 0));
+        int f;
         if (p.k != V_PTR)
             return unsup(x, "a store through a non-pointer");
-        if (v.w != x->al.data[p.al].w || (nd(x->L, lv)->ty && !ptr_compatible(x, p.al, nd(x->L, lv)->ty, NULL)))
+        f = farr_of(x, p.al, 0);
+        if (v.w != x->fa.data[f].w || (nd(x->L, lv)->ty && !ptr_compatible(x, p.al, nd(x->L, lv)->ty, NULL)))
             return unsup(x, "a store of another element width");
         access(x, s, p, nd(x->L, lv)->loc, true);
-        s->mem[p.al] = ps_store(&x->ps, s->mem[p.al], p.t, v.t);
+        s->mem[f] = ps_store(&x->ps, s->mem[f], p.t, v.t);
         return v;
     }
     return unsup(x, "a store to a %s", opn[t->op]);
@@ -387,7 +394,7 @@ Val ev(Ctx *x, St *s, uint32_t n)
         Val p = ev(x, s, kid(L, n, 0)), i = bv(x, ev(x, s, kid(L, n, 1)));
         if (p.k != V_PTR)
             return unsup(x, "pointer arithmetic on a non-parameter");
-        if ((uint64_t)t->val != x->al.data[p.al].w / 8u)
+        if ((uint64_t)t->val != x->al.data[p.al].elem_bytes)
             return unsup(x, "pointer arithmetic with another element size");
         p.t = op2(x, PS_BVADD, p.t, ext64(x, i));
         return p;

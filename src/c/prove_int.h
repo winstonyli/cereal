@@ -25,10 +25,14 @@ typedef struct Val {
 
 /* a local or parameter (sym), or a virtual register of the lowering (reg: sym is the register number) */
 typedef struct Slot { uint32_t sym; uint8_t w; bool sgn, param, reg; } Slot;
-typedef struct Alloc { uint32_t sym; uint8_t w; bool sgn, stored; PsT len, mem0; } Alloc;
+/* An allocation: what a pointer parameter points to, with its length in elements.  Its contents are one or more FArr: an integer array per
+ * integer field (one, at offset 0, for an integer pointer). */
+typedef struct Alloc { uint32_t sym; uint32_t elem_bytes; PsT len; } Alloc;
+/* One integer array of an allocation: the field at byte offset off of each element (its width and sign), the state a store changes. */
+typedef struct FArr { int al; uint32_t off; uint8_t w; bool sgn, stored; PsT mem0; } FArr;
 
 typedef struct St {
-    PsT *loc, *mem;         /* per slot, per allocation */
+    PsT *loc, *mem;         /* per slot, per FArr */
     VEC(PsT) hy;            /* the path condition and the accesses assumed in bounds */
     struct St *next;        /* the states waiting at one block (Ctx.pend) */
 } St;
@@ -47,6 +51,8 @@ typedef struct Ctx {
     char refs[400];         /* scan_syms: the distinct symbol refusals so far, "; "-joined */
     VEC(Slot) sl;
     VEC(Alloc) al;
+    VEC(FArr) fa;
+    uint32_t assume;        /* the report banner's assumptions table: bit i set = entry i of assume_txt is stated */
     uint32_t nblk;
     uint8_t *cut;           /* per block id */
     uint8_t *body;          /* nblk x nblk: body[c * nblk + b], b in c's natural loop */
@@ -79,6 +85,7 @@ PsT andq(Ctx *x, PsT a, PsT b);
 Val mkv(int k, PsT t, unsigned w, bool sgn);
 bool int_ty(Ctx *x, TypeId t, unsigned *w, bool *sgn);
 bool ptr_compatible(Ctx *x, int al, TypeId ty, bool *sgn);
+int farr_of(Ctx *x, int al, uint32_t off);
 int slot_of(Ctx *x, uint32_t sym, bool reg);
 int alloc_of_sym(Ctx *x, uint32_t sym);
 const char *sym_name(Ctx *x, uint32_t sym);
