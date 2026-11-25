@@ -95,8 +95,13 @@ void spec_reject(Parser *p, uint32_t pt, int k, const char *kw, const char *what
 {
     SrcLoc loc = p->toks.data[pt].t.loc;
     const char *r = srcmgr_ptr(p->sm, loc);
+    bool have = p->err.have;
+    uint32_t last = p->err.last;
+    p->err.have = false;                /* a misplaced spec is never a cascade, and may come after a later error (a deferred file-scope run) */
     p_err_at(p, pt, loc + (SrcLoc)(kw - r), "'#pragma cereal %s' must %s", spec_kw[k],
              what);
+    p->err.have = have;
+    p->err.last = last;
     p->err.live = false;
 }
 
