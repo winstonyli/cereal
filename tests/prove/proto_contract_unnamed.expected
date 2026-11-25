@@ -1,0 +1,4 @@
+pick: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  proto_contract_unnamed.c:8:13  proved                 bounds read b
+pick: 1 proved, 0 not proved, 0 unsupported
+exit 0

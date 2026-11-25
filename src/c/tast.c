@@ -1478,6 +1478,8 @@ static uint32_t block_of(El *e, U32Vec *v, SrcLoc loc)
 }
 
 static bool func_head(El *e, uint32_t root, uint32_t *bodyp);
+static bool sig_head(El *e, uint32_t sym);
+static void head_params(El *e, uint32_t lo, uint32_t hi);
 
 /* A spec pragma n as a TO_SPEC node, TN (e->why set) when its expression does not lower. */
 static uint32_t spec_stmt(El *e, uint32_t n)
@@ -1491,13 +1493,11 @@ static uint32_t spec_stmt(El *e, uint32_t n)
     return id;
 }
 
-bool tast_specs(El *e, uint32_t root, U32Vec *req, U32Vec *ens)
+/* Lowers the leading spec pragmas of the nodes k[0..m) into req and ens (the requires and ensures of the function). */
+static void lower_specs(El *e, const uint32_t *k, uint32_t m, U32Vec *req, U32Vec *ens)
 {
     Checker *c = e->c;
-    uint32_t body, *k, m, j;
-    if (!func_head(e, root, &body))
-        return false;
-    m = fkids(e, body, &k);
+    uint32_t j;
     for (j = 0; j < m && !e->why[0] && ntag(c, k[j]) == N_PRAGMA; j++) {
         unsigned kind = c->nodes[k[j]].aux;
         uint32_t id;
@@ -1509,6 +1509,43 @@ bool tast_specs(El *e, uint32_t root, U32Vec *req, U32Vec *ens)
         if (id != TN)
             vec_push(kind == SPEC_REQUIRES ? req : ens, id);
     }
+}
+
+bool tast_specs(El *e, uint32_t root, U32Vec *req, U32Vec *ens)
+{
+    uint32_t body, *k, m;
+    if (!func_head(e, root, &body))
+        return false;
+    m = fkids(e, body, &k);
+    lower_specs(e, k, m, req, ens);
+    free(k);
+    return true;
+}
+
+/* A prototype's contract: the specs on the function declarator of the INIT_DECL init (the parser attaches them to the
+ * declarator that names the function).  False: it has none, or its signature does not lower (e->why). */
+bool tast_proto_specs(El *e, uint32_t init, U32Vec *req, U32Vec *ens)
+{
+    Checker *c = e->c;
+    uint32_t i, d = declared_of(e, init, NULL), fn = NO_NODE, *k, m;
+    for (i = cfirst(c, init); i < init && fn == NO_NODE; i++)
+        if (ntag(c, i) == N_FUNC) {
+            uint32_t *kk, mm = fkids(e, i, &kk), q;
+            for (q = 0; q < mm; q++)
+                if (ntag(c, kk[q]) == N_PRAGMA)
+                    fn = i;
+            free(kk);
+        }
+    if (d == NO_NODE || !c->cb[d] || fn == NO_NODE)
+        return false;
+    if (!sig_head(e, c->cb[d] - 1))
+        return false;
+    head_params(e, cfirst(c, fn), fn);
+    m = fkids(e, fn, &k);
+    for (i = 0; i < m && ntag(c, k[i]) != N_PRAGMA; i++)
+        ;
+    if (i < m)
+        lower_specs(e, k + i, m - i, req, ens);
     free(k);
     return true;
 }
@@ -2609,35 +2646,19 @@ static void print_decls(Checker *c, El *e, uint32_t root, FILE *out)
     free(k);
 }
 
-/* The function's signature checks and the El's function fields; false: unsupported (e->why), else *bodyp is the body block. */
-static bool func_head(El *e, uint32_t root, uint32_t *bodyp)
+/* The El's function fields from the declared function symbol sym; false: unsupported (e->why). */
+static bool sig_head(El *e, uint32_t sym)
 {
     Checker *c = e->c;
-    uint32_t nk = nkids(c, root, NULL, 0), *k, i, j, d = NO_NODE, body = NO_NODE;
-    const CSym *s;
-    TypeId ft;
-    const TypeEnt *fe;
-    k = xmalloc((nk ? nk : 1) * sizeof *k);
-    nkids(c, root, k, nk);
-    for (j = 0; j < nk; j++) {
-        if (ntag(c, k[j]) == N_DECLARED)
-            d = k[j];
-        else if (ntag(c, k[j]) == N_COMPOUND)
-            body = k[j];
-        else if (ntag(c, k[j]) == N_DECL)
-            tunsup(e, "K&R definition");
-    }
-    free(k);
-    if (e->why[0])
-        return false;
-    if (d == NO_NODE || !c->cb[d] || body == NO_NODE) {
-        tunsup(e, "function without a symbol");
+    const CSym *s = csym(c, sym);
+    TypeId ft = type_canon(&c->tt, s->ty);
+    const TypeEnt *fe = type_ent(&c->tt, ft);
+    uint32_t j;
+    e->fsym = sym;
+    if (type_ckind(&c->tt, ft) != TY_FUNC) {
+        tunsup(e, "a contract on something that is not a function");
         return false;
     }
-    s = csym(c, c->cb[d] - 1);
-    e->fsym = c->cb[d] - 1;
-    ft = type_canon(&c->tt, s->ty);
-    fe = type_ent(&c->tt, ft);
     if ((fe->flags & TF_NOPROTO) && fe->n) {
         tunsup(e, "unprototyped definition");
         return false;
@@ -2656,13 +2677,58 @@ static bool func_head(El *e, uint32_t root, uint32_t *bodyp)
             return false;
         }
     }
-    for (i = cfirst(c, root); i < cfirst(c, body); i++) {
-        if (!is_real_param(c, i) || !c->cb[i] || type_ckind(&c->tt, c->ty[i]) == TY_VOID)
+    return true;
+}
+
+/* e->params: the N_PARAM nodes in [lo, hi), outermost, one per position (an unnamed one has no symbol; not f(void)). */
+static void head_params(El *e, uint32_t lo, uint32_t hi)
+{
+    Checker *c = e->c;
+    uint32_t i;
+    for (i = lo; i < hi; i++) {
+        if (!is_real_param(c, i) || type_ckind(&c->tt, c->ty[i]) == TY_VOID)
             continue;           /* not f(void) */
         while (e->params.len && e->params.data[e->params.len - 1] >= cfirst(c, i))
             e->params.len--;    /* a parameter of a parameter's own type */
         vec_push(&e->params, i);
     }
+}
+
+/* The function's parameter symbols in position order; SYM_NONE for an unnamed one. */
+void tast_psym(const El *e, U32Vec *out)
+{
+    size_t j;
+    for (j = 0; j < e->params.len; j++) {
+        uint32_t b = e->c->cb[e->params.data[j]];
+        vec_push(out, b ? b - 1 : SYM_NONE);
+    }
+}
+
+/* The function's signature checks and the El's function fields; false: unsupported (e->why), else *bodyp is the body block. */
+static bool func_head(El *e, uint32_t root, uint32_t *bodyp)
+{
+    Checker *c = e->c;
+    uint32_t nk = nkids(c, root, NULL, 0), *k, j, d = NO_NODE, body = NO_NODE;
+    k = xmalloc((nk ? nk : 1) * sizeof *k);
+    nkids(c, root, k, nk);
+    for (j = 0; j < nk; j++) {
+        if (ntag(c, k[j]) == N_DECLARED)
+            d = k[j];
+        else if (ntag(c, k[j]) == N_COMPOUND)
+            body = k[j];
+        else if (ntag(c, k[j]) == N_DECL)
+            tunsup(e, "K&R definition");
+    }
+    free(k);
+    if (e->why[0])
+        return false;
+    if (d == NO_NODE || !c->cb[d] || body == NO_NODE) {
+        tunsup(e, "function without a symbol");
+        return false;
+    }
+    if (!sig_head(e, c->cb[d] - 1))
+        return false;
+    head_params(e, cfirst(c, root), cfirst(c, body));
     *bodyp = body;
     return true;
 }
@@ -2760,6 +2826,15 @@ void tast_unit(Checker *c)
 {
     uint32_t root = c->nn - 1;
     unsigned tag = ntag(c, root);
+    if (c->opt.prove && tag == N_DECL && !c->unit_err) {      /* a prototype's contract (T6); a header's too */
+        uint32_t *k, j, nk = nkids(c, root, NULL, 0);
+        k = xmalloc((nk ? nk : 1) * sizeof *k);
+        nkids(c, root, k, nk);
+        for (j = 0; j < nk; j++)
+            if (ntag(c, k[j]) == N_INIT_DECL)
+                sum_retain(c, k[j]);
+        free(k);
+    }
     if (tag == N_FUNC_DEF || tag == N_DECL || tag == N_TOP_ASM) {
         if (cin_system(c, cnode_loc(c, root))) {     /* a header's functions are emitted when used; the evaluator keeps them all */
             FILE *d = (tag == N_FUNC_DEF && CHK_ASM(c->opt)) || CHK_EVAL(c->opt) ? discard() : NULL;

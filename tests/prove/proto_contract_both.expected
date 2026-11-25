@@ -1,0 +1,10 @@
+proto_contract_both.c:5:1: error: contract on both the declaration and the definition of 'f'
+    5 | int f(int *a)
+      | ^
+proto_contract_both.c:14:5: error: contract on both the declaration and the definition of 'g'
+   14 | int g(int *a);
+      |     ^
+f: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  proto_contract_both.c:8:13  proved                 bounds read a
+f: 1 proved, 0 not proved, 0 unsupported
+exit 1

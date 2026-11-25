@@ -1,0 +1,4 @@
+f: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  proto_contract_def_only.c:7:13  proved                 bounds read a
+f: 1 proved, 0 not proved, 0 unsupported
+exit 0

@@ -65,7 +65,7 @@ typedef struct El {
     TypeId ret;             /* the function's return type */
     TypeId swty;            /* the innermost switch's promoted type, 0: none */
     VEC(uint8_t) bytes;     /* the code units of the str nodes */
-    U32Vec params;          /* the function's N_PARAM nodes, outermost, in order (not f(void)) */
+    U32Vec params;          /* the function's N_PARAM nodes, outermost, one per position (not f(void)) */
     uint32_t fname;         /* the function's name (identifier id), when in one */
     uint32_t fsym;          /* its symbol ref (the code generator reads its linkage) */
     uint32_t ntmp;          /* temporaries made so far (tmp N, N < ntmp) */
@@ -86,6 +86,10 @@ void tast_cfg(El *e, uint32_t root, FILE *out);
 /* --prove: lowers only the requires and ensures of the function definition root into e (their TO_SPEC node ids go to req and ens), without its body.
  * False: the signature does not lower (e->why).  A spec that does not lower sets e->why and leaves the rest unlowered (tast.c). */
 bool tast_specs(El *e, uint32_t root, U32Vec *req, U32Vec *ens);
+/* The same for a prototype: the specs on the function declarator of the INIT_DECL init.  False: it has none or its signature does not lower. */
+bool tast_proto_specs(El *e, uint32_t init, U32Vec *req, U32Vec *ens);
+/* The parameter symbols of e (after tast_specs or tast_proto_specs) in position order, SYM_NONE for an unnamed one. */
+void tast_psym(const El *e, U32Vec *out);
 
 
 /* ---- shared by tast.c, tast_vec.c and tast_x86.c ---------------------------- */

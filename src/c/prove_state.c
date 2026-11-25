@@ -123,9 +123,24 @@ int farr_of(Ctx *x, int al, uint32_t off)
     return -1;
 }
 
+/* A symbol read off a retained spec stands for this function's parameter at the same position; its other locals mean nothing here
+ * (their ids can equal this body's own). */
+static uint32_t bound_sym(Ctx *x, uint32_t sym)
+{
+    size_t i;
+    if (!x->pool)
+        return sym;
+    for (i = 0; i < x->pool->psym.len && i < x->psym.len; i++)
+        if (x->pool->psym.data[i] == sym)
+            return x->psym.data[i];
+    return sym & SYM_LOCAL ? SYM_NONE : sym;
+}
+
 int slot_of(Ctx *x, uint32_t sym, bool reg)
 {
     size_t i;
+    if (!reg)
+        sym = bound_sym(x, sym);
     for (i = 0; i < x->sl.len; i++)
         if (x->sl.data[i].sym == sym && x->sl.data[i].reg == reg)
             return (int)i;
@@ -135,6 +150,7 @@ int slot_of(Ctx *x, uint32_t sym, bool reg)
 int alloc_of_sym(Ctx *x, uint32_t sym)
 {
     size_t i;
+    sym = bound_sym(x, sym);
     for (i = 0; i < x->al.len; i++)
         if (x->al.data[i].sym == sym)
             return (int)i;
@@ -223,24 +239,21 @@ static const char *rec_refusal(Ctx *x, TypeId ty)
     return ok ? NULL : "a struct of unknown size";
 }
 
-/* Finds the parameters and locals, and which allocations are stored to.  A symbol outside the subset is noted and skipped, so
- * the refusal lists every one; the run ends after the scan. */
-void scan_syms(Ctx *x)
+/* The parameters and locals the nodes of x->L name (a retained spec's, when x->pool is set: its parameters are this function's). */
+static void scan_nodes(Ctx *x, const U32Vec *decl)
 {
     El *e = x->L->e;
     Checker *c = x->c;
     size_t i, j;
-    U32Vec decl = {0};
-    x->refs[0] = 0;
-    for (i = 0; i < e->nodes.len; i++)
-        if (e->nodes.data[i].op == TO_LOCAL)
-            vec_push(&decl, e->nodes.data[i].sym);
     for (i = 0; i < e->nodes.len; i++) {
         const TNode *t = &e->nodes.data[i];
         const CSym *s;
+        uint32_t sym = bound_sym(x, t->sym);
         bool isdecl = false;
         unsigned w;
         bool sg;
+        if (x->pool && t->op == TO_REG)
+            continue;
         if (t->op == TO_REG && slot_of(x, (uint32_t)t->val, true) < 0) {      /* a register the lowering made: an integer slot */
             Slot sl;
             if (!int_ty(x, t->ty, &w, &sg)) {
@@ -253,13 +266,17 @@ void scan_syms(Ctx *x)
         }
         if (t->op != TO_SYM || slot_of(x, t->sym, false) >= 0 || alloc_of_sym(x, t->sym) >= 0)
             continue;
-        s = csym(c, t->sym);
-        if (!(t->sym & SYM_LOCAL) || s->kind != CS_OBJ || s->sc == SC_STATIC || s->sc == SC_EXTERN) {
+        if (sym == SYM_NONE) {
+            note(x, "a spec of the prototype names something that is not a parameter");
+            continue;
+        }
+        s = csym(c, sym);
+        if (!(sym & SYM_LOCAL) || s->kind != CS_OBJ || s->sc == SC_STATIC || s->sc == SC_EXTERN) {
             note(x, "the global, static or function %s", cident(c, s->name));
             continue;
         }
-        for (j = 0; j < decl.len; j++)
-            isdecl |= decl.data[j] == t->sym;
+        for (j = 0; j < decl->len; j++)
+            isdecl |= decl->data[j] == sym;
         if (is_ptr(c, t->ty)) {
             Alloc a;
             FArr f;
@@ -276,7 +293,7 @@ void scan_syms(Ctx *x)
                     note(x, "the pointer %s to %s", cident(c, s->name), why);
                     continue;
                 }
-                a.sym = t->sym;
+                a.sym = sym;
                 a.rec = type_record(&c->tt, pointee(c, t->ty))->ty;
                 a.elem_bytes = (uint32_t)type_size(&c->tt, pointee(c, t->ty), &ok);
                 vec_push(&x->al, a);
@@ -287,20 +304,27 @@ void scan_syms(Ctx *x)
                 note(x, "the pointer %s to a non-integer", cident(c, s->name));
                 continue;
             }
-            a.sym = t->sym; a.elem_bytes = w / 8u;
+            a.sym = sym; a.elem_bytes = w / 8u;
             f.al = (int)x->al.len; f.w = (uint8_t)w; f.sgn = sg;
             vec_push(&x->al, a);
             vec_push(&x->fa, f);
         } else if (int_ty(x, t->ty, &w, &sg)) {
             Slot sl;
-            sl.sym = t->sym; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = !isdecl; sl.reg = false;
+            sl.sym = sym; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = !isdecl; sl.reg = false;
             vec_push(&x->sl, sl);
         } else {
             note(x, "the object %s of a type outside the subset", cident(c, s->name));
         }
     }
-    vec_free(&decl);
-    for (i = 0; i < e->nodes.len; i++) {                /* the integer arrays of the struct allocations: one per field read or written */
+}
+
+/* The integer arrays of the struct allocations: one per field read or written in the nodes of x->L. */
+static void scan_fields(Ctx *x)
+{
+    El *e = x->L->e;
+    Checker *c = x->c;
+    size_t i;
+    for (i = 0; i < e->nodes.len; i++) {
         const TNode *t = &e->nodes.data[i];
         uint32_t d, off;
         const char *why;
@@ -334,6 +358,32 @@ void scan_syms(Ctx *x)
             vec_push(&x->fa, f);
         }
     }
+}
+
+/* Finds the parameters and locals, and which allocations are stored to.  A symbol outside the subset is noted and skipped, so
+ * the refusal lists every one; the run ends after the scan.  A contract inherited from a prototype is scanned too: a parameter
+ * only it names still gets its slot or allocation. */
+void scan_syms(Ctx *x)
+{
+    El *e = x->L->e;
+    size_t i;
+    U32Vec decl = {0};
+    x->refs[0] = 0;
+    for (i = 0; i < e->nodes.len; i++)
+        if (e->nodes.data[i].op == TO_LOCAL)
+            vec_push(&decl, e->nodes.data[i].sym);
+    scan_nodes(x, &decl);
+    scan_fields(x);
+    if (x->inh) {
+        Cfg *L = x->L;
+        x->L = (Cfg *)&x->inh->stub;
+        x->pool = x->inh;
+        scan_nodes(x, &decl);
+        scan_fields(x);
+        x->L = L;
+        x->pool = NULL;
+    }
+    vec_free(&decl);
     if (x->refs[0]) {
         snprintf(x->why, sizeof x->why, "%s", x->refs);
         longjmp(x->jb, 1);

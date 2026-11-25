@@ -10,6 +10,7 @@
 
 #include "c/cexpr_int.h"
 #include "c/prove_smt.h"
+#include "c/prove_sum.h"
 #include "c/tcfg_int.h"
 
 #define RLIMIT 100000000UL
@@ -69,6 +70,9 @@ typedef struct Ctx {
     St **pend;              /* per block: the states that arrived and wait for the block to run */
     unsigned cur, nfresh;
     bool inspec;
+    const Contract *inh;    /* the prototype contract this function inherits: its specs are evaluated in its own pool (T6) */
+    const Contract *pool;   /* set while one of them is: a local symbol of that pool means the parameter of the same position here */
+    U32Vec psym;            /* this function's parameter symbols by position (SYM_NONE: unnamed) */
     Val ret;
     unsigned proved, bad;       /* the report's counts (in Ctx: prove_func's locals would be clobbered by longjmp) */
 } Ctx;

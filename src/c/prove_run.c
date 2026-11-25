@@ -82,6 +82,23 @@ static size_t body_size(Ctx *x, uint32_t c)
     return n;
 }
 
+/* A function with no specs of its own inherits the contract of its prototype, evaluated in the prototype's pool (T6). */
+static void inherit(Ctx *x)
+{
+    const El *e = x->L->e;
+    const Contract *k = sum_find(x->c, e->fsym);
+    size_t i;
+    if (!k || !k->proto)
+        return;
+    for (i = 0; i < e->nodes.len; i++)
+        if (e->nodes.data[i].op == TO_SPEC && (e->nodes.data[i].val == SPEC_REQUIRES || e->nodes.data[i].val == SPEC_ENSURES))
+            return;
+    if (k->unlowerable)
+        unsup(x, "a prototype's contract that does not lower");
+    x->inh = k;
+    tast_psym(e, &x->psym);
+}
+
 /* Sorts the specs: requires and ensures lead the entry block, an invariant belongs to its innermost loop. */
 static void collect_specs(Ctx *x)
 {
@@ -113,15 +130,35 @@ static void collect_specs(Ctx *x)
             }
         }
     }
+    if (x->inh) {
+        for (i = 0; i < x->inh->req.len; i++)
+            vec_push(&x->req, x->inh->req.data[i]);
+        for (i = 0; i < x->inh->ens.len; i++)
+            vec_push(&x->ens, x->inh->ens.data[i]);
+    }
 }
 
-static PsT spec_term(Ctx *x, St *s, uint32_t spec)
+/* The term of spec (a TO_SPEC of the function's own tree, or of the pool of k, the contract it inherits). */
+static PsT spec_term(Ctx *x, St *s, uint32_t spec, const Contract *k)
 {
+    Cfg *L = x->L;
     PsT r;
+    if (k) {
+        x->L = (Cfg *)&k->stub;
+        x->pool = k;
+    }
     x->inspec = true;
     r = cnd(x, ev(x, s, kid(x->L, spec, 0)));
     x->inspec = false;
+    x->L = L;
+    x->pool = NULL;
     return r;
+}
+
+/* The location of a spec node (of the same tree as spec_term reads). */
+static SrcLoc spec_loc(Ctx *x, uint32_t spec, const Contract *k)
+{
+    return nd(k ? (Cfg *)&k->stub : x->L, spec)->loc;
 }
 
 static void arrive(Ctx *x, St *s, uint32_t t, uint32_t from);
@@ -167,7 +204,7 @@ static void do_term(Ctx *x, St *s, uint32_t b)
         if (B->val != TN)
             x->ret = ev(x, s, B->val);
         for (k = 0; k < x->ens.len; k++)
-            add_goal(x, s, nd(L, x->ens.data[k])->loc, "ensures", spec_term(x, s, x->ens.data[k]));
+            add_goal(x, s, spec_loc(x, x->ens.data[k], x->inh), "ensures", spec_term(x, s, x->ens.data[k], x->inh));
         break;
     }
     default: unsup(x, "a switch, computed goto or open block");
@@ -180,11 +217,16 @@ static void do_term(Ctx *x, St *s, uint32_t b)
 static void guard(Ctx *x, void (*f)(Ctx *, St *, uint32_t), St *s, uint32_t n)
 {
     jmp_buf save;
+    Cfg *L = x->L;
     memcpy(&save, &x->jb, sizeof save);
-    if (setjmp(x->jb))
+    if (setjmp(x->jb)) {
+        x->L = L;                   /* a refusal inside a retained spec leaves its pool */
+        x->pool = NULL;
+        x->inspec = false;
         note(x, "%s", x->why);
-    else
+    } else {
         f(x, s, n);
+    }
     memcpy(&x->jb, &save, sizeof save);
 }
 
@@ -211,7 +253,7 @@ static void arrive(Ctx *x, St *s, uint32_t t, uint32_t from)
             if (x->inv.data[i].cut == t)
                 add_goal(x, s, nd(x->L, x->inv.data[i].node)->loc,
                          back ? "invariant preserved" : "invariant holds on entry",
-                         spec_term(x, s, x->inv.data[i].node));
+                         spec_term(x, s, x->inv.data[i].node, NULL));
         if (!x->queued[t]) {
             Region r;
             x->queued[t] = 1;
@@ -293,6 +335,7 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
     Cfg *L = x->L;
     size_t i, r;
     char nm[48];
+    inherit(x);
     scan_syms(x);
     for (i = 0; i < x->al.len; i++) {
         Alloc *a = &x->al.data[i];
@@ -320,7 +363,7 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
         s = st_init(x, (unsigned)r);
         if (r == 0) {
             for (k = 0; k < x->req.len; k++)
-                vec_push(&x->reqt, spec_term(x, s, x->req.data[k]));
+                vec_push(&x->reqt, spec_term(x, s, x->req.data[k], x->inh));
         }
         for (k = 0; k < x->al.len; k++)         /* b1: a struct pointer parameter points to at least one element */
             if (x->al.data[k].rec)
@@ -330,7 +373,7 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
         if (r > 0)
             for (k = 0; k < x->inv.len; k++)
                 if (x->inv.data[k].cut == x->regs.data[r].blk)
-                    vec_push(&x->base, spec_term(x, s, x->inv.data[k].node));
+                    vec_push(&x->base, spec_term(x, s, x->inv.data[k].node, NULL));
         if (r == 0)
             arrive(x, s, x->ord[0], TN);
         else
@@ -424,6 +467,6 @@ void prove_func(Cfg *L, const uint32_t *ord, FILE *out)
         free(x.blobs.data[i]);
     vec_free(&x.blobs);
     ps_free(&x.ps);
-    vec_free(&x.sl); vec_free(&x.al); vec_free(&x.fa); vec_free(&x.inv); vec_free(&x.ens); vec_free(&x.req);
+    vec_free(&x.sl); vec_free(&x.al); vec_free(&x.fa); vec_free(&x.inv); vec_free(&x.ens); vec_free(&x.req); vec_free(&x.psym);
     vec_free(&x.reqt); vec_free(&x.goals); vec_free(&x.regs);
 }

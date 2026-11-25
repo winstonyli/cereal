@@ -1,6 +1,7 @@
 /* prove_sum.c - the retained contracts of --prove (prove_sum.h). */
 #include "c/prove_sum.h"
 
+#include "c/cexpr_int.h"
 #include "c/check_int.h"
 
 struct ProveSums {
@@ -59,27 +60,36 @@ static void forget(Checker *c, uint32_t sym)
 void sum_retain(Checker *c, uint32_t root)
 {
     El *e = xcalloc(1, sizeof *e);
-    Contract *k = xcalloc(1, sizeof *k);
+    Contract *k = xcalloc(1, sizeof *k), *old;
     struct ProveSums *p;
     uint32_t j;
+    bool proto = ntag(c, root) == N_INIT_DECL;
     e->c = c;
-    if (!tast_specs(e, root, &k->req, &k->ens)) {
+    if (!(proto ? tast_proto_specs(e, root, &k->req, &k->ens) : tast_specs(e, root, &k->req, &k->ens))) {
         drop_pool(e, k);
         return;
     }
     k->sym = e->fsym;
+    k->proto = proto;
     k->unlowerable = e->why[0] != 0;
+    old = (Contract *)sum_find(c, k->sym);
     if (k->unlowerable) {
         k->req.len = k->ens.len = 0;
     } else if (!k->req.len && !k->ens.len) {
-        forget(c, k->sym);              /* a redefinition without specs replaces the earlier contract */
+        if (!proto && old && !old->proto)
+            forget(c, k->sym);          /* a redefinition without specs replaces the earlier contract */
+        drop_pool(e, k);                /* a prototype's stays: the definition inherits it */
+        return;
+    }
+    if (old && (old->proto || proto)) {  /* one contract per function: on its prototype or on its definition */
+        cerror(c, cnode_loc(c, root), "contract on both the declaration and the definition of '%s'",
+               cident(c, csym(c, k->sym)->name));
         drop_pool(e, k);
         return;
     }
     k->e = e;
     k->stub.e = e;
-    for (j = 0; j < e->params.len; j++)
-        vec_push(&k->psym, c->cb[e->params.data[j]] - 1);
+    tast_psym(e, &k->psym);
     for (j = 0; j < k->req.len && !k->call_unusable; j++)
         k->call_unusable = has_op(e, k->req.data[j], TO_SLICEEQ);
     for (j = 0; j < k->ens.len && !k->call_unusable; j++)

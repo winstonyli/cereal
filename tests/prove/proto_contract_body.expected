@@ -1,0 +1,17 @@
+clamp_sum: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  proto_contract_body.c:10:14  proved                 bounds read a
+  proto_contract_body.c:10:21  proved                 bounds read a
+  proto_contract_body.c:10:28  proved                 bounds read a
+  proto_contract_body.c:5:1  proved                 ensures
+clamp_sum: 4 proved, 0 not proved, 0 unsupported
+neg_sum: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  proto_contract_body.c:20:13  proved                 bounds read q
+  proto_contract_body.c:20:20  proved                 bounds read q
+  proto_contract_body.c:15:1  not proved (sat)       ensures
+      with $len(q) = 3
+neg_sum: 2 proved, 1 not proved, 0 unsupported
+wide: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  proto_contract_body.c:28:13  not proved (sat)       bounds read q
+      with $len(q) = 4
+wide: 0 proved, 1 not proved, 0 unsupported
+exit 1
