@@ -1,2 +1,2 @@
-g: unsupported: the call operation
+g: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
 exit 1

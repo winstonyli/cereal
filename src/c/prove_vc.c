@@ -9,6 +9,8 @@ PsT cnd(Ctx *x, Val v)
 {
     if (v.k == V_BOOL)
         return v.t;
+    if (v.k == V_VOID)
+        unsup(x, "the value of a void call");
     if (v.k == V_PTR)
         unsup(x, "a pointer used as a condition");
     if (v.k == V_INT)
@@ -18,6 +20,8 @@ PsT cnd(Ctx *x, Val v)
 
 Val bv(Ctx *x, Val v)
 {
+    if (v.k == V_VOID)
+        return unsup(x, "the value of a void call");
     if (v.k == V_INT)
         return unsup(x, "an exact spec value beyond 64 bits where a bit-vector is expected");
     if (v.k == V_BOOL && v.w && !x->inspec)     /* a comparison used as a value: 1 or 0 at its C type */
@@ -249,6 +253,13 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
         int i = slot_of(x, (uint32_t)t->val, true);
         return mkv(V_BV, s->loc[i], x->sl.data[i].w, x->sl.data[i].sgn);
     }
+    if (t->op == TO_SYM && x->args) {           /* a callee's spec at a call: its parameter is the argument at that position */
+        size_t j;
+        for (j = 0; j < x->pool->psym.len; j++)
+            if (x->pool->psym.data[j] == t->sym && t->sym != SYM_NONE)
+                return x->args[j];
+        return unsup(x, "a spec of the callee that names something but a parameter");
+    }
     if (t->op == TO_SYM) {
         int i = slot_of(x, t->sym, false), a;
         if (i >= 0)
@@ -333,13 +344,133 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
     return unsup(x, "a store to a %s", opn[t->op]);
 }
 
+/* ---- calls (T7) ---- */
+
+/* What evaluating the subtree of n may do to memory or read from it: a call, a store (a post-increment holds one), a load through a pointer. */
+unsigned effects(Ctx *x, uint32_t n)
+{
+    const TNode *t = nd(x->L, n);
+    unsigned f = t->op == TO_CALL ? EF_CALL : t->op == TO_STORE ? EF_STORE : 0, j;
+    if (t->op == TO_LOAD && (nd(x->L, kid(x->L, n, 0))->op == TO_DEREF || nd(x->L, kid(x->L, n, 0))->op == TO_FIELD))
+        f |= EF_MEM;
+    for (j = 0; j < t->nkids; j++)
+        f |= effects(x, kid(x->L, n, j));
+    return f;
+}
+
+/* C leaves the order of a node's operands open.  A node whose operands include a call and, in another operand, a call, a store or a
+ * load through a pointer would read memory in an order the evaluator picked: refused.  (A local read beside a call is fine: no
+ * call reaches a local.)  One effectful operand alone is allowed. */
+static void unseq(Ctx *x, uint32_t n)
+{
+    const TNode *t = nd(x->L, n);
+    unsigned calls = 0, any = 0, j;
+    for (j = 0; j < t->nkids; j++) {
+        unsigned f = effects(x, kid(x->L, n, j));
+        calls += (f & EF_CALL) != 0;
+        any += f != 0;
+    }
+    if (calls && any > 1)
+        unsup(x, "operands of one operation with a call in one and a call, store or load through a pointer in another");
+}
+
+/* A call: its arguments, what it owes the callee's contract, then its havoc and result under that contract's ensures.  The callee's body is
+ * never seen: a callee without a contract changes every field array and returns a fresh value. */
+static Val ev_call(Ctx *x, St *s, uint32_t n)
+{
+    const TNode *t = nd(x->L, n);
+    const Contract *k;
+    uint32_t na = t->nkids, j;
+    Val *a, r;
+    bool vd, usable, sg = false;
+    unsigned w = 0;
+    size_t i;
+    char nm[24];
+    const char *name;
+    if (x->inspec)
+        return unsup(x, "a call in a spec");
+    if (t->pun)
+        return unsup(x, "an indirect call");
+    if (t->width)
+        return unsup(x, "a call of a function without a prototype or with a variable argument list");
+    vd = tkind(x->c, t->ty) == TY_VOID;
+    if (!vd && is_ptr(x->c, t->ty))
+        return unsup(x, "a call with a pointer result");
+    if (!vd && !int_ty(x, t->ty, &w, &sg))
+        return unsup(x, "a call with a result outside the subset");
+    name = cident(x->c, csym(x->c, t->sym)->name);
+    a = xa(x, (na ? na : 1) * sizeof *a);
+    for (j = 0; j < na; j++) {
+        a[j] = ev(x, s, kid(x->L, n, j));
+        if (a[j].k != V_PTR)
+            a[j] = bv(x, a[j]);
+    }
+    k = sum_find(x->c, t->sym);
+    if (k && (k->unlowerable || k->call_unusable))
+        return unsup(x, "a call of a function whose contract does not lower");
+    usable = k && (k->req.len || k->ens.len);
+    x->assume |= 4 | 16;
+    if (!k)
+        x->assume |= 32;
+    if (usable) {
+        x->assume |= 8;
+        if (k->psym.len != na)
+            return unsup(x, "a call whose arguments do not match the contract's parameters");
+        for (j = 0; j < na; j++) {
+            if (a[j].k != V_PTR)
+                continue;
+            for (i = 0; i < j; i++)
+                if (a[i].k == V_PTR && a[i].al == a[j].al)
+                    return unsup(x, "aliased pointer arguments");
+            if (!ptr_compatible(x, a[j].al, pointee(x->c, nd(x->L, kid(x->L, n, j))->ty), NULL))
+                return unsup(x, "an argument of another element type");
+        }
+    }
+    for (j = 0; j < na; j++)                    /* b1: a struct-pointer parameter points to at least one element; the callee's own proof assumes it */
+        if (a[j].k == V_PTR && x->al.data[a[j].al].rec)
+            check(x, s, t->loc, fmt_a(x, "valid pointer for %s", name), op2(x, PS_BVULT, a[j].t, x->al.data[a[j].al].len));
+    if (usable)
+        for (i = 0; i < k->req.len; i++) {
+            x->args = a;
+            check(x, s, t->loc, fmt_a(x, "requires of %s", name), spec_term(x, s, k->req.data[i], k));
+        }
+    for (i = 0; i < x->fa.len; i++) {           /* the callee may store to anything it can reach: every field array is fresh */
+        snprintf(nm, sizeof nm, "H%zu_%u", i, x->nfresh++);
+        s->mem[i] = ps_var(&x->ps, nm, PS_ARR, x->fa.data[i].w);
+    }
+    if (vd) {
+        r = mkv(V_VOID, 0, 0, false);
+    } else {
+        snprintf(nm, sizeof nm, "c%u", x->nfresh++);
+        r = mkv(V_BV, ps_var(&x->ps, nm, PS_BV, w), w, sg);
+        if (tkind(x->c, t->ty) == TY_BOOL)
+            push_hy(s, op2(x, PS_BVULT, r.t, ps_bvc(&x->ps, w, 2)));
+    }
+    if (usable) {
+        Val save = x->ret;
+        x->ret = r;
+        for (i = 0; i < k->ens.len; i++) {
+            x->args = a;
+            push_hy(s, spec_term(x, s, k->ens.data[i], k));
+        }
+        x->ret = save;
+    }
+    if (csym(x->c, t->sym)->flags & CSF_NORETURN)      /* the path ends here */
+        push_hy(s, notq(x, ps_true(&x->ps)));
+    return r;
+}
+
 Val ev(Ctx *x, St *s, uint32_t n)
 {
     Cfg *L = x->L;
     const TNode *t = nd(L, n);
     unsigned w;
     bool sg;
+    if (x->hascall && !x->inspec && t->nkids > 1 &&
+        (t->op == TO_CALL || t->op == TO_BINOP || t->op == TO_CMP || t->op == TO_PTRADD || t->op == TO_STORE))
+        unseq(x, n);
     switch (t->op) {
+    case TO_CALL: return ev_call(x, s, n);
     case TO_CONST:
         if (!int_ty(x, t->ty, &w, &sg))
             return unsup(x, "a constant of a non-integer type");
@@ -358,7 +489,13 @@ Val ev(Ctx *x, St *s, uint32_t n)
         }
     }
     case TO_CAST: {
-        Val a = ev(x, s, kid(L, n, 0));
+        Val a;
+        if (tkind(x->c, t->ty) == TY_VOID) {     /* (void)e: e's effects, no value (a void ?: lowers to branches and leaves no node) */
+            if (kid(L, n, 0) != TN)
+                ev(x, s, kid(L, n, 0));
+            return mkv(V_VOID, 0, 0, false);
+        }
+        a = ev(x, s, kid(L, n, 0));
         if (tkind(x->c, t->ty) == TY_BOOL)
             return boolv(x, t->ty, cnd(x, a));
         if (is_ptr(x->c, t->ty)) {

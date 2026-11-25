@@ -1,0 +1,12 @@
+survives: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_havoc.c:7:6  proved                 bounds write a
+  call_havoc.c:9:13  proved                 bounds read a
+  call_havoc.c:6:1  not proved (sat)       ensures
+      with $len(a) = 18446744073692774399
+survives: 2 proved, 1 not proved, 0 unsupported
+before_only: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  call_havoc.c:15:6  proved                 bounds write a
+  call_havoc.c:16:13  proved                 bounds read a
+  call_havoc.c:14:1  proved                 ensures
+before_only: 3 proved, 0 not proved, 0 unsupported
+exit 1

@@ -1,0 +1,9 @@
+use: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls); proved provided no signed arithmetic overflows
+  call_ensures.c:9:16  proved                 requires of five
+  call_ensures.c:8:1  proved                 ensures
+use: 2 proved, 0 not proved, 0 unsupported
+too_short: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls); proved provided no signed arithmetic overflows
+  call_ensures.c:14:16  not proved (sat)       requires of five
+      with $len(p) = 1
+too_short: 0 proved, 1 not proved, 0 unsupported
+exit 1

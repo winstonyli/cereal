@@ -376,6 +376,7 @@ void scan_syms(Ctx *x)
 {
     El *e = x->L->e;
     size_t i;
+    bool hasreg = false;
     U32Vec decl = {0};
     x->refs[0] = 0;
     for (i = 0; i < e->nodes.len; i++)
@@ -401,6 +402,10 @@ void scan_syms(Ctx *x)
         const TNode *t = &e->nodes.data[i];
         uint32_t tg, d, off;
         const char *why;
+        if (t->op == TO_CALL)
+            x->hascall = true;
+        if (t->op == TO_REG)
+            hasreg = true;
         if (t->op != TO_STORE)
             continue;
         tg = e->kids.data[t->kid0];
@@ -409,6 +414,11 @@ void scan_syms(Ctx *x)
         else if (e->nodes.data[tg].op == TO_FIELD && field_chain(x, tg, &d, &off, &why))
             x->fa.data[farr_of(x, ptr_alloc(x, kid(x->L, d, 0)), off)].stored = true;
     }
+    if (x->hascall)                 /* a call may store to any of them: a loop region starts them havoced */
+        for (i = 0; i < x->fa.len; i++)
+            x->fa.data[i].stored = true;
+    if (x->hascall && hasreg && x->fa.len)   /* a ?:, && or || splits its operands over blocks, where no operand order can be checked */
+        unsup(x, "a call in a function with a conditional expression value (?:, && or ||) and memory");
 }
 
 /* ---- the state ---- */

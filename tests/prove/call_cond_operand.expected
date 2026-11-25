@@ -1,0 +1,7 @@
+cond_struct: unsupported: a call in a function with a conditional expression value (?:, && or ||) and memory
+cond_arm: unsupported: a call in a function with a conditional expression value (?:, && or ||) and memory
+cond_and: unsupported: a call in a function with a conditional expression value (?:, && or ||) and memory
+no_memory: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_cond_operand.c:32:1  proved                 ensures
+no_memory: 1 proved, 0 not proved, 0 unsupported
+exit 1

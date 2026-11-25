@@ -118,6 +118,8 @@ static inline uint64_t m61_reduce(uint64_t x)
 /* a, b < M61 */
 static inline uint64_t m61_mul(uint64_t a, uint64_t b)
 {
+#pragma cereal requires a < 0x1FFFFFFFFFFFFFFF && b < 0x1FFFFFFFFFFFFFFF
+#pragma cereal ensures return < 0x1FFFFFFFFFFFFFFF
     uint64_t l1 = a & 0xFFFFFFFFu, h1 = a >> 32, l2 = b & 0xFFFFFFFFu,
              h2 = b >> 32;
     uint64_t l = l1 * l2, m = l1 * h2 + l2 * h1, h = h1 * h2;
@@ -145,6 +147,8 @@ static inline uint64_t m61_sub(uint64_t a, uint64_t b)
 
 static inline uint64_t m61_pow(uint64_t b, uint64_t e)
 {
+#pragma cereal requires b < 0x1FFFFFFFFFFFFFFF
+#pragma cereal ensures return < 0x1FFFFFFFFFFFFFFF
     uint64_t r = 1;
     while (e) {
         if (e & 1)
@@ -158,18 +162,21 @@ static inline uint64_t m61_pow(uint64_t b, uint64_t e)
 /* Append one element (any 64-bit value) to a sequence hash. */
 static inline uint64_t m61_push(uint64_t h, uint64_t v)
 {
+#pragma cereal requires h < 0x1FFFFFFFFFFFFFFF
     return m61_add(m61_mul(h, M61_BASE), m61_reduce(v));
 }
 
 /* H(AB) from H(A), H(B) and |B|. */
 static inline uint64_t m61_concat(uint64_t ha, uint64_t hb, uint64_t nb)
 {
+#pragma cereal requires ha < 0x1FFFFFFFFFFFFFFF && hb < 0x1FFFFFFFFFFFFFFF
     return m61_add(m61_mul(ha, m61_pow(M61_BASE, nb)), hb);
 }
 
 /* H(B) from prefix hashes H(AB), H(A) and |B|. */
 static inline uint64_t m61_range(uint64_t hab, uint64_t ha, uint64_t nb)
 {
+#pragma cereal requires hab < 0x1FFFFFFFFFFFFFFF && ha < 0x1FFFFFFFFFFFFFFF
     return m61_sub(hab, m61_mul(ha, m61_pow(M61_BASE, nb)));
 }
 

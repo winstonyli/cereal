@@ -1,4 +1,4 @@
-/* A refusal ends only its own statement: the call and the parameter assignment are both listed. */
+/* A refusal ends only its own statement: a later parameter assignment is refused on its own. */
 int g(int);
 int h(int x)
 {

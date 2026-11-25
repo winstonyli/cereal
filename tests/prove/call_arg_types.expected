@@ -1,0 +1,3 @@
+wide: unsupported: an argument of another element type
+voidptr: unsupported: an argument of another element type
+exit 1

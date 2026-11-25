@@ -1,0 +1,7 @@
+caller: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_defined_after.c:5:1  not proved (sat)       ensures
+caller: 0 proved, 1 not proved, 0 unsupported
+callee: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  call_defined_after.c:11:1  proved                 ensures
+callee: 1 proved, 0 not proved, 0 unsupported
+exit 1

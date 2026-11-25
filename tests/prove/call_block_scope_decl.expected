@@ -1,0 +1,3 @@
+unit call_block_scope_decl.c:2:1 unsupported: local function declaration
+unit call_block_scope_decl.c:12:1 unsupported: local function declaration
+exit 0

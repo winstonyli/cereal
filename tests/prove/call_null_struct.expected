@@ -1,0 +1,2 @@
+nul: unsupported: a constant of a non-integer type
+exit 1

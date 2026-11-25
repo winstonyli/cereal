@@ -1,0 +1,5 @@
+no_proto: unsupported: a call of a function without a prototype or with a variable argument list
+variadic: unsupported: a call of a function without a prototype or with a variable argument list
+ptr_result: unsupported: a call with a pointer result
+flt_result: unsupported: a call with a result outside the subset
+exit 1

@@ -1,0 +1,10 @@
+rec_req: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls); proved provided no signed arithmetic overflows
+  call_recursion.c:6:19  proved                 requires of rec_req
+rec_req: 1 proved, 0 not proved, 0 unsupported
+rec_ens: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls); proved provided no signed arithmetic overflows
+  call_recursion.c:8:1  proved                 ensures
+rec_ens: 1 proved, 0 not proved, 0 unsupported
+is_odd: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls); proved provided no signed arithmetic overflows
+  call_recursion.c:18:1  proved                 ensures
+is_odd: 1 proved, 0 not proved, 0 unsupported
+exit 0

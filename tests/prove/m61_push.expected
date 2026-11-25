@@ -1,0 +1,12 @@
+push: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls); proved provided no signed arithmetic overflows
+  m61_push.c:9:40  not proved (sat)       requires of mul
+      with h = 16140901064495857664
+  m61_push.c:9:36  not proved (sat)       requires of add
+      with h = 0, v = 18446744073709551615
+push: 0 proved, 2 not proved, 0 unsupported
+concat: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls); proved provided no signed arithmetic overflows
+  m61_push.c:14:19  proved                 requires of mul
+  m61_push.c:14:15  proved                 requires of add
+  m61_push.c:13:1  proved                 ensures
+concat: 3 proved, 0 not proved, 0 unsupported
+exit 1

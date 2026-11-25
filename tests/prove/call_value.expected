@@ -1,0 +1,12 @@
+same_call_twice: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_value.c:7:1  not proved (sat)       ensures
+same_call_twice: 0 proved, 1 not proved, 0 unsupported
+one_call_twice_used: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_value.c:14:1  proved                 ensures
+one_call_twice_used: 1 proved, 0 not proved, 0 unsupported
+void_call: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+void_call: 0 proved, 0 not proved, 0 unsupported
+bool_result: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_value.c:24:1  proved                 ensures
+bool_result: 1 proved, 0 not proved, 0 unsupported
+exit 1

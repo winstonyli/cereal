@@ -1,0 +1,8 @@
+al1: unsupported: aliased pointer arguments
+al2: unsupported: aliased pointer arguments
+ok_plain: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+ok_plain: 0 proved, 0 not proved, 0 unsupported
+distinct: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls); proved provided no signed arithmetic overflows
+  call_alias.c:22:15  proved                 requires of two
+distinct: 1 proved, 0 not proved, 0 unsupported
+exit 1

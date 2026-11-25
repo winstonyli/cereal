@@ -1,4 +1,4 @@
-/* A call needs contracts at call sites: unsupported for now. */
+/* Two calls in one expression are unsequenced: refused (a call is otherwise modelled by its contract). */
 int f(int);
 int g(int x)
 {

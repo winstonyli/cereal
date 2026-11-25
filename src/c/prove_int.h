@@ -15,7 +15,7 @@
 
 #define RLIMIT 100000000UL
 
-enum { V_BV, V_BOOL, V_PTR, V_INT };
+enum { V_BV, V_BOOL, V_PTR, V_INT, V_VOID };
 
 typedef struct Val {
     uint8_t k, w;
@@ -72,6 +72,8 @@ typedef struct Ctx {
     bool inspec;
     const Contract *inh;    /* the prototype contract this function inherits: its specs are evaluated in its own pool (T6) */
     const Contract *pool;   /* set while one of them is: a local symbol of that pool means the parameter of the same position here */
+    const Val *args;        /* set with pool while a callee's contract is evaluated at a call (T7): its parameters are these values, by position */
+    bool hascall;           /* the body has a call: every field array is stored, and unsequenced operands are refused */
     U32Vec psym;            /* this function's parameter symbols by position (SYM_NONE: unnamed) */
     Val ret;
     unsigned proved, bad;       /* the report's counts (in Ctx: prove_func's locals would be clobbered by longjmp) */
@@ -104,7 +106,10 @@ St *merge(Ctx *x, St *list);
 
 /* prove_vc.c */
 Val ev(Ctx *x, St *s, uint32_t n);
+PsT spec_term(Ctx *x, St *s, uint32_t spec, const Contract *k);   /* prove_run.c */
 PsT cnd(Ctx *x, Val v);
 Val bv(Ctx *x, Val v);
+enum { EF_CALL = 1, EF_STORE = 2, EF_MEM = 4 };
+unsigned effects(Ctx *x, uint32_t n);   /* the EF_ bits of a subtree: a call, a store, a load through a pointer */
 
 #endif

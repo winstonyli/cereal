@@ -160,6 +160,7 @@ static uint64_t eval(const Ps *ps, PsT t, uint64_t x, uint64_t y)
 
 static bool truly_valid(const Ps *ps, const PsT *h, size_t nh, PsT goal)
 {
+#pragma cereal requires $len(h) >= nh
     unsigned x, y;
     size_t i;
     for (x = 0; x < 256; x++)

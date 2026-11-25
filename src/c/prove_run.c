@@ -139,7 +139,7 @@ static void collect_specs(Ctx *x)
 }
 
 /* The term of spec (a TO_SPEC of the function's own tree, or of the pool of k, the contract it inherits). */
-static PsT spec_term(Ctx *x, St *s, uint32_t spec, const Contract *k)
+PsT spec_term(Ctx *x, St *s, uint32_t spec, const Contract *k)
 {
     Cfg *L = x->L;
     PsT r;
@@ -152,6 +152,7 @@ static PsT spec_term(Ctx *x, St *s, uint32_t spec, const Contract *k)
     x->inspec = false;
     x->L = L;
     x->pool = NULL;
+    x->args = NULL;
     return r;
 }
 
@@ -169,11 +170,14 @@ static void do_stmt(Ctx *x, St *s, uint32_t n)
     case TO_EXPRSTMT: ev(x, s, kid(L, n, 0)); break;
     case TO_LOCAL: {            /* `T x = e;` stores e; a declaration alone leaves x free */
         int sl = slot_of(x, nd(L, n)->sym, false);
-        if (nd(L, n)->nkids == 1 && sl >= 0) {
-            Val v = bv(x, ev(x, s, kid(L, n, 0)));
-            if (v.w != x->sl.data[sl].w)
-                unsup(x, "an initializer of another width");
-            s->loc[sl] = v.t;
+        if (nd(L, n)->nkids == 1 && (sl >= 0 || (effects(x, kid(L, n, 0)) & (EF_CALL | EF_STORE)))) {   /* evaluated for its calls and stores even when nothing reads x */
+            Val v = ev(x, s, kid(L, n, 0));
+            if (sl >= 0) {
+                v = bv(x, v);
+                if (v.w != x->sl.data[sl].w)
+                    unsup(x, "an initializer of another width");
+                s->loc[sl] = v.t;
+            }
         }
         break;
     }
@@ -222,6 +226,7 @@ static void guard(Ctx *x, void (*f)(Ctx *, St *, uint32_t), St *s, uint32_t n)
     if (setjmp(x->jb)) {
         x->L = L;                   /* a refusal inside a retained spec leaves its pool */
         x->pool = NULL;
+        x->args = NULL;
         x->inspec = false;
         note(x, "%s", x->why);
     } else {
@@ -327,8 +332,13 @@ static void put_model(Ctx *x, FILE *out, const char *m)
 
 /* The assumptions the report states (Ctx.assume bit i selects entry i).  Entry 0 is always stated; the others appear between
  * it and "; proved provided ...". */
-static const char *const assume_txt[] = {"pointer parameters are distinct allocations",
-                                       "struct-pointer parameters point to at least one element"};
+static const char *const assume_txt[] = {
+    "pointer parameters are distinct allocations",
+    "struct-pointer parameters point to at least one element",
+    "calls are modelled by their contracts only (partial correctness)",
+    "callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked)",
+    "there is no lifetime model (free and realloc are plain calls)",
+    "a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen)"};
 
 static void analyse(Ctx *x, PsSolver *sv, FILE *out)
 {
