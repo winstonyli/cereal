@@ -1,5 +1,5 @@
 ---
-status: draft
+status: done
 ---
 
 # `--prove`: allocations for pointer fields (plan)
@@ -41,3 +41,7 @@ Each task: a failing test first (P1 excepted: no behaviour change, the suite is 
 - Round 3: a path's `sym` must be `SYM_NONE` (a zero `sym` matched global symbol 0 in `alloc_of_sym`); a lookup miss is `unsup`; `path_self_cycle` needs a `requires`; cut: the `effects` change (parked instead). Kept after review: name buffer, bit 6, the spec depth-1 rule, the wide struct-copy refusal (P3's "no function translated before is refused" is its check).
 - Round 4 (one fresh reviewer): a path argument beside its own ancestor (`f(c, c->vals)`) admitted a false proof (now refused in `ev_call`); the name source (`TO_FIELD` carries no ident: look up the record field by offset); two P2 tests whose outcomes could not hold (depth-2 lengths are unspecifiable). Round 5 not run: findings were mechanical and are fixed in the text above.
 - Round 5 (soundness, implementability): bit 6 does not propagate through callee contracts (documented, as for bits 0 and 1); the ancestor-argument check is symmetric and sits under `usable`. Nothing blocking; no further round.
+
+## Outcome (2026-11-25)
+
+P1 `57db2d3`, P2 `66fd8ca`, P3 this commit. Suite and gate: 2583 passed, 0 failed, san findings 0, globals all allowed, verify 2 / 1 / 0, callgrind 3.8008G (run `2026-11-25-p3-gate2`). Corpus (run `2026-11-25-p3-corpus`, `docs/PROVE_CORPUS.md` "After pointer-field allocations"): translated 316 -> 415, reaching a goal 187 -> 279, no regressions; the estimate of about 185 of 303 was high by half (99 measured). Parked rows written in the same change: z43 re-binding (trigger updated with the measured 59), a callee spec naming a path, a depth-2 path in a spec, a pointer-field load beside a call operand. Not done: nothing from the Design.
