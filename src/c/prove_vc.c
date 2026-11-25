@@ -400,7 +400,12 @@ Val ev(Ctx *x, St *s, uint32_t n)
         Val p = ev(x, s, kid(L, n, 0));
         if (p.k != V_PTR)
             return unsup(x, "$len of something but a pointer parameter");
-        return mkv(V_BV, x->al.data[p.al].len, 64, false);
+        {   /* what remains past the pointer's offset: len - off, or 0 at, past or before (a negative offset) the end */
+            PsT len = x->al.data[p.al].len, z = ps_bvc(&x->ps, 64, 0);
+            if (ps_at(&x->ps, p.t)->op == PS_BVC && !ps_at(&x->ps, p.t)->k)
+                return mkv(V_BV, len, 64, false);
+            return mkv(V_BV, ps_ite(&x->ps, andq(x, op2(x, PS_BVSLE, z, p.t), op2(x, PS_BVULE, p.t, len)), op2(x, PS_BVSUB, len, p.t), z), 64, false);
+        }
     }
     case TO_SLICEEQ: return ev_slice(x, s, n);
     default: return unsup(x, "the %s operation", opn[t->op]);

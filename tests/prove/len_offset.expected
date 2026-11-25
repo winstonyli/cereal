@@ -1,0 +1,14 @@
+a: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  len_offset.c:5:1  not proved (sat)       ensures
+      with $len(p) = 8
+a: 0 proved, 1 not proved, 0 unsupported
+b: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  len_offset.c:12:1  proved                 ensures
+b: 1 proved, 0 not proved, 0 unsupported
+c: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  len_offset.c:19:1  proved                 ensures
+c: 1 proved, 0 not proved, 0 unsupported
+d: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  len_offset.c:26:1  proved                 ensures
+d: 1 proved, 0 not proved, 0 unsupported
+exit 1
