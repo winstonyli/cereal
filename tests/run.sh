@@ -1088,6 +1088,13 @@ if command -v z3 >/dev/null 2>&1; then   # the prover's term DAG and solver pipe
         { "$CEREAL" check --target=x86_64-linux-gnu --prove "$f" 2>&1 </dev/null; echo "exit $?"; } >"$TMP/prove.out"
         if diff -u "$n.expected" "$TMP/prove.out" >"$TMP/prove.diff"; then ok; else bad "prove/$n"; sed 's/^/    /' "$TMP/prove.diff" | head -20; fi
     done
+    # retained contracts (tests/prove_sum, docs/PROVE_CALLS_FIELDS_PLAN.md T5): `--prove --dump-sums` lists each function's contract
+    cd "$ROOT/tests/prove_sum"
+    for f in *.c; do
+        n=${f%.c}
+        { "$CEREAL" check --target=x86_64-linux-gnu --prove --dump-sums "$f" 2>&1 </dev/null; echo "exit $?"; } >"$TMP/prove.out"
+        if diff -u "$n.expected" "$TMP/prove.out" >"$TMP/prove.diff"; then ok; else bad "prove_sum/$n"; sed 's/^/    /' "$TMP/prove.diff" | head -20; fi
+    done
     cd "$ROOT"
     # cereal's own contracted helpers (g1): every goal the prover owes in these files is proved
     for f in src/hash.h src/c/prove_fuzz.c; do

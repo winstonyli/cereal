@@ -83,6 +83,10 @@ void tast_print_node(El *e, FILE *out, size_t i);
  * (tcfg.c, docs/TAST_T8_PLAN.md).  root is the function body's block. */
 void tast_cfg(El *e, uint32_t root, FILE *out);
 
+/* --prove: lowers only the requires and ensures of the function definition root into e (their TO_SPEC node ids go to req and ens), without its body.
+ * False: the signature does not lower (e->why).  A spec that does not lower sets e->why and leaves the rest unlowered (tast.c). */
+bool tast_specs(El *e, uint32_t root, U32Vec *req, U32Vec *ens);
+
 
 /* ---- shared by tast.c, tast_vec.c and tast_x86.c ---------------------------- */
 typedef struct VOp {

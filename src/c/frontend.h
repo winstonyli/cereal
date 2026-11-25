@@ -18,6 +18,7 @@ typedef struct FrontendOpts {
     const char *emit_obj;       /* ... or as an ELF object file */
     bool dump_cfg, verify_cfg;  /* the control-flow graph of each function (tcfg.c) */
     bool prove;                 /* --prove (prove_run.c) */
+    bool dump_sums;             /* --dump-sums: with --prove, one line per retained contract (prove_sum.c) */
     int eval;                   /* EVAL_* (check.h): `cereal run` or the sweep, in the evaluator (eval.c) */
     bool eval_wrap;
     int eval_argc;              /* ... with these arguments (argv[0] is the file) */

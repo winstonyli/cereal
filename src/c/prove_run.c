@@ -424,6 +424,6 @@ void prove_func(Cfg *L, const uint32_t *ord, FILE *out)
         free(x.blobs.data[i]);
     vec_free(&x.blobs);
     ps_free(&x.ps);
-    vec_free(&x.sl); vec_free(&x.al); vec_free(&x.inv); vec_free(&x.ens); vec_free(&x.req);
+    vec_free(&x.sl); vec_free(&x.al); vec_free(&x.fa); vec_free(&x.inv); vec_free(&x.ens); vec_free(&x.req);
     vec_free(&x.reqt); vec_free(&x.goals); vec_free(&x.regs);
 }

@@ -1,0 +1,18 @@
+contract both: 2 requires, 1 ensures
+both: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  sum_basic.c:7:13  proved                 bounds read p
+  sum_basic.c:6:1  proved                 ensures
+both: 2 proved, 0 not proved, 0 unsupported
+contract ens_only: 0 requires, 1 ensures
+ens_only: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  sum_basic.c:12:1  proved                 ensures
+ens_only: 1 proved, 0 not proved, 0 unsupported
+none: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+none: 0 proved, 0 not proved, 0 unsupported
+inv_only: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  sum_basic.c:25:1  proved                 invariant holds on entry
+  sum_basic.c:25:1  proved                 invariant preserved
+inv_only: 2 proved, 0 not proved, 0 unsupported
+contract fact: 1 requires, 0 ensures
+fact: unsupported: the call operation
+exit 1

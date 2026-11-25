@@ -180,6 +180,7 @@ bool frontend_run(TU *tu, const char *path, const FrontendOpts *fo)
         co.emit_obj = fo->emit_obj;
         co.verify_cfg = fo->verify_cfg;
         co.prove = fo->prove;
+        co.dump_sums = fo->dump_sums;
         co.verify_tast = fo->verify_tast;
         co.tast_bad = fo->tast_bad;
         co.dump_summaries = fo->dump_summaries ? out : NULL;

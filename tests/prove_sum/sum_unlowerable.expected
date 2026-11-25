@@ -1,0 +1,9 @@
+contract bad_ens: 0 requires, 0 ensures, unlowerable
+unit sum_unlowerable.c:3:1 unsupported: __int128 type
+contract bad_req: 0 requires, 0 ensures, unlowerable
+unit sum_unlowerable.c:10:1 unsupported: complex type
+unit sum_unlowerable.c:17:1 unsupported: __int128 type
+contract fine: 1 requires, 0 ensures
+fine: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+fine: 0 proved, 0 not proved, 0 unsupported
+exit 0

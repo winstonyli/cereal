@@ -471,6 +471,7 @@ struct Checker {
     void *plocs;             /* cexpr.c: parameter locations of functions */
     void *stmt;              /* cstmt.c: statement-level state */
     struct CSum *cs;         /* csum.c: summaries and read sets, or NULL */
+    struct ProveSums *psums; /* prove_sum.c: the retained contracts of this run's functions, or NULL */
     const CSumFast *csf;     /* csum.c: cs's read stamps */
     struct CInit *ci;        /* cinit.c: initializer state */
     StrBuf esb[2];           /* cexpr.c: %E buffers (check.c frees) */

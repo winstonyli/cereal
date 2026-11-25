@@ -18,6 +18,7 @@
 #include "c/cexpr_int.h"
 #include "c/cgx86.h"
 #include "c/cintrin.h"
+#include "c/prove_sum.h"
 #include "c/csymidx.h"
 #include "c/eval.h"
 #include "c/lit.h"
@@ -1476,6 +1477,42 @@ static uint32_t block_of(El *e, U32Vec *v, SrcLoc loc)
     return id;
 }
 
+static bool func_head(El *e, uint32_t root, uint32_t *bodyp);
+
+/* A spec pragma n as a TO_SPEC node, TN (e->why set) when its expression does not lower. */
+static uint32_t spec_stmt(El *e, uint32_t n)
+{
+    Checker *c = e->c;
+    uint32_t *k, x, id = TN, m = fkids(e, n, &k);
+    x = m == 1 ? rv(e, k[0]) : TN;
+    if (x != TN)
+        id = mk(e, TO_SPEC, 0, cnode_loc(c, n), (int64_t)c->nodes[n].aux, 0, 0, &x, 1);
+    free(k);
+    return id;
+}
+
+bool tast_specs(El *e, uint32_t root, U32Vec *req, U32Vec *ens)
+{
+    Checker *c = e->c;
+    uint32_t body, *k, m, j;
+    if (!func_head(e, root, &body))
+        return false;
+    m = fkids(e, body, &k);
+    for (j = 0; j < m && !e->why[0] && ntag(c, k[j]) == N_PRAGMA; j++) {
+        unsigned kind = c->nodes[k[j]].aux;
+        uint32_t id;
+        if (kind != SPEC_REQUIRES && kind != SPEC_ENSURES)
+            continue;           /* a pragma that is not a contract, or an invariant (it stays in the body) */
+        id = spec_stmt(e, k[j]);
+        if (id == TN && !e->why[0])
+            tunsup(e, "a spec that did not lower");
+        if (id != TN)
+            vec_push(kind == SPEC_REQUIRES ? req : ens, id);
+    }
+    free(k);
+    return true;
+}
+
 static uint32_t st(El *e, uint32_t n)
 {
     Checker *c = e->c;
@@ -1729,11 +1766,7 @@ static uint32_t st(El *e, uint32_t n)
     }
     case N_PRAGMA:
         if (c->nodes[n].aux) {      /* a spec: carried verbatim (docs/SPEC_DIRECTIVES_DESIGN.md) */
-            uint32_t x;
-            m = fkids(e, n, &k);
-            x = m == 1 ? rv(e, k[0]) : TN;
-            if (x != TN)
-                id = mk(e, TO_SPEC, 0, loc, (int64_t)c->nodes[n].aux, 0, 0, &x, 1);
+            id = spec_stmt(e, n);
             break;
         }
         id = nop(e, loc);       /* any other pragma changes nothing here */
@@ -2576,7 +2609,8 @@ static void print_decls(Checker *c, El *e, uint32_t root, FILE *out)
     free(k);
 }
 
-static void func_def(El *e, uint32_t root)
+/* The function's signature checks and the El's function fields; false: unsupported (e->why), else *bodyp is the body block. */
+static bool func_head(El *e, uint32_t root, uint32_t *bodyp)
 {
     Checker *c = e->c;
     uint32_t nk = nkids(c, root, NULL, 0), *k, i, j, d = NO_NODE, body = NO_NODE;
@@ -2595,30 +2629,31 @@ static void func_def(El *e, uint32_t root)
     }
     free(k);
     if (e->why[0])
-        return;
+        return false;
     if (d == NO_NODE || !c->cb[d] || body == NO_NODE) {
         tunsup(e, "function without a symbol");
-        return;
+        return false;
     }
     s = csym(c, c->cb[d] - 1);
+    e->fsym = c->cb[d] - 1;
     ft = type_canon(&c->tt, s->ty);
     fe = type_ent(&c->tt, ft);
     if ((fe->flags & TF_NOPROTO) && fe->n) {
         tunsup(e, "unprototyped definition");
-        return;
+        return false;
     }
     e->fname = s->name;
     e->infunc = true;
     e->ret = unqual(c, fe->base);
     if (!type_is_void(&c->tt, e->ret) && !ok_ty(e, e->ret)) {
         tunsup(e, "%s", why_type(e, e->ret));
-        return;
+        return false;
     }
     for (j = 0; j < fe->n; j++) {
         TypeId pt = unqual(c, type_params(&c->tt, ft)[j]);
         if (!ok_ty(e, pt)) {
             tunsup(e, "%s", why_type(e, pt));
-            return;
+            return false;
         }
     }
     for (i = cfirst(c, root); i < cfirst(c, body); i++) {
@@ -2628,7 +2663,15 @@ static void func_def(El *e, uint32_t root)
             e->params.len--;    /* a parameter of a parameter's own type */
         vec_push(&e->params, i);
     }
-    st(e, body);
+    *bodyp = body;
+    return true;
+}
+
+static void func_def(El *e, uint32_t root)
+{
+    uint32_t body;
+    if (func_head(e, root, &body))
+        st(e, body);
 }
 
 /* Where the output about a header's functions goes. */
@@ -2677,6 +2720,8 @@ static void unit_run(Checker *c, FILE *out)
             tunsup(&e, "top-level asm");
         else
             func_def(&e, root);
+        if (c->opt.prove && tag == N_FUNC_DEF && !sys)
+            sum_retain(c, root);                /* before the proof, so a recursive call sees the function's own contract */
         hdr = e.why[0] || !CHK_PROVE_ONLY(c->opt);
         if (hdr) {                          /* --prove alone prints only its own report */
             fputs(pf, out);
@@ -2689,7 +2734,6 @@ static void unit_run(Checker *c, FILE *out)
                 x86_func_fail(c, cident(c, csym(c, c->cb[declared_of(&e, root, NULL)] - 1)->name), e.why);
         } else {
             uint32_t d = declared_of(&e, root, NULL);
-            e.fsym = c->cb[d] - 1;
             if (hdr) {
                 fputs(" func ", out);
                 put_sym(c, out, c->cb[d] - 1);

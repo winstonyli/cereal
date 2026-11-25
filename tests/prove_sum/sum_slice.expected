@@ -1,0 +1,7 @@
+contract copy: 1 requires, 1 ensures, call_unusable
+copy: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  sum_slice.c:8:21  proved                 bounds read src
+  sum_slice.c:8:12  proved                 bounds write dst
+  sum_slice.c:5:1  not proved (sat)       ensures
+copy: 2 proved, 1 not proved, 0 unsupported
+exit 1

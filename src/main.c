@@ -1589,7 +1589,7 @@ static const OptRow main_rows[] = {
     MACT("--eval-sweep=", O_PFX, M_SWEEP), MACT("--eval-link", O_EXACT, M_LINK),
     FE("--eval-state", eval_state), OPT_STR1("--eval-only=", O_PFX, B_FE, FrontendOpts, eval_only),
     FE("--eval-miss", eval_miss), OPT_STR1("--eval-solve=", O_PFX, B_FE, FrontendOpts, eval_solve),
-    FE("--eval-wrap", eval_wrap), FE("--prove", prove), MACT("--verify-cfg", O_EXACT, M_VERIFY_CFG),
+    FE("--eval-wrap", eval_wrap), FE("--prove", prove), FE("--dump-sums", dump_sums), MACT("--verify-cfg", O_EXACT, M_VERIFY_CFG),
     MO("--dump-symbols", dump_symbols, 1), MO("--verify-symbols", verify_symbols, 1),
     MACT("--verify-carry=", O_PFX, M_CARRY),
     FE("--summaries", keep_summaries), FE("--dump-summaries", dump_summaries),

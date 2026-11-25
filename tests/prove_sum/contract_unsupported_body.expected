@@ -1,0 +1,5 @@
+contract f: 1 requires, 1 ensures
+f: unsupported: the object d of a type outside the subset
+contract g: 1 requires, 0 ensures
+g: unsupported: the intrin operation
+exit 1

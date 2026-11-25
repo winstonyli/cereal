@@ -6,6 +6,7 @@
 #include "c/cgx86.h"
 #include "c/eval.h"
 #include "c/tast.h"
+#include "c/prove_sum.h"
 
 #include <ctype.h>
 #include <string.h>
@@ -802,6 +803,7 @@ void checker_free(Checker *c)
     cexpr_free_params(c);
     cparm_free(c);
     csum_free(c);
+    prove_sums_free(c);
     csx_free(c->sx);
     sb_free(&c->esb[0]);
     sb_free(&c->esb[1]);
