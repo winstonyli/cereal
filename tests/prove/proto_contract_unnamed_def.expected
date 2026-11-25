@@ -1,0 +1,5 @@
+f: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  proto_contract_unnamed_def.c:2:1  not proved (sat)       ensures
+      with unnamed = 1073741824
+f: 0 proved, 1 not proved, 0 unsupported
+exit 1

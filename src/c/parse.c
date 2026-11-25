@@ -2117,23 +2117,27 @@ static void pend_attach(Parser *p)
 {
     uint32_t lo = p->pend_lo, i, n = (uint32_t)p->pend.len;
     PTok t;
+    PendSpec *mine;
     bool def;
     if (n == lo || !at(p, P_RPAREN))
         return;
     t = pk(p, 1);
     def = is_p(&t, P_LBRACE) ||
-          !(is_p(&t, P_RPAREN) || is_p(&t, P_ASSIGN) || is_p(&t, P_COMMA) ||
+          !(is_p(&t, P_RPAREN) || is_p(&t, P_LBRACKET) || is_p(&t, P_ASSIGN) || is_p(&t, P_COMMA) ||
             is_p(&t, P_SEMI) ||
             ckw_of(p, &t) == CK_ASM ||
             (ckw_of(p, &t) == CK_ATTRIBUTE && !t.stdattr));
-    for (i = lo; i < n; i++) {
-        PendSpec e = p->pend.data[i];
+    mine = xmalloc((n - lo) * sizeof *mine);
+    memcpy(mine, p->pend.data + lo, (n - lo) * sizeof *mine);
+    p->pend.len = lo;                   /* the specs parse declarators of their own: none may be pending for them */
+    for (i = 0; i < n - lo; i++) {
+        PendSpec e = mine[i];
         if (def)
             spec_reject(p, e.pt, e.k, e.kw, "start a function body");
         else
             spec_pragma(p, e.pt, p_ci(p), e.k, e.kw, SCTX_DECL);
     }
-    p->pend.len = lo;
+    free(mine);
 }
 
 static void direct_declarator(Parser *p, int mode, DeclInfo *di)
@@ -2204,7 +2208,7 @@ static void direct_declarator(Parser *p, int mode, DeclInfo *di)
                 params(p, &flags);
                 p->pend_lo = lo;
             }
-            if (adjacent)
+            if (adjacent && di->name != NO_TOK)     /* a nameless function type declares nothing */
                 pend_attach(p);
             /* only this declarator's own parameters are saved (not
              * those of a function declarator among them) */

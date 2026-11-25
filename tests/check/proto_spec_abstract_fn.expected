@@ -1,0 +1,9 @@
+proto_spec_abstract_fn.c:1:32: warning: invalid application of 'sizeof' to a function type [-Wpointer-arith]
+    1 | #pragma cereal requires sizeof(int(int)) > 0
+      |                                ^
+proto_spec_abstract_fn.c:5:16: warning: invalid application of 'sizeof' to a function type [-Wpointer-arith]
+    5 | int x = sizeof(int(int));
+      |                ^
+proto_spec_abstract_fn.c:7:14: warning: ISO C does not support '[[]]' attributes before C2X [-Wpedantic]
+    7 | int h(int n) [[nodiscard]];
+      |              ^

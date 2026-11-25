@@ -141,6 +141,8 @@ int slot_of(Ctx *x, uint32_t sym, bool reg)
     size_t i;
     if (!reg)
         sym = bound_sym(x, sym);
+    if (sym == SYM_NONE)                /* an unnamed parameter has no name to match */
+        return -1;
     for (i = 0; i < x->sl.len; i++)
         if (x->sl.data[i].sym == sym && x->sl.data[i].reg == reg)
             return (int)i;
@@ -151,13 +153,20 @@ int alloc_of_sym(Ctx *x, uint32_t sym)
 {
     size_t i;
     sym = bound_sym(x, sym);
+    if (sym == SYM_NONE)
+        return -1;
     for (i = 0; i < x->al.len; i++)
         if (x->al.data[i].sym == sym)
             return (int)i;
     return -1;
 }
 
-const char *sym_name(Ctx *x, uint32_t sym) { return cident(x->c, csym(x->c, sym)->name); }
+/* An unnamed parameter's symbol has name id 0. */
+const char *sym_name(Ctx *x, uint32_t sym)
+{
+    uint32_t n = sym == SYM_NONE ? 0 : csym(x->c, sym)->name;
+    return n ? cident(x->c, n) : "unnamed";
+}
 
 /* The allocation a pointer expression walks from, read off its tree; -1 when it walks from none. */
 static int ptr_root(Ctx *x, uint32_t n)

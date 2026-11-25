@@ -1,0 +1,6 @@
+proto_contract_after_def.c:3:5: error: contract on the declaration of 'f' after its definition
+    3 | int f(int n);
+      |     ^
+f: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+f: 0 proved, 0 not proved, 0 unsupported
+exit 1

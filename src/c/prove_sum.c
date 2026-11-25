@@ -6,6 +6,7 @@
 
 struct ProveSums {
     Contract **by;          /* indexed by symbol ref (file-scope functions only) */
+    uint8_t *defd;          /* ... and whether the function's definition came before this point */
     size_t n;
 };
 
@@ -57,6 +58,23 @@ static void forget(Checker *c, uint32_t sym)
     }
 }
 
+static struct ProveSums *room(Checker *c, uint32_t sym)
+{
+    struct ProveSums *p;
+    if (!c->psums)
+        c->psums = xcalloc(1, sizeof *c->psums);
+    p = c->psums;
+    if (sym >= p->n) {
+        size_t n = (size_t)sym + 64;
+        p->by = xrealloc(p->by, n * sizeof *p->by);
+        p->defd = xrealloc(p->defd, n);
+        memset(p->by + p->n, 0, (n - p->n) * sizeof *p->by);
+        memset(p->defd + p->n, 0, n - p->n);
+        p->n = n;
+    }
+    return p;
+}
+
 void sum_retain(Checker *c, uint32_t root)
 {
     El *e = xcalloc(1, sizeof *e);
@@ -73,12 +91,20 @@ void sum_retain(Checker *c, uint32_t root)
     k->proto = proto;
     k->unlowerable = e->why[0] != 0;
     old = (Contract *)sum_find(c, k->sym);
+    if (!proto)
+        room(c, k->sym)->defd[k->sym] = 1;
     if (k->unlowerable) {
         k->req.len = k->ens.len = 0;
     } else if (!k->req.len && !k->ens.len) {
         if (!proto && old && !old->proto)
             forget(c, k->sym);          /* a redefinition without specs replaces the earlier contract */
         drop_pool(e, k);                /* a prototype's stays: the definition inherits it */
+        return;
+    }
+    if (proto && !old && c->psums && k->sym < c->psums->n && c->psums->defd[k->sym] && (k->req.len || k->ens.len)) {
+        cerror(c, cnode_loc(c, root), "contract on the declaration of '%s' after its definition",
+               cident(c, csym(c, k->sym)->name));
+        drop_pool(e, k);
         return;
     }
     if (old && (old->proto || proto)) {  /* one contract per function: on its prototype or on its definition */
@@ -94,15 +120,7 @@ void sum_retain(Checker *c, uint32_t root)
         k->call_unusable = has_op(e, k->req.data[j], TO_SLICEEQ);
     for (j = 0; j < k->ens.len && !k->call_unusable; j++)
         k->call_unusable = has_op(e, k->ens.data[j], TO_SLICEEQ);
-    if (!c->psums)
-        c->psums = xcalloc(1, sizeof *c->psums);
-    p = c->psums;
-    if (k->sym >= p->n) {
-        size_t n = (size_t)k->sym + 64;
-        p->by = xrealloc(p->by, n * sizeof *p->by);
-        memset(p->by + p->n, 0, (n - p->n) * sizeof *p->by);
-        p->n = n;
-    }
+    p = room(c, k->sym);
     contract_free(p->by[k->sym]);       /* a redefinition: the latest wins */
     p->by[k->sym] = k;
     if (c->opt.dump_sums)
@@ -125,6 +143,7 @@ void prove_sums_free(Checker *c)
     for (i = 0; i < c->psums->n; i++)
         contract_free(c->psums->by[i]);
     free(c->psums->by);
+    free(c->psums->defd);
     free(c->psums);
     c->psums = NULL;
 }
