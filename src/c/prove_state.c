@@ -248,6 +248,42 @@ static const char *rec_refusal(Ctx *x, TypeId ty)
     return ok ? NULL : "a struct of unknown size";
 }
 
+/* An allocation for a pointer to pt: sym names a parameter (parent -1), else it is the array a pointer field of allocation parent holds
+ * at byte offset poff.  nm names it in a refusal and a witness.  A struct's integer arrays are made by scan_fields; an integer
+ * pointee's one array here.  A pointee outside the subset is noted and makes no allocation. */
+static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t poff, const char *nm)
+{
+    Alloc a;
+    FArr f;
+    unsigned w;
+    bool sg;
+    memset(&a, 0, sizeof a);
+    memset(&f, 0, sizeof f);
+    a.sym = sym; a.parent = parent; a.poff = poff;
+    snprintf(a.name, sizeof a.name, "%s", nm);
+    if (type_is_record(&x->c->tt, pt)) {
+        const char *why = rec_refusal(x, pt);
+        bool ok;
+        if (why) {
+            note(x, "the pointer %s to %s", nm, why);
+            return;
+        }
+        a.rec = type_record(&x->c->tt, pt)->ty;
+        a.elem_bytes = (uint32_t)type_size(&x->c->tt, pt, &ok);
+        vec_push(&x->al, a);
+        x->assume |= 2;
+        return;
+    }
+    if (!int_ty(x, pt, &w, &sg)) {
+        note(x, "the pointer %s to a non-integer", nm);
+        return;
+    }
+    a.elem_bytes = w / 8u;
+    f.al = (int)x->al.len; f.w = (uint8_t)w; f.sgn = sg;
+    vec_push(&x->al, a);
+    vec_push(&x->fa, f);
+}
+
 /* The parameters and locals the nodes of x->L name (a retained spec's, when x->pool is set: its parameters are this function's). */
 static void scan_nodes(Ctx *x, const U32Vec *decl)
 {
@@ -287,36 +323,11 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
         for (j = 0; j < decl->len; j++)
             isdecl |= decl->data[j] == sym;
         if (is_ptr(c, t->ty)) {
-            Alloc a;
-            FArr f;
-            memset(&a, 0, sizeof a);
-            memset(&f, 0, sizeof f);
             if (isdecl) {
                 note(x, "the pointer local %s", cident(c, s->name));
                 continue;
             }
-            if (type_is_record(&c->tt, pointee(c, t->ty))) {      /* its integer arrays are made by the field pass below */
-                const char *why = rec_refusal(x, pointee(c, t->ty));
-                bool ok;
-                if (why) {
-                    note(x, "the pointer %s to %s", cident(c, s->name), why);
-                    continue;
-                }
-                a.sym = sym;
-                a.rec = type_record(&c->tt, pointee(c, t->ty))->ty;
-                a.elem_bytes = (uint32_t)type_size(&c->tt, pointee(c, t->ty), &ok);
-                vec_push(&x->al, a);
-                x->assume |= 2;
-                continue;
-            }
-            if (!int_ty(x, pointee(c, t->ty), &w, &sg)) {
-                note(x, "the pointer %s to a non-integer", cident(c, s->name));
-                continue;
-            }
-            a.sym = sym; a.elem_bytes = w / 8u;
-            f.al = (int)x->al.len; f.w = (uint8_t)w; f.sgn = sg;
-            vec_push(&x->al, a);
-            vec_push(&x->fa, f);
+            make_alloc(x, sym, pointee(c, t->ty), -1, 0, cident(c, s->name));
         } else if (int_ty(x, t->ty, &w, &sg)) {
             Slot sl;
             sl.sym = sym; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = !isdecl; sl.reg = false;

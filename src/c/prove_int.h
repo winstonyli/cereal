@@ -28,7 +28,7 @@ typedef struct Val {
 typedef struct Slot { uint32_t sym; uint8_t w; bool sgn, param, reg; } Slot;
 /* An allocation: what a pointer parameter points to, with its length in elements.  Its contents are one or more FArr: an integer array per
  * integer field (one, at offset 0, for an integer pointer). */
-typedef struct Alloc { uint32_t sym; uint32_t elem_bytes; TypeId rec; PsT len; } Alloc;   /* rec: the canonical record type of a struct pointer, else 0 */
+typedef struct Alloc { uint32_t sym; uint32_t elem_bytes; TypeId rec; PsT len; int parent; uint32_t poff; char name[48]; } Alloc;   /* rec: the canonical record type of a struct pointer, else 0; parent: -1 for a parameter, else the allocation whose pointer field at byte offset poff this is; name: for a witness */
 /* One integer array of an allocation: the field at byte offset off of each element (its width and sign), the state a store changes. */
 typedef struct FArr { int al; uint32_t off; uint8_t w; bool sgn, stored; PsT mem0; } FArr;
 
