@@ -27,7 +27,7 @@ typedef struct Val {
 typedef struct Slot { uint32_t sym; uint8_t w; bool sgn, param, reg; } Slot;
 /* An allocation: what a pointer parameter points to, with its length in elements.  Its contents are one or more FArr: an integer array per
  * integer field (one, at offset 0, for an integer pointer). */
-typedef struct Alloc { uint32_t sym; uint32_t elem_bytes; PsT len; } Alloc;
+typedef struct Alloc { uint32_t sym; uint32_t elem_bytes; TypeId rec; PsT len; } Alloc;   /* rec: the canonical record type of a struct pointer, else 0 */
 /* One integer array of an allocation: the field at byte offset off of each element (its width and sign), the state a store changes. */
 typedef struct FArr { int al; uint32_t off; uint8_t w; bool sgn, stored; PsT mem0; } FArr;
 
@@ -86,6 +86,8 @@ Val mkv(int k, PsT t, unsigned w, bool sgn);
 bool int_ty(Ctx *x, TypeId t, unsigned *w, bool *sgn);
 bool ptr_compatible(Ctx *x, int al, TypeId ty, bool *sgn);
 int farr_of(Ctx *x, int al, uint32_t off);
+bool field_chain(Ctx *x, uint32_t fld, uint32_t *deref, uint32_t *off, const char **why);
+bool is_const0(Ctx *x, PsT t);
 int slot_of(Ctx *x, uint32_t sym, bool reg);
 int alloc_of_sym(Ctx *x, uint32_t sym);
 const char *sym_name(Ctx *x, uint32_t sym);

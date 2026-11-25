@@ -1,0 +1,23 @@
+ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_idx.c:7:13  proved                 bounds read p
+ok: 1 proved, 0 not proved, 0 unsupported
+unchecked: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_idx.c:12:13  not proved (sat)       bounds read p
+      with $len(p) = 4294967295, i = 4294967295
+unchecked: 0 proved, 1 not proved, 0 unsupported
+at_len: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_idx.c:18:13  not proved (sat)       bounds read p
+      with $len(p) = 1
+at_len: 0 proved, 1 not proved, 0 unsupported
+plus_one: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_idx.c:24:21  not proved (sat)       bounds read p
+      with $len(p) = 1
+plus_one: 0 proved, 1 not proved, 0 unsupported
+plus_zero: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_idx.c:30:21  proved                 bounds read p
+plus_zero: 1 proved, 0 not proved, 0 unsupported
+neg: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_idx.c:36:13  not proved (sat)       bounds read p
+      with $len(p) = 9223372036854775808, i = -524290
+neg: 0 proved, 1 not proved, 0 unsupported
+exit 1

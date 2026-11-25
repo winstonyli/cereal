@@ -285,7 +285,8 @@ static void put_model(Ctx *x, FILE *out, const char *m)
 
 /* The assumptions the report states (Ctx.assume bit i selects entry i).  Entry 0 is always stated; the others appear between
  * it and "; proved provided ...". */
-static const char *const assume_txt[] = {"pointer parameters are distinct allocations"};
+static const char *const assume_txt[] = {"pointer parameters are distinct allocations",
+                                       "struct-pointer parameters point to at least one element"};
 
 static void analyse(Ctx *x, PsSolver *sv, FILE *out)
 {
@@ -321,6 +322,9 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
             for (k = 0; k < x->req.len; k++)
                 vec_push(&x->reqt, spec_term(x, s, x->req.data[k]));
         }
+        for (k = 0; k < x->al.len; k++)         /* b1: a struct pointer parameter points to at least one element */
+            if (x->al.data[k].rec)
+                vec_push(&x->base, op2(x, PS_BVULT, ps_bvc(&x->ps, 64, 0), x->al.data[k].len));
         for (k = 0; k < x->reqt.len; k++)
             vec_push(&x->base, x->reqt.data[k]);
         if (r > 0)

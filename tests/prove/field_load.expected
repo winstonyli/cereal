@@ -1,0 +1,14 @@
+same: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_load.c:6:1  proved                 ensures
+same: 1 proved, 0 not proved, 0 unsupported
+twice: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_load.c:12:1  proved                 ensures
+twice: 1 proved, 0 not proved, 0 unsupported
+first: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_load.c:22:1  proved                 ensures
+first: 1 proved, 0 not proved, 0 unsupported
+bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_load.c:28:1  not proved (sat)       ensures
+      with $len(p) = 18446744073709551615
+bad: 0 proved, 1 not proved, 0 unsupported
+exit 1

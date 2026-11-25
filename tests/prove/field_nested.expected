@@ -1,0 +1,10 @@
+f: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_nested.c:7:1  proved                 ensures
+f: 1 proved, 0 not proved, 0 unsupported
+g: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_nested.c:13:1  proved                 ensures
+g: 1 proved, 0 not proved, 0 unsupported
+h: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_nested.c:21:1  proved                 ensures
+h: 1 proved, 0 not proved, 0 unsupported
+exit 0

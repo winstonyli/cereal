@@ -1,0 +1,11 @@
+bitf: unsupported: a bit-field
+unio: unsupported: a union member
+vol: unsupported: a volatile field
+pack: unsupported: the pointer p to a packed struct; a field of a pointer that is not a parameter plus an index
+arr: unsupported: the addr operation
+ptrf: unsupported: a field that is not one of the pointer's integer arrays
+addr: unsupported: the pointer local q
+copy: unsupported: a field that is not one of the pointer's integer arrays
+incomp: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+incomp: 0 proved, 0 not proved, 0 unsupported
+exit 1

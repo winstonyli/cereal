@@ -93,6 +93,8 @@ static Val ev_slice(Ctx *x, St *s, uint32_t n)
     for (j = 0; j < 6; j++)
         if (j != 0 && j != 3)
             v[j] = bv(x, v[j]);
+    if (x->al.data[v[0].al].rec || x->al.data[v[3].al].rec)
+        return unsup(x, "a slice of a struct allocation");
     A = &x->al.data[v[0].al];
     B = &x->al.data[v[3].al];
     FA = &x->fa.data[farr_of(x, v[0].al, 0)];
@@ -216,6 +218,29 @@ static Val ev_cmp(Ctx *x, int pun, Val a, Val b)
     return mkv(V_BOOL, r, 0, false);
 }
 
+/* The pointer and integer array that field access fld (a chain of fields ending at a dereference) reads or writes.  An access at a
+ * constant offset 0 owes no bounds goal (a struct pointer parameter has at least one element); `p[i].f` and `(p+k)->f` owe
+ * theirs through `access`. */
+static Val field_access(Ctx *x, St *s, uint32_t fld, int *f, bool write)
+{
+    uint32_t d, off;
+    const char *why;
+    Val p;
+    if (x->inspec)
+        return unsup(x, "a load through a pointer in a spec");
+    if (!field_chain(x, fld, &d, &off, &why))
+        return unsup(x, "%s", why);
+    p = ev(x, s, kid(x->L, d, 0));
+    if (p.k != V_PTR)
+        return unsup(x, "a dereference of a non-pointer");
+    if (!ptr_compatible(x, p.al, nd(x->L, d)->ty, NULL))
+        return unsup(x, "an access of another element type");
+    *f = farr_of(x, p.al, off);
+    if (!is_const0(x, p.t))
+        access(x, s, p, nd(x->L, d)->loc, write);
+    return p;
+}
+
 static Val ev_load(Ctx *x, St *s, uint32_t n)
 {
     uint32_t lv = kid(x->L, n, 0);
@@ -243,6 +268,8 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
             return unsup(x, "a load through a pointer in a spec");
         if (p.k != V_PTR)
             return unsup(x, "a dereference of a non-pointer");
+        if (x->al.data[p.al].rec)
+            return unsup(x, "a dereference or view of a struct allocation");
         f = farr_of(x, p.al, 0);
         a = &x->fa.data[f];
         sg = a->sgn;
@@ -250,6 +277,10 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
             return unsup(x, "an access of another element type");
         access(x, s, p, nd(x->L, lv)->loc, false);
         return mkv(V_BV, op2(x, PS_SEL, s->mem[f], p.t), a->w, sg);
+    } else if (t->op == TO_FIELD) {
+        int f;
+        Val p = field_access(x, s, lv, &f, false);
+        return mkv(V_BV, op2(x, PS_SEL, s->mem[f], p.t), x->fa.data[f].w, x->fa.data[f].sgn);
     }
     return unsup(x, "a load of a %s", opn[t->op]);
 }
@@ -282,10 +313,20 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
         int f;
         if (p.k != V_PTR)
             return unsup(x, "a store through a non-pointer");
+        if (x->al.data[p.al].rec)
+            return unsup(x, "a store through a view of a struct allocation");
         f = farr_of(x, p.al, 0);
         if (v.w != x->fa.data[f].w || (nd(x->L, lv)->ty && !ptr_compatible(x, p.al, nd(x->L, lv)->ty, NULL)))
             return unsup(x, "a store of another element width");
         access(x, s, p, nd(x->L, lv)->loc, true);
+        s->mem[f] = ps_store(&x->ps, s->mem[f], p.t, v.t);
+        return v;
+    }
+    if (t->op == TO_FIELD) {
+        int f;
+        Val p = field_access(x, s, lv, &f, true);
+        if (v.w != x->fa.data[f].w)
+            return unsup(x, "a store of another element width");
         s->mem[f] = ps_store(&x->ps, s->mem[f], p.t, v.t);
         return v;
     }
@@ -409,7 +450,7 @@ Val ev(Ctx *x, St *s, uint32_t n)
             return unsup(x, "$len of something but a pointer parameter");
         {   /* what remains past the pointer's offset: len - off, or 0 at, past or before (a negative offset) the end */
             PsT len = x->al.data[p.al].len, z = ps_bvc(&x->ps, 64, 0);
-            if (ps_at(&x->ps, p.t)->op == PS_BVC && !ps_at(&x->ps, p.t)->k)
+            if (is_const0(x, p.t))
                 return mkv(V_BV, len, 64, false);
             return mkv(V_BV, ps_ite(&x->ps, andq(x, op2(x, PS_BVSLE, z, p.t), op2(x, PS_BVULE, p.t, len)), op2(x, PS_BVSUB, len, p.t), z), 64, false);
         }

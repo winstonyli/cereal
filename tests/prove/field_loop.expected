@@ -1,0 +1,15 @@
+fill: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_loop.c:10:1  proved                 invariant holds on entry
+  field_loop.c:11:10  proved                 bounds write p
+  field_loop.c:12:10  proved                 bounds write p
+  field_loop.c:10:1  proved                 invariant preserved
+  field_loop.c:7:1  proved                 ensures
+fill: 5 proved, 0 not proved, 0 unsupported
+fill_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_loop.c:22:1  proved                 invariant holds on entry
+  field_loop.c:23:10  not proved (sat)       bounds write p
+      with $len(p) = 1, m = 4294967295
+  field_loop.c:22:1  proved                 invariant preserved
+  field_loop.c:19:1  proved                 ensures
+fill_bad: 3 proved, 1 not proved, 0 unsupported
+exit 1

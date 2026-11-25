@@ -1,0 +1,5 @@
+f: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_alias_int.c:9:6  proved                 bounds write q
+  field_alias_int.c:7:1  proved                 ensures
+f: 2 proved, 0 not proved, 0 unsupported
+exit 0

@@ -100,6 +100,11 @@ bool ptr_compatible(Ctx *x, int al, TypeId ty, bool *sgn)
 {
     unsigned w;
     bool sg;
+    const Alloc *a = &x->al.data[al];
+    if (type_is_record(&x->c->tt, ty))      /* a struct access matches a struct allocation of the same record */
+        return a->rec && a->rec == type_record(&x->c->tt, ty)->ty;
+    if (a->rec)
+        return false;
     if (!int_ty(x, ty, &w, &sg) || w != x->fa.data[farr_of(x, al, 0)].w)
         return false;
     if (sgn)
@@ -138,13 +143,13 @@ int alloc_of_sym(Ctx *x, uint32_t sym)
 
 const char *sym_name(Ctx *x, uint32_t sym) { return cident(x->c, csym(x->c, sym)->name); }
 
-/* The allocation a pointer expression walks from, read off its tree. */
-static int ptr_alloc(Ctx *x, uint32_t n)
+/* The allocation a pointer expression walks from, read off its tree; -1 when it walks from none. */
+static int ptr_root(Ctx *x, uint32_t n)
 {
     const TNode *t = nd(x->L, n);
     int a;
     switch (t->op) {
-    case TO_PTRADD: case TO_CAST: case TO_DEREF: return ptr_alloc(x, kid(x->L, n, 0));
+    case TO_PTRADD: case TO_CAST: case TO_DEREF: return ptr_root(x, kid(x->L, n, 0));
     case TO_LOAD:
         t = nd(x->L, kid(x->L, n, 0));
         if (t->op == TO_SYM && (a = alloc_of_sym(x, t->sym)) >= 0)
@@ -152,8 +157,70 @@ static int ptr_alloc(Ctx *x, uint32_t n)
         break;
     default: break;
     }
-    unsup(x, "a pointer that is not a parameter plus an index");
     return -1;
+}
+
+static int ptr_alloc(Ctx *x, uint32_t n)
+{
+    int a = ptr_root(x, n);
+    if (a < 0)
+        unsup(x, "a pointer that is not a parameter plus an index");
+    return a;
+}
+
+/* Is t the constant 0 (a pointer offset that owes no bounds goal)? */
+bool is_const0(Ctx *x, PsT t) { return ps_at(&x->ps, t)->op == PS_BVC && !ps_at(&x->ps, t)->k; }
+
+/* A field access `f1.f2...fn` ending at a DEREF: that DEREF and the byte offset summed along the chain.  False, with the reason,
+ * for what the integer arrays of an allocation cannot hold: a bit-field, a volatile field, a union, or a chain not rooted at a
+ * dereference. */
+bool field_chain(Ctx *x, uint32_t n, uint32_t *deref, uint32_t *off, const char **why)
+{
+    TypeTable *tt = &x->c->tt;
+    uint64_t o = 0;
+    while (nd(x->L, n)->op == TO_FIELD) {
+        const TNode *t = nd(x->L, n);
+        uint32_t b = kid(x->L, n, 0);
+        TypeId bty = nd(x->L, b)->ty;
+        if (t->pun || t->width) {
+            *why = "a bit-field";
+            return false;
+        }
+        if (TYPE_QUALS(t->ty) & TQ_VOLATILE) {
+            *why = "a volatile field";
+            return false;
+        }
+        if (bty && type_is_record(tt, bty) && (type_record(tt, bty)->flags & RF_UNION)) {
+            *why = "a union member";
+            return false;
+        }
+        o += (uint64_t)t->val;
+        n = b;
+    }
+    if (nd(x->L, n)->op != TO_DEREF) {
+        *why = "a field of something but a dereferenced pointer parameter";
+        return false;
+    }
+    *deref = n;
+    *off = (uint32_t)o;
+    return true;
+}
+
+/* Why a struct is not an allocation element (NULL: it is one): a complete, non-union, non-packed, non-variably-modified record. */
+static const char *rec_refusal(Ctx *x, TypeId ty)
+{
+    const Record *r = type_record(&x->c->tt, ty);
+    bool ok;
+    if (!r || !(r->flags & RF_COMPLETE))
+        return "an incomplete struct";
+    if (r->flags & RF_UNION)
+        return "a union";
+    if (r->flags & RF_PACKED)
+        return "a packed struct";
+    if (r->flags & (RF_VLA | RF_VMOD))
+        return "a variably modified struct";
+    (void)type_size(&x->c->tt, ty, &ok);
+    return ok ? NULL : "a struct of unknown size";
 }
 
 /* Finds the parameters and locals, and which allocations are stored to.  A symbol outside the subset is noted and skipped, so
@@ -202,6 +269,20 @@ void scan_syms(Ctx *x)
                 note(x, "the pointer local %s", cident(c, s->name));
                 continue;
             }
+            if (type_is_record(&c->tt, pointee(c, t->ty))) {      /* its integer arrays are made by the field pass below */
+                const char *why = rec_refusal(x, pointee(c, t->ty));
+                bool ok;
+                if (why) {
+                    note(x, "the pointer %s to %s", cident(c, s->name), why);
+                    continue;
+                }
+                a.sym = t->sym;
+                a.rec = type_record(&c->tt, pointee(c, t->ty))->ty;
+                a.elem_bytes = (uint32_t)type_size(&c->tt, pointee(c, t->ty), &ok);
+                vec_push(&x->al, a);
+                x->assume |= 2;
+                continue;
+            }
             if (!int_ty(x, pointee(c, t->ty), &w, &sg)) {
                 note(x, "the pointer %s to a non-integer", cident(c, s->name));
                 continue;
@@ -219,14 +300,55 @@ void scan_syms(Ctx *x)
         }
     }
     vec_free(&decl);
+    for (i = 0; i < e->nodes.len; i++) {                /* the integer arrays of the struct allocations: one per field read or written */
+        const TNode *t = &e->nodes.data[i];
+        uint32_t d, off;
+        const char *why;
+        unsigned w;
+        bool sg;
+        int al;
+        size_t k;
+        if (t->op != TO_FIELD || !int_ty(x, t->ty, &w, &sg))
+            continue;
+        if (!field_chain(x, (uint32_t)i, &d, &off, &why)) {
+            note(x, "%s", why);
+            continue;
+        }
+        al = ptr_root(x, kid(x->L, d, 0));
+        if (al < 0 || !x->al.data[al].rec) {
+            note(x, al < 0 ? "a field of a pointer that is not a parameter plus an index" : "a field of the integer pointer %s",
+                 al < 0 ? "" : sym_name(x, x->al.data[al].sym));
+            continue;
+        }
+        if (x->al.data[al].rec != type_record(&c->tt, nd(x->L, d)->ty)->ty) {
+            note(x, "a field through a pointer of another struct type");
+            continue;
+        }
+        for (k = 0; k < x->fa.len; k++)
+            if (x->fa.data[k].al == al && x->fa.data[k].off == off)
+                break;
+        if (k == x->fa.len) {
+            FArr f;
+            memset(&f, 0, sizeof f);
+            f.al = al; f.off = off; f.w = (uint8_t)w; f.sgn = sg;
+            vec_push(&x->fa, f);
+        }
+    }
     if (x->refs[0]) {
         snprintf(x->why, sizeof x->why, "%s", x->refs);
         longjmp(x->jb, 1);
     }
     for (i = 0; i < e->nodes.len; i++) {
         const TNode *t = &e->nodes.data[i];
-        if (t->op == TO_STORE && e->nodes.data[e->kids.data[t->kid0]].op == TO_DEREF)
-            x->fa.data[farr_of(x, ptr_alloc(x, e->kids.data[t->kid0]), 0)].stored = true;
+        uint32_t tg, d, off;
+        const char *why;
+        if (t->op != TO_STORE)
+            continue;
+        tg = e->kids.data[t->kid0];
+        if (e->nodes.data[tg].op == TO_DEREF)
+            x->fa.data[farr_of(x, ptr_alloc(x, tg), 0)].stored = true;
+        else if (e->nodes.data[tg].op == TO_FIELD && field_chain(x, tg, &d, &off, &why))
+            x->fa.data[farr_of(x, ptr_alloc(x, kid(x->L, d, 0)), off)].stored = true;
     }
 }
 

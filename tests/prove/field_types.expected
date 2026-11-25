@@ -1,0 +1,17 @@
+sext: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_types.c:7:1  proved                 ensures
+sext: 1 proved, 0 not proved, 0 unsupported
+narrow: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_types.c:14:1  proved                 ensures
+narrow: 1 proved, 0 not proved, 0 unsupported
+signs: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_types.c:21:1  proved                 ensures
+signs: 1 proved, 0 not proved, 0 unsupported
+wide: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_types.c:28:1  proved                 ensures
+wide: 1 proved, 0 not proved, 0 unsupported
+enumv: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_types.c:35:1  not proved (sat)       ensures
+      with $len(p) = 18446744073709551615
+enumv: 0 proved, 1 not proved, 0 unsupported
+exit 1

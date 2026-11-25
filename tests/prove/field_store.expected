@@ -1,0 +1,11 @@
+keep: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_store.c:6:1  proved                 ensures
+keep: 1 proved, 0 not proved, 0 unsupported
+back: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_store.c:16:1  proved                 ensures
+back: 1 proved, 0 not proved, 0 unsupported
+bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  field_store.c:23:1  not proved (sat)       ensures
+      with $len(p) = 18446744073709551615
+bad: 0 proved, 1 not proved, 0 unsupported
+exit 1
