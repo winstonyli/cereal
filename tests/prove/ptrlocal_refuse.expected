@@ -20,4 +20,6 @@ goto_skip: unsupported: the pointer local q
 case_skip: unsupported: the pointer local q
 addr_store: unsupported: the pointer local r
 addr_arg: unsupported: the addr operation
+self_call: unsupported: a pointer local used in its own initializer
+int_to_ptr: unsupported: a cast to a pointer
 exit 1

@@ -113,3 +113,15 @@ int addr_arg(int *p)
     sink(&q);
     return q[0];
 }
+int *getself(int *p);
+int self_call(int *a)
+{
+    int *p = getself(p);
+    return 5;
+}
+long getlong(void);
+int int_to_ptr(void)
+{
+    int *q = (int *)getlong();
+    return q[0];
+}

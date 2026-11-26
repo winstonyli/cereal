@@ -372,7 +372,7 @@ static void make_path(Ctx *x, uint32_t ld)
 /* The declaration n of a pointer local with an initialiser (`T *p = e;`): bound, when p is never an lvalue (evaluation refuses a store
  * to it, an increment or its address), to the allocation e names.  A call result is a new allocation of its own (PAR_LOCAL, found
  * by alloc_of_sym like a parameter); a load of a parameter, a path or an earlier alias is that allocation (an LBind).  Anything else
- * (an offset, NULL, a conditional) binds nothing, and the first use of p is refused as before.  The first declaration of a symbol
+ * (an offset, NULL, a conditional) binds nothing, and a use of p is refused after the scan (noted as "the pointer local p").  The first declaration of a symbol
  * wins (lowering leaves dead clones in the node array), and a later one is the same local. */
 static void bind_local(Ctx *x, uint32_t n)
 {
@@ -398,7 +398,7 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
     El *e = x->L->e;
     Checker *c = x->c;
     size_t i, j;
-    U32Vec unbound = {0};           /* the pointer locals used before their declaration was seen (node order): a reason only if still unbound */
+    U32Vec unbound = {0};           /* the pointer locals declared or used (a use may precede its declaration in node order): a reason only if still unbound after the scan */
     for (i = 0; i < e->nodes.len; i++) {
         const TNode *t = &e->nodes.data[i];
         const CSym *s;

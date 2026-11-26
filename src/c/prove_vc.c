@@ -223,7 +223,7 @@ static Val ev_cmp(Ctx *x, int pun, Val a, Val b)
 }
 
 /* The pointer and integer array that field access fld (a chain of fields ending at a dereference) reads or writes.  An access at a
- * constant offset 0 owes no bounds goal (a struct pointer parameter has at least one element); `p[i].f` and `(p+k)->f` owe
+ * constant offset 0 owes no bounds goal (a struct pointer parameter has at least one element; an alias of it is that same allocation); `p[i].f` and `(p+k)->f` owe
  * theirs through `access`. */
 static Val field_access(Ctx *x, St *s, uint32_t fld, int *f, bool write)
 {
@@ -297,6 +297,8 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
         if (i >= 0)
             return mkv(V_BV, s->loc[i], x->sl.data[i].w, x->sl.data[i].sgn);
         a = alloc_of_sym(x, t->sym);
+        if (a >= 0 && x->inbind && a == x->bindal)
+            return unsup(x, "a pointer local used in its own initializer");
         if (a >= 0) {
             Val p = mkv(V_PTR, zero64(x), 64, false);
             p.al = a;
@@ -429,7 +431,7 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
     if (t->width)
         return unsup(x, "a call of a function without a prototype or with a variable argument list");
     vd = tkind(x->c, t->ty) == TY_VOID;
-    bound = x->inbind && n == x->bindcall;      /* the initialiser of a call-result local: its result is that local's allocation */
+    bound = x->inbind && n == x->bindcall && is_ptr(x->c, t->ty);      /* the initialiser of a call-result local: its result is that local's allocation */
     if (!vd && is_ptr(x->c, t->ty) && !bound)
         return unsup(x, "a call with a pointer result");
     if (!vd && !bound && !int_ty(x, t->ty, &w, &sg))
