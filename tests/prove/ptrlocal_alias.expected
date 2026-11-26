@@ -1,0 +1,41 @@
+alias_path: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other and from the parameters, and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
+  ptrlocal_alias.c:9:13  proved                 bounds read c->nodes
+alias_path: 1 proved, 0 not proved, 0 unsupported
+alias_path_short: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other and from the parameters, and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
+  ptrlocal_alias.c:15:13  not proved (sat)       bounds read c->nodes
+      with $len(c) = 18446744073709551615, $len(c->nodes) = 0, i = 0
+alias_path_short: 0 proved, 1 not proved, 0 unsupported
+alias_rec: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other and from the parameters, and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
+  ptrlocal_alias.c:21:13  proved                 bounds read c->recs
+alias_rec: 1 proved, 0 not proved, 0 unsupported
+alias_param: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrlocal_alias.c:27:13  proved                 bounds read p
+alias_param: 1 proved, 0 not proved, 0 unsupported
+alias_of_alias: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrlocal_alias.c:34:6  proved                 bounds write p
+  ptrlocal_alias.c:35:13  proved                 bounds read p
+alias_of_alias: 2 proved, 0 not proved, 0 unsupported
+alias_in_loop: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrlocal_alias.c:43:15  not proved (sat)       bounds read p
+      with $len(p) = 2147483647, n = 1
+alias_in_loop: 0 proved, 1 not proved, 0 unsupported
+alias_parent_valid: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other and from the parameters, and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
+  ptrlocal_alias.c:49:21  not proved (sat)       valid pointer for c->in
+      with $len(c) = 18446744073709551615, $len(c->in) = 0, i = 0
+  ptrlocal_alias.c:50:13  not proved (sat)       bounds read c->in->nodes
+      with $len(c) = 18446744073709551615, $len(c->in) = 18446744073709551615, $len(c->in->nodes) = 0, i = 0
+alias_parent_valid: 0 proved, 2 not proved, 0 unsupported
+alias_unused: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+alias_unused: 0 proved, 0 not proved, 0 unsupported
+alias_string: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+alias_string: 0 proved, 0 not proved, 0 unsupported
+direct_in_loop: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrlocal_alias.c:67:15  not proved (sat)       bounds read p
+      with $len(p) = 2147483647, n = 1
+direct_in_loop: 0 proved, 1 not proved, 0 unsupported
+alias_in_loop_inv: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrlocal_alias.c:76:1  proved                 invariant holds on entry
+  ptrlocal_alias.c:77:15  proved                 bounds read p
+  ptrlocal_alias.c:76:1  proved                 invariant preserved
+alias_in_loop_inv: 3 proved, 0 not proved, 0 unsupported
+exit 1

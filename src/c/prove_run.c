@@ -169,9 +169,22 @@ static void do_stmt(Ctx *x, St *s, uint32_t n)
     switch (nd(L, n)->op) {
     case TO_EXPRSTMT: ev(x, s, kid(L, n, 0)); break;
     case TO_LOCAL: {            /* `T x = e;` stores e; a declaration alone leaves x free */
-        int sl = slot_of(x, nd(L, n)->sym, false);
-        if (nd(L, n)->nkids == 1 && (sl >= 0 || (effects(x, kid(L, n, 0)) & (EF_CALL | EF_STORE)))) {   /* evaluated for its calls and stores even when nothing reads x */
-            Val v = ev(x, s, kid(L, n, 0));
+        int sl = slot_of(x, nd(L, n)->sym, false), al = alloc_of_sym(x, nd(L, n)->sym);
+        if (nd(L, n)->nkids == 1 && (sl >= 0 || al >= 0 || (effects(x, kid(L, n, 0)) & (EF_CALL | EF_STORE)))) {   /* evaluated for its calls and stores even when nothing reads x; a bound pointer local's initialiser owes its goals here */
+            Val v;
+            bool own = al >= 0 && x->al.data[al].parent == PAR_LOCAL && x->al.data[al].sym == nd(L, n)->sym;
+            if (own) {              /* a call-result local: ev_call returns its allocation for this one call */
+                uint32_t c = kid(L, n, 0);
+                while (nd(L, c)->op == TO_CAST)
+                    c = kid(L, c, 0);
+                x->bindcall = c;
+                x->bindal = al;
+                x->inbind = true;
+            }
+            v = ev(x, s, kid(L, n, 0));
+            x->inbind = false;
+            if (al >= 0 && (v.k != V_PTR || v.al != al))        /* the initialiser evaluates to the local's allocation (checked, not trusted) */
+                unsup(x, "a pointer local whose initializer is not its allocation");
             if (sl >= 0) {
                 v = bv(x, v);
                 if (v.w != x->sl.data[sl].w)
@@ -339,7 +352,8 @@ static const char *const assume_txt[] = {
     "callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked)",
     "there is no lifetime model (free and realloc are plain calls)",
     "a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen)",
-    "the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other and from the parameters, and a call does not re-point a pointer field"};
+    "the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other and from the parameters, and a call does not re-point a pointer field",
+    "the object a call returns into a local is one new object per call site (the same one in every iteration of a loop)"};
 
 static void analyse(Ctx *x, PsSolver *sv, FILE *out)
 {
@@ -478,6 +492,6 @@ void prove_func(Cfg *L, const uint32_t *ord, FILE *out)
         free(x.blobs.data[i]);
     vec_free(&x.blobs);
     ps_free(&x.ps);
-    vec_free(&x.sl); vec_free(&x.al); vec_free(&x.fa); vec_free(&x.inv); vec_free(&x.ens); vec_free(&x.req); vec_free(&x.psym);
+    vec_free(&x.sl); vec_free(&x.al); vec_free(&x.lb); vec_free(&x.fa); vec_free(&x.inv); vec_free(&x.ens); vec_free(&x.req); vec_free(&x.psym);
     vec_free(&x.reqt); vec_free(&x.goals); vec_free(&x.regs);
 }

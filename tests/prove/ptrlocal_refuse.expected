@@ -1,0 +1,23 @@
+reassigned: unsupported: a comparison or pointer used as a value
+cursor: unsupported: a post-increment of something but a local
+addr_taken: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrlocal_refuse.c:23:13  not proved (sat)       bounds read p
+      with $len(p) = 0
+addr_taken: 0 proved, 1 not proved, 0 unsupported
+var_offset: unsupported: the pointer local q
+const_offset: unsupported: the pointer local q
+no_init: unsupported: the pointer local q
+null_init: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+null_init: 0 proved, 0 not proved, 0 unsupported
+null_init_used: unsupported: the pointer local q
+global_init: unsupported: the global, static or function gp; the pointer local q
+phi: unsupported: a register of a type outside the subset; the pointer local q
+self_ref: unsupported: the pointer local p
+cast_view: unsupported: pointer arithmetic with another element size
+call_deref: unsupported: a call with a pointer result
+call_nested: unsupported: a call with a pointer result
+goto_skip: unsupported: the pointer local q
+case_skip: unsupported: the pointer local q
+addr_store: unsupported: the pointer local r
+addr_arg: unsupported: the addr operation
+exit 1

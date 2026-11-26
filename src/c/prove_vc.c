@@ -417,7 +417,7 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
     const Contract *k;
     uint32_t na = t->nkids, j;
     Val *a, r;
-    bool vd, usable, sg = false;
+    bool vd, usable, sg = false, bound;
     unsigned w = 0;
     size_t i;
     char nm[24];
@@ -429,9 +429,10 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
     if (t->width)
         return unsup(x, "a call of a function without a prototype or with a variable argument list");
     vd = tkind(x->c, t->ty) == TY_VOID;
-    if (!vd && is_ptr(x->c, t->ty))
+    bound = x->inbind && n == x->bindcall;      /* the initialiser of a call-result local: its result is that local's allocation */
+    if (!vd && is_ptr(x->c, t->ty) && !bound)
         return unsup(x, "a call with a pointer result");
-    if (!vd && !int_ty(x, t->ty, &w, &sg))
+    if (!vd && !bound && !int_ty(x, t->ty, &w, &sg))
         return unsup(x, "a call with a result outside the subset");
     name = cident(x->c, csym(x->c, t->sym)->name);
     a = xa(x, (na ? na : 1) * sizeof *a);
@@ -478,6 +479,9 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
     }
     if (vd) {
         r = mkv(V_VOID, 0, 0, false);
+    } else if (bound) {
+        r = mkv(V_PTR, zero64(x), 64, false);
+        r.al = x->bindal;
     } else {
         snprintf(nm, sizeof nm, "c%u", x->nfresh++);
         r = mkv(V_BV, ps_var(&x->ps, nm, PS_BV, w), w, sg);

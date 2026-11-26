@@ -158,6 +158,9 @@ int alloc_of_sym(Ctx *x, uint32_t sym)
     for (i = 0; i < x->al.len; i++)
         if (x->al.data[i].sym == sym)
             return (int)i;
+    for (i = 0; i < x->lb.len; i++)             /* a bound alias holds its root's allocation */
+        if (x->lb.data[i].sym == sym)
+            return x->lb.data[i].al;
     return -1;
 }
 
@@ -169,7 +172,7 @@ const char *sym_name(Ctx *x, uint32_t sym)
 }
 
 /* A struct allocation a parameter points to (not one a pointer field holds): the b1 hypothesis 0 < len is its alone. */
-bool param_rec(Ctx *x, int al) { return x->al.data[al].parent < 0 && x->al.data[al].rec; }
+bool param_rec(Ctx *x, int al) { return x->al.data[al].parent == PAR_PARAM && x->al.data[al].rec; }
 
 /* The path allocation of the pointer field at byte offset poff of allocation parent; -1 when there is none. */
 int path_find(Ctx *x, int parent, uint32_t poff)
@@ -298,8 +301,8 @@ static const char *rec_refusal(Ctx *x, TypeId ty)
     return ok ? NULL : "a struct of unknown size";
 }
 
-/* An allocation for a pointer to pt: sym names a parameter (parent -1), else it is the array a pointer field of allocation parent holds
- * at byte offset poff.  nm names it in a refusal and a witness.  A struct's integer arrays are made by scan_fields; an integer
+/* An allocation for a pointer to pt: sym names a parameter (parent PAR_PARAM) or a local a call result is bound to (PAR_LOCAL), else it
+ * is the array a pointer field of allocation parent holds at byte offset poff.  nm names it in a refusal and a witness.  A struct's integer arrays are made by scan_fields; an integer
  * pointee's one array here.  A pointee outside the subset is noted and makes no allocation. */
 static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t poff, const char *nm)
 {
@@ -311,8 +314,8 @@ static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t pof
     memset(&f, 0, sizeof f);
     a.sym = sym; a.parent = parent; a.poff = poff;
     snprintf(a.name, sizeof a.name, "%s", nm);
-    if (parent >= 0)
-        x->assume |= 64;
+    if (parent != PAR_PARAM)
+        x->assume |= parent == PAR_LOCAL ? 64 | 128 : 64;
     if (type_is_record(&x->c->tt, pt)) {
         const char *why = rec_refusal(x, pt);
         bool ok;
@@ -323,7 +326,8 @@ static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t pof
         a.rec = type_record(&x->c->tt, pt)->ty;
         a.elem_bytes = (uint32_t)type_size(&x->c->tt, pt, &ok);
         vec_push(&x->al, a);
-        x->assume |= 2;
+        if (parent != PAR_LOCAL)
+            x->assume |= 2;
         return;
     }
     if (!int_ty(x, pt, &w, &sg)) {
@@ -365,12 +369,36 @@ static void make_path(Ctx *x, uint32_t ld)
     make_alloc(x, SYM_NONE, pointee(x->c, nd(x->L, ld)->ty), parent, off, nm);
 }
 
+/* The declaration n of a pointer local with an initialiser (`T *p = e;`): bound, when p is never an lvalue (evaluation refuses a store
+ * to it, an increment or its address), to the allocation e names.  A call result is a new allocation of its own (PAR_LOCAL, found
+ * by alloc_of_sym like a parameter); a load of a parameter, a path or an earlier alias is that allocation (an LBind).  Anything else
+ * (an offset, NULL, a conditional) binds nothing, and the first use of p is refused as before.  The first declaration of a symbol
+ * wins (lowering leaves dead clones in the node array), and a later one is the same local. */
+static void bind_local(Ctx *x, uint32_t n)
+{
+    const TNode *t = nd(x->L, n);
+    uint32_t i = kid(x->L, n, 0);
+    int a;
+    if (alloc_of_sym(x, t->sym) >= 0)
+        return;
+    while (nd(x->L, i)->op == TO_CAST)
+        i = kid(x->L, i, 0);
+    if (nd(x->L, i)->op == TO_CALL) {
+        make_alloc(x, t->sym, pointee(x->c, t->ty), PAR_LOCAL, 0, cident(x->c, csym(x->c, t->sym)->name));
+    } else if (nd(x->L, i)->op == TO_LOAD && (a = ptr_root(x, i)) >= 0) {
+        LBind b;
+        b.sym = t->sym; b.al = a;
+        vec_push(&x->lb, b);
+    }
+}
+
 /* The parameters and locals the nodes of x->L name (a retained spec's, when x->pool is set: its parameters are this function's). */
 static void scan_nodes(Ctx *x, const U32Vec *decl)
 {
     El *e = x->L->e;
     Checker *c = x->c;
     size_t i, j;
+    U32Vec unbound = {0};           /* the pointer locals used before their declaration was seen (node order): a reason only if still unbound */
     for (i = 0; i < e->nodes.len; i++) {
         const TNode *t = &e->nodes.data[i];
         const CSym *s;
@@ -380,6 +408,10 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
         bool sg;
         if (t->op == TO_LOAD && is_ptr(c, t->ty) && nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_FIELD) {
             make_path(x, (uint32_t)i);
+            continue;
+        }
+        if (t->op == TO_LOCAL && !x->pool && !x->nobind && t->nkids == 1 && is_ptr(c, t->ty)) {
+            bind_local(x, (uint32_t)i);
             continue;
         }
         if (x->pool && t->op == TO_REG)
@@ -409,10 +441,10 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
             isdecl |= decl->data[j] == sym;
         if (is_ptr(c, t->ty)) {
             if (isdecl) {
-                note(x, "the pointer local %s", cident(c, s->name));
+                vec_push(&unbound, sym);
                 continue;
             }
-            make_alloc(x, sym, pointee(c, t->ty), -1, 0, cident(c, s->name));
+            make_alloc(x, sym, pointee(c, t->ty), PAR_PARAM, 0, cident(c, s->name));
         } else if (int_ty(x, t->ty, &w, &sg)) {
             Slot sl;
             sl.sym = sym; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = !isdecl; sl.reg = false;
@@ -421,6 +453,10 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
             note(x, "the object %s of a type outside the subset", cident(c, s->name));
         }
     }
+    for (j = 0; j < unbound.len; j++)
+        if (alloc_of_sym(x, unbound.data[j]) < 0)
+            note(x, "the pointer local %s", cident(c, csym(c, unbound.data[j])->name));
+    vec_free(&unbound);
 }
 
 /* The integer arrays of the struct allocations: one per field read or written in the nodes of x->L. */
@@ -475,9 +511,13 @@ void scan_syms(Ctx *x)
     bool hasreg = false;
     U32Vec decl = {0};
     x->refs[0] = 0;
-    for (i = 0; i < e->nodes.len; i++)
-        if (e->nodes.data[i].op == TO_LOCAL)
+    for (i = 0; i < e->nodes.len; i++) {
+        int op = e->nodes.data[i].op;
+        if (op == TO_LOCAL)
             vec_push(&decl, e->nodes.data[i].sym);
+        else if (op == TO_LABEL || op == TO_CASE || op == TO_DEFAULT)      /* control may enter past a declaration: a bound local would be read unset */
+            x->nobind = true;
+    }
     scan_nodes(x, &decl);
     scan_fields(x);
     if (x->inh) {
