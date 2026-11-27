@@ -14,7 +14,7 @@ inv_only: assuming pointer parameters are distinct allocations; proved provided 
   sum_basic.c:25:1  proved                 invariant preserved
 inv_only: 2 proved, 0 not proved, 0 unsupported
 contract fact: 1 requires, 0 ensures
-fact: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls); proved provided no signed arithmetic overflows
+fact: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
   sum_basic.c:33:33  proved                 requires of fact
 fact: 1 proved, 0 not proved, 0 unsupported
 exit 0

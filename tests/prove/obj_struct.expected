@@ -1,0 +1,10 @@
+store_read: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  obj_struct.c:5:1  proved                 ensures
+store_read: 1 proved, 0 not proved, 0 unsupported
+two_fields: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  obj_struct.c:12:1  proved                 ensures
+two_fields: 1 proved, 0 not proved, 0 unsupported
+read_first: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  obj_struct.c:20:1  not proved (sat)       ensures
+read_first: 0 proved, 1 not proved, 0 unsupported
+exit 1

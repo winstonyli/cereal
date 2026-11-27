@@ -1,17 +1,17 @@
-ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls); proved provided no signed arithmetic overflows
+ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
   call_requires.c:9:14  proved                 requires of up
   call_requires.c:8:1  proved                 ensures
 ok: 2 proved, 0 not proved, 0 unsupported
-bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls); proved provided no signed arithmetic overflows
+bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
   call_requires.c:13:14  not proved (sat)       requires of up
       with n = 0
 bad: 0 proved, 1 not proved, 0 unsupported
-one_line: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls); proved provided no signed arithmetic overflows
+one_line: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
   call_requires.c:18:15  proved                 requires of up
   call_requires.c:18:26  not proved (sat)       requires of up
       with n = 1073741823
 one_line: 1 proved, 1 not proved, 0 unsupported
-in_loop: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls); proved provided no signed arithmetic overflows
+in_loop: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
   call_requires.c:26:1  proved                 invariant holds on entry
   call_requires.c:27:15  not proved (sat)       requires of up
       with n = 1

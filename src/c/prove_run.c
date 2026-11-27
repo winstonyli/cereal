@@ -162,6 +162,25 @@ static SrcLoc spec_loc(Ctx *x, uint32_t spec, const Contract *k)
     return nd(k ? (Cfg *)&k->stub : x->L, spec)->loc;
 }
 
+/* The initialiser of a struct or array local: `elem +off value` kids (a `load` of another object or a `str` stand alone), whether or
+ * not the local is read.  An integer value is evaluated, its goals owed, and discarded (the object's contents stay free); any other
+ * value is skipped, or refused when it has a call or store.  The kids are unsequenced, as the operands of one operation. */
+static void init_kids(Ctx *x, St *s, uint32_t n)
+{
+    Cfg *L = x->L;
+    uint32_t j;
+    unsigned w;
+    bool sg;
+    unseq(x, n);
+    for (j = 0; j < nd(L, n)->nkids; j++) {
+        uint32_t k = kid(L, n, j), v = nd(L, k)->op == TO_ELEM ? kid(L, k, 0) : k;
+        if (int_ty(x, nd(L, v)->ty, &w, &sg))
+            ev(x, s, v);
+        else if (effects(x, v) & (EF_CALL | EF_STORE))
+            unsup(x, "a call or store in an initializer element that is not an integer");
+    }
+}
+
 static void arrive(Ctx *x, St *s, uint32_t t, uint32_t from);
 static void do_stmt(Ctx *x, St *s, uint32_t n)
 {
@@ -169,9 +188,15 @@ static void do_stmt(Ctx *x, St *s, uint32_t n)
     switch (nd(L, n)->op) {
     case TO_EXPRSTMT: ev(x, s, kid(L, n, 0)); break;
     case TO_LOCAL: {            /* `T x = e;` stores e; a declaration alone leaves x free */
-        int sl = slot_of(x, nd(L, n)->sym, false), al = alloc_of_sym(x, nd(L, n)->sym);
+        int sl, al;
         unsigned iw;
         bool isg;
+        if (type_is_record(&x->c->tt, nd(L, n)->ty) || tkind(x->c, nd(L, n)->ty) == TY_ARRAY) {
+            init_kids(x, s, n);
+            break;
+        }
+        sl = slot_of(x, nd(L, n)->sym, false);
+        al = alloc_of_sym(x, nd(L, n)->sym);
         if (nd(L, n)->nkids == 1 && (sl >= 0 || al >= 0 || int_ty(x, nd(L, kid(L, n, 0))->ty, &iw, &isg) || (effects(x, kid(L, n, 0)) & (EF_CALL | EF_STORE)))) {   /* evaluated for its goals, calls and stores even when nothing reads x (an integer initialiser owes its goals); a bound pointer local's initialiser owes its goals here */
             Val v;
             bool own = al >= 0 && x->al.data[al].parent == PAR_LOCAL && x->al.data[al].sym == nd(L, n)->sym;
@@ -222,6 +247,8 @@ static void do_term(Ctx *x, St *s, uint32_t b)
         x->ret = mkv(V_BV, 0, 0, false);
         if (B->val != TN)
             x->ret = ev(x, s, B->val);
+        if (x->ret.k == V_PTR && under_obj(x, x->ret.al))
+            unsup(x, "the address of a local");
         for (k = 0; k < x->ens.len; k++)
             add_goal(x, s, spec_loc(x, x->ens.data[k], x->inh), "ensures", spec_term(x, s, x->ens.data[k], x->inh));
         break;
@@ -353,10 +380,10 @@ static const char *const assume_txt[] = {
     "struct-pointer parameters point to at least one element",
     "calls are modelled by their contracts only (partial correctness)",
     "callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked)",
-    "there is no lifetime model (free and realloc are plain calls)",
+    "there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked)",
     "a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen)",
-    "the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other and from the parameters, and a call does not re-point a pointer field",
-    "the object a call returns into a local is one new object per call site (the same one in every iteration of a loop)"};
+    "the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects, and a call does not re-point a pointer field",
+    "the object a call returns into a local is one new object per call site (the same one in every iteration of a loop), distinct from the parameters and from local objects"};
 
 static void analyse(Ctx *x, PsSolver *sv, FILE *out)
 {
@@ -368,7 +395,7 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
     for (i = 0; i < x->al.len; i++) {
         Alloc *a = &x->al.data[i];
         snprintf(nm, sizeof nm, "len%zu", i);
-        a->len = ps_var(&x->ps, nm, PS_BV, 64);
+        a->len = a->nelem ? ps_bvc(&x->ps, 64, a->nelem) : ps_var(&x->ps, nm, PS_BV, 64);
     }
     for (i = 0; i < x->fa.len; i++) {
         FArr *f = &x->fa.data[i];

@@ -1,4 +1,4 @@
-self_cycle: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other and from the parameters, and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
+self_cycle: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects, and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
   path_cycle.c:8:14  proved                 bounds write c->self
   path_cycle.c:6:1  proved                 ensures
 self_cycle: 2 proved, 0 not proved, 0 unsupported

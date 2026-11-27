@@ -1,4 +1,4 @@
-lines: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls); proved provided no signed arithmetic overflows
+lines: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
   call_ordinal_collision.c:7:17  proved                 requires of need
   call_ordinal_collision.c:8:17  not proved (sat)       requires of need
       with a = 1, b = 0

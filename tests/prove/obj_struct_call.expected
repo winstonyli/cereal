@@ -1,0 +1,15 @@
+after_call: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  obj_struct_call.c:6:1  not proved (sat)       ensures
+after_call: 0 proved, 1 not proved, 0 unsupported
+alias: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  obj_struct_call.c:14:1  proved                 ensures
+alias: 1 proved, 0 not proved, 0 unsupported
+array_call: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+array_call: 0 proved, 0 not proved, 0 unsupported
+long_enough: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  obj_struct_call.c:32:17  proved                 requires of need8
+long_enough: 1 proved, 0 not proved, 0 unsupported
+too_short: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  obj_struct_call.c:37:17  not proved (sat)       requires of need8
+too_short: 0 proved, 1 not proved, 0 unsupported
+exit 1

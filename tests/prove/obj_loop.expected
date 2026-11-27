@@ -1,0 +1,10 @@
+loop: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  obj_loop.c:8:1  proved                 invariant holds on entry
+  obj_loop.c:8:1  proved                 invariant preserved
+loop: 2 proved, 0 not proved, 0 unsupported
+arr_loop: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  obj_loop.c:21:1  proved                 invariant holds on entry
+  obj_loop.c:22:10  proved                 bounds write a
+  obj_loop.c:21:1  proved                 invariant preserved
+arr_loop: 3 proved, 0 not proved, 0 unsupported
+exit 0

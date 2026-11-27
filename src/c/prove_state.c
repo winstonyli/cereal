@@ -164,6 +164,29 @@ int alloc_of_sym(Ctx *x, uint32_t sym)
     return -1;
 }
 
+/* The allocation of the local object n names: the symbol itself or its address.  It must be the symbol's own allocation, not an
+ * alias's (an alias is a pointer local, and `&q` of it stays refused). */
+int obj_base(Ctx *x, uint32_t n)
+{
+    const TNode *t = nd(x->L, n);
+    int a;
+    if (t->op == TO_ADDR)
+        t = nd(x->L, kid(x->L, n, 0));
+    if (t->op != TO_SYM)
+        return -1;
+    a = alloc_of_sym(x, t->sym);
+    return a >= 0 && x->al.data[a].parent == PAR_OBJ && x->al.data[a].sym == bound_sym(x, t->sym) ? a : -1;
+}
+
+/* Is allocation al a local object, or a path under one? */
+bool under_obj(Ctx *x, int al)
+{
+    for (; al >= 0; al = x->al.data[al].parent)
+        if (x->al.data[al].parent == PAR_OBJ)
+            return true;
+    return false;
+}
+
 /* An unnamed parameter's symbol has name id 0. */
 const char *sym_name(Ctx *x, uint32_t sym)
 {
@@ -195,6 +218,12 @@ bool path_under(Ctx *x, int al, int anc)
 
 static int ptr_root(Ctx *x, uint32_t n);
 
+/* The allocation a field chain's base d (a dereference, or a local object itself) reads; -1 when it has none. */
+int chain_alloc(Ctx *x, uint32_t d)
+{
+    return nd(x->L, d)->op == TO_DEREF ? ptr_root(x, kid(x->L, d, 0)) : obj_base(x, d);
+}
+
 /* The pointer field a load of the field chain fld reads: the allocation parent of the struct it lies in and its byte offset.  False,
  * with the reason, when the chain is not rooted at a struct allocation of the dereferenced type. */
 bool path_key(Ctx *x, uint32_t fld, int *parent, uint32_t *poff, const char **why)
@@ -203,7 +232,7 @@ bool path_key(Ctx *x, uint32_t fld, int *parent, uint32_t *poff, const char **wh
     TypeId rt;
     if (!field_chain(x, fld, &d, poff, why))
         return false;
-    *parent = ptr_root(x, kid(x->L, d, 0));
+    *parent = chain_alloc(x, d);
     if (*parent < 0) {
         *why = "a field of a pointer that is not a parameter plus an index";
         return false;
@@ -225,6 +254,7 @@ static int ptr_root(Ctx *x, uint32_t n)
     const char *why;
     switch (t->op) {
     case TO_PTRADD: case TO_CAST: case TO_DEREF: return ptr_root(x, kid(x->L, n, 0));
+    case TO_ADDR: return obj_base(x, n);
     case TO_LOAD:
         n = kid(x->L, n, 0);
         t = nd(x->L, n);
@@ -249,7 +279,7 @@ static int ptr_alloc(Ctx *x, uint32_t n)
 /* Is t the constant 0 (a pointer offset that owes no bounds goal)? */
 bool is_const0(Ctx *x, PsT t) { return ps_at(&x->ps, t)->op == PS_BVC && !ps_at(&x->ps, t)->k; }
 
-/* A field access `f1.f2...fn` ending at a DEREF: that DEREF and the byte offset summed along the chain.  False, with the reason,
+/* A field access `f1.f2...fn` ending at a DEREF or at a local object itself: that base node and the byte offset summed along the chain.  False, with the reason,
  * for what the integer arrays of an allocation cannot hold: a bit-field, a volatile field, a union, or a chain not rooted at a
  * dereference. */
 bool field_chain(Ctx *x, uint32_t n, uint32_t *deref, uint32_t *off, const char **why)
@@ -275,7 +305,7 @@ bool field_chain(Ctx *x, uint32_t n, uint32_t *deref, uint32_t *off, const char 
         o += (uint64_t)t->val;
         n = b;
     }
-    if (nd(x->L, n)->op != TO_DEREF) {
+    if (nd(x->L, n)->op != TO_DEREF && obj_base(x, n) < 0) {
         *why = "a field of something but a dereferenced pointer parameter";
         return false;
     }
@@ -301,10 +331,32 @@ static const char *rec_refusal(Ctx *x, TypeId ty)
     return ok ? NULL : "a struct of unknown size";
 }
 
-/* An allocation for a pointer to pt: sym names a parameter (parent PAR_PARAM) or a local a call result is bound to (PAR_LOCAL), else it
- * is the array a pointer field of allocation parent holds at byte offset poff.  nm names it in a refusal and a witness.  A struct's integer arrays are made by scan_fields; an integer
- * pointee's one array here.  A pointee outside the subset is noted and makes no allocation. */
-static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t poff, const char *nm)
+/* The element type and count of a local that can be an object (an allocation of known length): a complete non-union record (one
+ * element), or a one-dimensional constant-length array of integers or of such records.  0 when it cannot (the caller keeps its note). */
+static uint64_t obj_shape(Ctx *x, TypeId ty, TypeId *elem)
+{
+    TypeTable *tt = &x->c->tt;
+    uint64_t n = 1;
+    unsigned w;
+    bool sg;
+    *elem = ty;
+    if (tkind(x->c, ty) == TY_ARRAY) {
+        TypeId ct = type_canon(tt, ty);
+        n = type_ent(tt, ct)->n;
+        *elem = type_base(tt, ct);
+    }
+    if (tquals(x->c, *elem) & (TQ_VOLATILE | TQ_ATOMIC))
+        return 0;
+    if (type_is_record(tt, *elem))
+        return rec_refusal(x, *elem) ? 0 : n;
+    return int_ty(x, *elem, &w, &sg) ? n : 0;
+}
+
+/* An allocation for a pointer to pt: sym names a parameter (parent PAR_PARAM), a local a call result is bound to (PAR_LOCAL) or a local
+ * object of nelem elements of type pt (PAR_OBJ), else it is the array a pointer field of allocation parent holds at byte offset poff.
+ * nm names it in a refusal and a witness.  A struct's integer arrays are made by scan_fields; an integer pointee's one array here.  A
+ * pointee outside the subset is noted and makes no allocation (an object's shape was checked by obj_shape). */
+static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t poff, uint64_t nelem, const char *nm)
 {
     Alloc a;
     FArr f;
@@ -312,9 +364,9 @@ static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t pof
     bool sg;
     memset(&a, 0, sizeof a);
     memset(&f, 0, sizeof f);
-    a.sym = sym; a.parent = parent; a.poff = poff;
+    a.sym = sym; a.parent = parent; a.poff = poff; a.nelem = nelem;
     snprintf(a.name, sizeof a.name, "%s", nm);
-    if (parent != PAR_PARAM)
+    if (parent != PAR_PARAM && parent != PAR_OBJ)
         x->assume |= parent == PAR_LOCAL ? 64 | 128 : 64;
     if (type_is_record(&x->c->tt, pt)) {
         const char *why = rec_refusal(x, pt);
@@ -326,7 +378,7 @@ static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t pof
         a.rec = type_record(&x->c->tt, pt)->ty;
         a.elem_bytes = (uint32_t)type_size(&x->c->tt, pt, &ok);
         vec_push(&x->al, a);
-        if (parent != PAR_LOCAL)
+        if (parent != PAR_LOCAL && parent != PAR_OBJ)
             x->assume |= 2;
         return;
     }
@@ -366,7 +418,7 @@ static void make_path(Ctx *x, uint32_t ld)
         snprintf(nm, sizeof nm, "%.47s->%.100s", x->al.data[parent].name, fname);
     else
         snprintf(nm, sizeof nm, "%.47s+%u", x->al.data[parent].name, off);
-    make_alloc(x, SYM_NONE, pointee(x->c, nd(x->L, ld)->ty), parent, off, nm);
+    make_alloc(x, SYM_NONE, pointee(x->c, nd(x->L, ld)->ty), parent, off, 0, nm);
 }
 
 /* The declaration n of a pointer local with an initialiser (`T *p = e;`): bound, when p is never an lvalue (evaluation refuses a store
@@ -384,8 +436,8 @@ static void bind_local(Ctx *x, uint32_t n)
     while (nd(x->L, i)->op == TO_CAST)
         i = kid(x->L, i, 0);
     if (nd(x->L, i)->op == TO_CALL) {
-        make_alloc(x, t->sym, pointee(x->c, t->ty), PAR_LOCAL, 0, cident(x->c, csym(x->c, t->sym)->name));
-    } else if (nd(x->L, i)->op == TO_LOAD && (a = ptr_root(x, i)) >= 0) {
+        make_alloc(x, t->sym, pointee(x->c, t->ty), PAR_LOCAL, 0, 0, cident(x->c, csym(x->c, t->sym)->name));
+    } else if ((nd(x->L, i)->op == TO_LOAD || nd(x->L, i)->op == TO_ADDR) && (a = ptr_root(x, i)) >= 0) {
         LBind b;
         b.sym = t->sym; b.al = a;
         vec_push(&x->lb, b);
@@ -406,6 +458,8 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
         bool isdecl = false;
         unsigned w;
         bool sg;
+        uint64_t ne;
+        TypeId et;
         if (t->op == TO_LOAD && is_ptr(c, t->ty) && nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_FIELD) {
             make_path(x, (uint32_t)i);
             continue;
@@ -444,11 +498,13 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
                 vec_push(&unbound, sym);
                 continue;
             }
-            make_alloc(x, sym, pointee(c, t->ty), PAR_PARAM, 0, cident(c, s->name));
+            make_alloc(x, sym, pointee(c, t->ty), PAR_PARAM, 0, 0, cident(c, s->name));
         } else if (int_ty(x, t->ty, &w, &sg)) {
             Slot sl;
             sl.sym = sym; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = !isdecl; sl.reg = false;
             vec_push(&x->sl, sl);
+        } else if (isdecl && !x->pool && (ne = obj_shape(x, t->ty, &et)) > 0) {      /* a local struct or array: an allocation of known length (a by-value struct parameter is not one) */
+            make_alloc(x, sym, et, PAR_OBJ, 0, ne, cident(c, s->name));
         } else {
             note(x, "the object %s of a type outside the subset", cident(c, s->name));
         }
@@ -479,7 +535,7 @@ static void scan_fields(Ctx *x)
             note(x, "%s", why);
             continue;
         }
-        al = ptr_root(x, kid(x->L, d, 0));
+        al = chain_alloc(x, d);
         if (al < 0 || !x->al.data[al].rec) {
             note(x, al < 0 ? "a field of a pointer that is not a parameter plus an index" : "a field of the integer pointer %s",
                  al < 0 ? "" : sym_name(x, x->al.data[al].sym));
@@ -547,8 +603,12 @@ void scan_syms(Ctx *x)
         tg = e->kids.data[t->kid0];
         if (e->nodes.data[tg].op == TO_DEREF)
             x->fa.data[farr_of(x, ptr_alloc(x, tg), 0)].stored = true;
-        else if (e->nodes.data[tg].op == TO_FIELD && field_chain(x, tg, &d, &off, &why))
-            x->fa.data[farr_of(x, ptr_alloc(x, kid(x->L, d, 0)), off)].stored = true;
+        else if (e->nodes.data[tg].op == TO_FIELD && field_chain(x, tg, &d, &off, &why)) {
+            int al = chain_alloc(x, d);
+            if (al < 0)
+                unsup(x, "a pointer that is not a parameter plus an index");
+            x->fa.data[farr_of(x, al, off)].stored = true;
+        }
     }
     if (x->hascall)                 /* a call may store to any of them: a loop region starts them havoced */
         for (i = 0; i < x->fa.len; i++)

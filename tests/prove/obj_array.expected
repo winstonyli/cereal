@@ -1,0 +1,25 @@
+masked: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  obj_array.c:6:6  proved                 bounds write a
+  obj_array.c:7:13  proved                 bounds read a
+masked: 2 proved, 0 not proved, 0 unsupported
+unbounded: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  obj_array.c:12:6  not proved (sat)       bounds write a
+      with k = 8
+unbounded: 0 proved, 1 not proved, 0 unsupported
+constant: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  obj_array.c:17:1  proved                 ensures
+constant: 1 proved, 0 not proved, 0 unsupported
+decay: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+decay: 0 proved, 0 not proved, 0 unsupported
+too_far: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  obj_array.c:31:13  not proved (sat)       bounds read a
+too_far: 0 proved, 1 not proved, 0 unsupported
+structs: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  obj_array.c:36:7  proved                 bounds write ps
+  obj_array.c:37:14  proved                 bounds read ps
+structs: 2 proved, 0 not proved, 0 unsupported
+structs_oob: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  obj_array.c:42:7  not proved (sat)       bounds write ps
+      with i = 4
+structs_oob: 0 proved, 1 not proved, 0 unsupported
+exit 1

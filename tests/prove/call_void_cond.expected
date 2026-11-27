@@ -1,7 +1,7 @@
 cast_void_cond: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   call_void_cond.c:5:1  proved                 ensures
 cast_void_cond: 1 proved, 0 not proved, 0 unsupported
-cast_void_calls: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+cast_void_calls: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
   call_void_cond.c:11:1  proved                 ensures
 cast_void_calls: 1 proved, 0 not proved, 0 unsupported
 exit 0

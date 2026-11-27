@@ -1,0 +1,22 @@
+zero_not_known: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  obj_init.c:7:1  not proved (sat)       ensures
+zero_not_known: 0 proved, 1 not proved, 0 unsupported
+ptr_first: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+ptr_first: 0 proved, 0 not proved, 0 unsupported
+unref_array: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  obj_init.c:19:18  not proved (sat)       bounds read p
+      with $len(p) = 64
+unref_array: 0 proved, 1 not proved, 0 unsupported
+unref_array_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  obj_init.c:25:18  proved                 bounds read p
+unref_array_ok: 1 proved, 0 not proved, 0 unsupported
+call_in_init: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  obj_init.c:32:6  proved                 bounds write p
+  obj_init.c:34:13  proved                 bounds read p
+  obj_init.c:31:1  not proved (sat)       ensures
+      with $len(p) = 18446744073692774399
+call_in_init: 2 proved, 1 not proved, 0 unsupported
+string_init: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+string_init: 0 proved, 0 not proved, 0 unsupported
+call_and_read: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
+exit 1

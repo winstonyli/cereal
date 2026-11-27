@@ -7,7 +7,7 @@ unused_float: 1 proved, 0 not proved, 0 unsupported
 unused_struct: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
   call_unused_local.c:19:1  proved                 ensures
 unused_struct: 1 proved, 0 not proved, 0 unsupported
-unused_call: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+unused_call: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
   call_unused_local.c:26:1  proved                 ensures
 unused_call: 1 proved, 0 not proved, 0 unsupported
 exit 0

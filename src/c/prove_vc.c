@@ -76,9 +76,30 @@ static void check(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g)
     push_hy(s, g);
 }
 
+/* Is p a constant offset inside a local object?  It owes no bounds goal (the term DAG does not fold, so the solver would be asked). */
+static bool in_object(Ctx *x, Val p)
+{
+    int64_t lo, hi;
+    uint64_t n = x->al.data[p.al].nelem;
+    return n && ps_range(&x->ps, p.t, &lo, &hi) && lo == hi && lo >= 0 && (uint64_t)lo < n;
+}
+
+/* The pointer a field chain's base d reads through: a dereference's pointer, or a local object itself (its allocation at offset 0). */
+static Val chain_base(Ctx *x, St *s, uint32_t d)
+{
+    Val p;
+    if (nd(x->L, d)->op == TO_DEREF)
+        return ev(x, s, kid(x->L, d, 0));
+    p = mkv(V_PTR, zero64(x), 64, false);
+    p.al = obj_base(x, d);
+    return p;
+}
+
 static void access(Ctx *x, St *s, Val p, SrcLoc loc, bool write)
 {
     const Alloc *a = &x->al.data[p.al];
+    if (in_object(x, p))
+        return;
     check(x, s, loc, fmt_a(x, write ? "bounds write %s" : "bounds read %s", a->name), op2(x, PS_BVULT, p.t, a->len));
 }
 
@@ -234,7 +255,7 @@ static Val field_access(Ctx *x, St *s, uint32_t fld, int *f, bool write)
         return unsup(x, "%s", why);
     if (type_is_record(&x->c->tt, nd(x->L, fld)->ty) || tkind(x->c, nd(x->L, fld)->ty) == TY_ARRAY)
         return unsup(x, "a struct copy");         /* it would move the pointers inside */
-    p = ev(x, s, kid(x->L, d, 0));
+    p = chain_base(x, s, d);
     if (p.k != V_PTR)
         return unsup(x, "a dereference of a non-pointer");
     if (!ptr_compatible(x, p.al, nd(x->L, d)->ty, NULL))
@@ -257,7 +278,7 @@ static Val path_load(Ctx *x, St *s, uint32_t ld)
         return unsup(x, "a pointer field named by a callee's contract");
     if (!field_chain(x, fld, &d, &off, &why))
         return unsup(x, "%s", why);
-    p = ev(x, s, kid(x->L, d, 0));
+    p = chain_base(x, s, d);
     if (p.k != V_PTR)
         return unsup(x, "a dereference of a non-pointer");
     if (!is_const0(x, p.t))
@@ -267,7 +288,7 @@ static Val path_load(Ctx *x, St *s, uint32_t ld)
     a = path_find(x, p.al, off);
     if (a < 0)
         return unsup(x, "a pointer field that is not one of the pointer's allocations");
-    if (!param_rec(x, p.al)) {                  /* the parent is itself a path: its first element is not assumed to exist */
+    if (!param_rec(x, p.al) && !in_object(x, p)) {      /* the parent is itself a path: its first element is not assumed to exist */
         if (x->inspec)
             return unsup(x, "a pointer field of a pointer field in a spec");
         check(x, s, nd(x->L, ld)->loc, fmt_a(x, "valid pointer for %s", x->al.data[p.al].name), op2(x, PS_BVULT, p.t, x->al.data[p.al].len));
@@ -299,6 +320,8 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
         a = alloc_of_sym(x, t->sym);
         if (a >= 0 && x->inbind && a == x->bindal)
             return unsup(x, "a pointer local used in its own initializer");
+        if (a >= 0 && !is_ptr(x->c, nd(x->L, n)->ty))
+            return unsup(x, "a struct or array by value");
         if (a >= 0) {
             Val p = mkv(V_PTR, zero64(x), 64, false);
             p.al = a;
@@ -396,9 +419,10 @@ unsigned effects(Ctx *x, uint32_t n)
 }
 
 /* C leaves the order of a node's operands open.  A node whose operands include a call and, in another operand, a call, a store or a
- * load through a pointer would read memory in an order the evaluator picked: refused.  (A local read beside a call is fine: no
- * call reaches a local.)  One effectful operand alone is allowed. */
-static void unseq(Ctx *x, uint32_t n)
+ * load through a pointer would read memory in an order the evaluator picked: refused.  (A scalar local read beside a call is fine:
+ * no call reaches a slot; every read of a local object is a field or element load, which counts as a load through a pointer.)  One
+ * effectful operand alone is allowed. */
+void unseq(Ctx *x, uint32_t n)
 {
     const TNode *t = nd(x->L, n);
     unsigned calls = 0, any = 0, j;
@@ -468,7 +492,7 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
         }
     }
     for (j = 0; j < na; j++)                    /* b1: a struct-pointer parameter points to at least one element; the callee's own proof assumes it */
-        if (a[j].k == V_PTR && x->al.data[a[j].al].rec)
+        if (a[j].k == V_PTR && x->al.data[a[j].al].rec && !in_object(x, a[j]))
             check(x, s, t->loc, fmt_a(x, "valid pointer for %s", name), op2(x, PS_BVULT, a[j].t, x->al.data[a[j].al].len));
     if (usable)
         for (i = 0; i < k->req.len; i++) {
@@ -520,6 +544,15 @@ Val ev(Ctx *x, St *s, uint32_t n)
             return unsup(x, "a constant of a non-integer type");
         return mkv(V_BV, ps_bvc(&x->ps, w, w == 64 ? (uint64_t)t->val : (uint64_t)t->val & ((1ull << w) - 1)), w, sg);
     case TO_LOAD: return ev_load(x, s, n);
+    case TO_ADDR: {                             /* the address of a local object: its allocation at offset 0 */
+        int a = obj_base(x, n);
+        Val p;
+        if (a < 0)
+            return unsup(x, "the %s operation", opn[t->op]);
+        p = mkv(V_PTR, zero64(x), 64, false);
+        p.al = a;
+        return p;
+    }
     case TO_STORE: return ev_store(x, s, n);
     case TO_POST: {
         const TNode *st = nd(L, kid(L, n, 0)), *lv;

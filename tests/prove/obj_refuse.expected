@@ -1,0 +1,25 @@
+obj_refuse.c:61:12: warning: function returns address of local variable [-Wreturn-local-addr]
+   61 |     return &s.len;
+      |            ^
+obj_refuse.c:66:14: warning: function returns address of local variable [-Wreturn-local-addr]
+   66 |     return a + 1;
+      |              ^
+obj_refuse.c:71:12: warning: function returns address of local variable [-Wreturn-local-addr]
+   71 |     return a;
+      |            ^
+copy: unsupported: a struct or array by value
+ret_struct: unsupported: a struct or array by value
+addr_field: unsupported: the pointer local p
+addr_elem: unsupported: the pointer local p
+two_d: unsupported: the object a of a type outside the subset
+union_local: unsupported: the object u of a type outside the subset; a union member
+volatile_local: unsupported: the object a of a type outside the subset
+by_value: unsupported: the object s of a type outside the subset; a field of something but a dereferenced pointer parameter
+member_array: unsupported: the addr operation
+zero_len: unsupported: the object a of a type outside the subset
+ret_addr: unsupported: the addr operation
+ret_addr2: unsupported: the address of a local
+ret_array: unsupported: the address of a local
+ret_alias: unsupported: the address of a local
+addr_of_alias: unsupported: the addr operation
+exit 1
