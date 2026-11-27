@@ -1,5 +1,5 @@
 ---
-status: draft
+status: done
 ---
 
 # `--prove`: local objects (plan)
