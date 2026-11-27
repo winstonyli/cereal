@@ -170,7 +170,9 @@ static void do_stmt(Ctx *x, St *s, uint32_t n)
     case TO_EXPRSTMT: ev(x, s, kid(L, n, 0)); break;
     case TO_LOCAL: {            /* `T x = e;` stores e; a declaration alone leaves x free */
         int sl = slot_of(x, nd(L, n)->sym, false), al = alloc_of_sym(x, nd(L, n)->sym);
-        if (nd(L, n)->nkids == 1 && (sl >= 0 || al >= 0 || (effects(x, kid(L, n, 0)) & (EF_CALL | EF_STORE)))) {   /* evaluated for its calls and stores even when nothing reads x; a bound pointer local's initialiser owes its goals here */
+        unsigned iw;
+        bool isg;
+        if (nd(L, n)->nkids == 1 && (sl >= 0 || al >= 0 || int_ty(x, nd(L, kid(L, n, 0))->ty, &iw, &isg) || (effects(x, kid(L, n, 0)) & (EF_CALL | EF_STORE)))) {   /* evaluated for its goals, calls and stores even when nothing reads x (an integer initialiser owes its goals); a bound pointer local's initialiser owes its goals here */
             Val v;
             bool own = al >= 0 && x->al.data[al].parent == PAR_LOCAL && x->al.data[al].sym == nd(L, n)->sym;
             if (own) {              /* a call-result local: ev_call returns its allocation for this one call (one object per call site, the same one in every iteration of a loop: banner entry 7) */

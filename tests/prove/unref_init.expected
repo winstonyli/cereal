@@ -1,0 +1,12 @@
+unref_oob: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unref_init.c:5:14  not proved (sat)       bounds read p
+      with $len(p) = 64
+unref_oob: 0 proved, 1 not proved, 0 unsupported
+unref_div: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unref_init.c:10:16  not proved (sat)       divisor
+      with k = 0
+unref_div: 0 proved, 1 not proved, 0 unsupported
+unref_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unref_init.c:16:14  proved                 bounds read p
+unref_ok: 1 proved, 0 not proved, 0 unsupported
+exit 1
