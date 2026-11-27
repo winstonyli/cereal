@@ -164,7 +164,7 @@ static SrcLoc spec_loc(Ctx *x, uint32_t spec, const Contract *k)
 
 /* The initialiser of a struct or array local: `elem +off value` kids (a `load` of another object or a `str` stand alone), whether or
  * not the local is read.  An integer value is evaluated, its goals owed, and discarded (the object's contents stay free); any other
- * value is skipped, or refused when it has a call or store.  The kids are unsequenced, as the operands of one operation. */
+ * value is skipped, or refused when it has a call, a store or a read through a pointer (a goal it would owe).  The kids are unsequenced, as the operands of one operation. */
 static void init_kids(Ctx *x, St *s, uint32_t n)
 {
     Cfg *L = x->L;
@@ -176,8 +176,8 @@ static void init_kids(Ctx *x, St *s, uint32_t n)
         uint32_t k = kid(L, n, j), v = nd(L, k)->op == TO_ELEM ? kid(L, k, 0) : k;
         if (int_ty(x, nd(L, v)->ty, &w, &sg))
             ev(x, s, v);
-        else if (effects(x, v) & (EF_CALL | EF_STORE))
-            unsup(x, "a call or store in an initializer element that is not an integer");
+        else if (effects(x, v))
+            unsup(x, "a call, store or read through a pointer in an initializer element that is not an integer");
     }
 }
 

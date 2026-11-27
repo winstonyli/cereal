@@ -1,0 +1,4 @@
+struct_kid: unsupported: a call, store or read through a pointer in an initializer element that is not an integer
+ptr_kid: unsupported: a call, store or read through a pointer in an initializer element that is not an integer
+deref_kid: unsupported: a call, store or read through a pointer in an initializer element that is not an integer
+exit 1
