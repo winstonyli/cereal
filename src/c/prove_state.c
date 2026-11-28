@@ -164,7 +164,8 @@ int alloc_of_sym(Ctx *x, uint32_t sym)
     return -1;
 }
 
-/* The allocation of the string literal at node sn (made by scan_nodes, keyed by its node in poff); -1 when there is none. */
+/* The allocation of the string literal at node sn (made by scan_nodes, keyed by its node in poff); -1 when there is none.
+ * A literal is the one PAR_OBJ allocation with sym == SYM_NONE: the other (a local object, scan_syms) always carries its symbol. */
 static int lit_alloc(Ctx *x, uint32_t sn)
 {
     size_t i;
