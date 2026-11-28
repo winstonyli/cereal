@@ -1,4 +1,4 @@
-through_field: assuming pointer parameters are distinct allocations, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects, and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
+through_field: assuming pointer parameters are distinct allocations, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
   obj_ptr_field.c:6:15  not proved (sat)       bounds read n->p
       with $len(n->p) = 18446744073709551615, i = -1
 through_field: 0 proved, 1 not proved, 0 unsupported

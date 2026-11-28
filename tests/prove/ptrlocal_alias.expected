@@ -1,11 +1,11 @@
-alias_path: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects, and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
+alias_path: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
   ptrlocal_alias.c:9:13  proved                 bounds read c->nodes
 alias_path: 1 proved, 0 not proved, 0 unsupported
-alias_path_short: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects, and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
+alias_path_short: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
   ptrlocal_alias.c:15:13  not proved (sat)       bounds read c->nodes
       with $len(c) = 18446744073709551615, $len(c->nodes) = 0, i = 0
 alias_path_short: 0 proved, 1 not proved, 0 unsupported
-alias_rec: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects, and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
+alias_rec: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
   ptrlocal_alias.c:21:13  proved                 bounds read c->recs
 alias_rec: 1 proved, 0 not proved, 0 unsupported
 alias_param: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
@@ -19,7 +19,7 @@ alias_in_loop: assuming pointer parameters are distinct allocations; proved prov
   ptrlocal_alias.c:43:15  not proved (sat)       bounds read p
       with $len(p) = 2147483647, n = 1
 alias_in_loop: 0 proved, 1 not proved, 0 unsupported
-alias_parent_valid: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects, and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
+alias_parent_valid: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
   ptrlocal_alias.c:49:21  not proved (sat)       valid pointer for c->in
       with $len(c) = 18446744073709551615, $len(c->in) = 0, i = 0
   ptrlocal_alias.c:50:13  not proved (sat)       bounds read c->in->nodes
