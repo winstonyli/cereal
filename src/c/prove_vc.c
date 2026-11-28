@@ -243,23 +243,31 @@ static Val ev_cmp(Ctx *x, int pun, Val a, Val b)
     return mkv(V_BOOL, r, 0, false);
 }
 
+/* The pointer the field chain fld ends at a dereference of (d is that dereference, off the chain's byte offset): a V_PTR to an
+ * allocation whose element type is d's.  The front half of a field access, shared with an interior address passed to a call. */
+static Val field_base(Ctx *x, St *s, uint32_t fld, uint32_t *d, uint32_t *off)
+{
+    const char *why;
+    Val p;
+    if (!field_chain(x, fld, d, off, &why))
+        return unsup(x, "%s", why);
+    p = chain_base(x, s, *d);
+    if (p.k != V_PTR)
+        return unsup(x, "a dereference of a non-pointer");
+    if (!ptr_compatible(x, p.al, nd(x->L, *d)->ty, NULL))
+        return unsup(x, "an access of another element type");
+    return p;
+}
+
 /* The pointer and integer array that field access fld (a chain of fields ending at a dereference) reads or writes.  An access at a
  * constant offset 0 owes no bounds goal (a struct pointer parameter has at least one element; an alias of it is that same allocation); `p[i].f` and `(p+k)->f` owe
  * theirs through `access`. */
 static Val field_access(Ctx *x, St *s, uint32_t fld, int *f, bool write)
 {
     uint32_t d, off;
-    const char *why;
-    Val p;
-    if (!field_chain(x, fld, &d, &off, &why))
-        return unsup(x, "%s", why);
+    Val p = field_base(x, s, fld, &d, &off);
     if (type_is_record(&x->c->tt, nd(x->L, fld)->ty) || tkind(x->c, nd(x->L, fld)->ty) == TY_ARRAY)
         return unsup(x, "a struct copy");         /* it would move the pointers inside */
-    p = chain_base(x, s, d);
-    if (p.k != V_PTR)
-        return unsup(x, "a dereference of a non-pointer");
-    if (!ptr_compatible(x, p.al, nd(x->L, d)->ty, NULL))
-        return unsup(x, "an access of another element type");
     *f = farr_of(x, p.al, off);
     if (!is_const0(x, p.t) || !param_rec(x, p.al))
         access(x, s, p, nd(x->L, d)->loc, write);
