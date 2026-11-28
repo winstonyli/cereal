@@ -443,9 +443,11 @@ void unseq(Ctx *x, uint32_t n)
         unsup(x, "operands of one operation with a call in one and a call, store or load through a pointer in another");
 }
 
-/* The canonical record type ty names, or 0. */
+/* The canonical record type ty names, or 0; an array type names its element's (a decayed array field points at its elements). */
 static TypeId rec_of(Ctx *x, TypeId ty)
 {
+    if (tkind(x->c, ty) == TY_ARRAY)
+        ty = type_base(&x->c->tt, type_canon(&x->c->tt, ty));
     return type_is_record(&x->c->tt, ty) ? type_record(&x->c->tt, ty)->ty : 0;
 }
 
@@ -534,9 +536,11 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
         }
     }
     for (j = 0; j < na; j++) {                  /* b1: a struct-pointer parameter points to at least one element; the callee's own proof assumes it */
-        if (bp[j].k == V_PTR && rec_of(x, pointee(x->c, nd(x->L, kid(x->L, n, j))->ty)) != 0 &&
-            rec_of(x, pointee(x->c, nd(x->L, kid(x->L, n, j))->ty)) != orec[j])
-            return unsup(x, "an argument of another struct type");      /* a cast to a struct the object is not (the callee's one-element assumption would not hold) */
+        if (bp[j].k == V_PTR) {             /* a struct (or array) pointee must be the object's own: the callee assumes one such element (a pointee array: its whole length) */
+            TypeId pt = pointee(x->c, nd(x->L, kid(x->L, n, j))->ty);
+            if (tkind(x->c, pt) == TY_ARRAY || (rec_of(x, pt) != 0 && rec_of(x, pt) != orec[j]))
+                return unsup(x, "an argument of another struct type");
+        }
         if (bp[j].k == V_PTR && x->al.data[bp[j].al].rec && !in_object(x, bp[j]))
             check(x, s, t->loc, fmt_a(x, "valid pointer for %s", name), op2(x, PS_BVULT, bp[j].t, x->al.data[bp[j].al].len));
     }

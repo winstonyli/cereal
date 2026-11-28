@@ -16,4 +16,12 @@ to_char: 1 proved, 0 not proved, 0 unsupported
 field_to_void: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
   call_cast_struct.c:16:40  proved                 valid pointer for use_v
 field_to_void: 1 proved, 0 not proved, 0 unsupported
+decayed_array_field: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_cast_struct.c:21:47  proved                 valid pointer for use_m
+decayed_array_field: 1 proved, 0 not proved, 0 unsupported
+flexible_field: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_cast_struct.c:22:44  proved                 valid pointer for use_m
+flexible_field: 1 proved, 0 not proved, 0 unsupported
+pointer_to_array: unsupported: an argument of another struct type
+int_to_array: unsupported: an argument of another struct type
 exit 1
