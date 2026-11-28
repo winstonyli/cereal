@@ -544,9 +544,13 @@ Val ev(Ctx *x, St *s, uint32_t n)
             return unsup(x, "a constant of a non-integer type");
         return mkv(V_BV, ps_bvc(&x->ps, w, w == 64 ? (uint64_t)t->val : (uint64_t)t->val & ((1ull << w) - 1)), w, sg);
     case TO_LOAD: return ev_load(x, s, n);
-    case TO_ADDR: {                             /* the address of a local object: its allocation at offset 0 */
+    case TO_ADDR: {                             /* the address of a local object: its allocation at offset 0; `&*e` is e (taking an address reads nothing) */
         int a = obj_base(x, n);
         Val p;
+        if (a < 0 && nd(L, kid(L, n, 0))->op == TO_DEREF) {
+            p = ev(x, s, kid(L, kid(L, n, 0), 0));
+            return p.k == V_PTR ? p : unsup(x, "the %s operation", opn[t->op]);
+        }
         if (a < 0)
             return unsup(x, "the %s operation", opn[t->op]);
         p = mkv(V_PTR, zero64(x), 64, false);
