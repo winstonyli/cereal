@@ -326,8 +326,6 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
         if (i >= 0)
             return mkv(V_BV, s->loc[i], x->sl.data[i].w, x->sl.data[i].sgn);
         a = alloc_of_sym(x, t->sym);
-        if (a >= 0 && x->inbind && a == x->bindal)
-            return unsup(x, "a pointer local used in its own initializer");
         if (a >= 0 && !is_ptr(x->c, nd(x->L, n)->ty))
             return unsup(x, "a struct or array by value");
         if (a >= 0) {
@@ -471,7 +469,8 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
     uint32_t na = t->nkids, j;
     Val *a, *bp, r;
     TypeId *orec;
-    bool vd, usable, sg = false, bound, opaque = false;
+    bool vd, usable, sg = false, opaque = false;
+    int ral;
     unsigned w = 0;
     size_t i;
     char nm[24];
@@ -483,10 +482,10 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
     if (t->width)
         return unsup(x, "a call of a function without a prototype or with a variable argument list");
     vd = tkind(x->c, t->ty) == TY_VOID;
-    bound = x->inbind && n == x->bindcall && is_ptr(x->c, t->ty);      /* the initialiser of a call-result local: its result is that local's allocation */
-    if (!vd && is_ptr(x->c, t->ty) && !bound)
+    ral = is_ptr(x->c, t->ty) ? node_alloc(x, PAR_LOCAL, n) : -1;      /* a pointer result is the allocation scan_nodes made for this call node */
+    if (!vd && is_ptr(x->c, t->ty) && ral < 0)
         return unsup(x, "a call with a pointer result");
-    if (!vd && !bound && !int_ty(x, t->ty, &w, &sg))
+    if (!vd && ral < 0 && !int_ty(x, t->ty, &w, &sg))
         return unsup(x, "a call with a result outside the subset");
     name = cident(x->c, csym(x->c, t->sym)->name);
     a = xa(x, (na ? na : 1) * sizeof *a);
@@ -555,9 +554,9 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
     }
     if (vd) {
         r = mkv(V_VOID, 0, 0, false);
-    } else if (bound) {
+    } else if (ral >= 0) {
         r = mkv(V_PTR, zero64(x), 64, false);
-        r.al = x->bindal;
+        r.al = ral;
     } else {
         snprintf(nm, sizeof nm, "c%u", x->nfresh++);
         r = mkv(V_BV, ps_var(&x->ps, nm, PS_BV, w), w, sg);

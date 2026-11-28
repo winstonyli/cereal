@@ -28,7 +28,7 @@ typedef struct Val {
 typedef struct Slot { uint32_t sym; uint8_t w; bool sgn, param, reg; } Slot;
 /* An allocation: what a pointer parameter points to, with its length in elements.  Its contents are one or more FArr: an integer array per
  * integer field (one, at offset 0, for an integer pointer). */
-typedef struct Alloc { uint32_t sym; uint32_t elem_bytes; TypeId rec; PsT len; uint64_t nelem; int parent; uint32_t poff; char name[48]; } Alloc;   /* rec: the canonical record type of a struct pointer, else 0; nelem: the constant length of a local object (> 0), else 0 (len is a free variable); parent: PAR_PARAM for a parameter, PAR_LOCAL for the object a call returns into a local (sym), PAR_OBJ for a local struct or array (sym), else the allocation whose pointer field at byte offset poff this is; name: for a witness */
+typedef struct Alloc { uint32_t sym; uint32_t elem_bytes; TypeId rec; PsT len; uint64_t nelem; int parent; uint32_t poff; char name[48]; } Alloc;   /* rec: the canonical record type of a struct pointer, else 0; nelem: the constant length of a local object (> 0), else 0 (len is a free variable); parent: PAR_PARAM for a parameter, PAR_LOCAL for the object a call returns (keyed by its call node in poff, no sym), PAR_OBJ for a local struct or array (sym) or a string literal (node in poff), else the allocation whose pointer field at byte offset poff this is; name: for a witness */
 enum { PAR_PARAM = -1, PAR_LOCAL = -2, PAR_OBJ = -3 };
 /* A pointer local bound once to an allocation (an alias of a parameter, a path, a call-result local or another alias): it holds that allocation at offset 0 and has no state. */
 typedef struct LBind { uint32_t sym; int al; } LBind;
@@ -58,9 +58,6 @@ typedef struct Ctx {
     VEC(FArr) fa;
     VEC(LBind) lb;
     bool nobind;            /* the body has a label, case or default: a declaration may be skipped, so no pointer local is bound */
-    bool inbind;            /* do_stmt is evaluating the call that initialises a call-result local: bindcall is its node */
-    uint32_t bindcall;      /* with inbind: the call node, and the allocation (bindal) it returns */
-    int bindal;
     uint32_t assume;       /* the report banner's assumptions table: bit i set = entry i of assume_txt is stated */
     uint32_t nblk;
     uint8_t *cut;           /* per block id */
@@ -105,6 +102,7 @@ bool is_const0(Ctx *x, PsT t);
 int slot_of(Ctx *x, uint32_t sym, bool reg);
 int alloc_of_sym(Ctx *x, uint32_t sym);
 int obj_base(Ctx *x, uint32_t n);
+int node_alloc(Ctx *x, int parent, uint32_t sn);
 int chain_alloc(Ctx *x, uint32_t d);
 bool under_obj(Ctx *x, int al);
 bool param_rec(Ctx *x, int al);

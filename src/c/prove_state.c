@@ -164,13 +164,16 @@ int alloc_of_sym(Ctx *x, uint32_t sym)
     return -1;
 }
 
-/* The allocation of the string literal at node sn (made by scan_nodes, keyed by its node in poff); -1 when there is none.
- * A literal is the one PAR_OBJ allocation with sym == SYM_NONE: the other (a local object, scan_syms) always carries its symbol. */
-static int lit_alloc(Ctx *x, uint32_t sn)
+/* The allocation keyed by node sn (made by scan_nodes, the node in poff); -1 when there is none.  A string literal is the PAR_OBJ one
+ * with sym == SYM_NONE (a local object always carries its symbol), a call's pointer result the PAR_LOCAL one.  Spec-stub node numbers
+ * are another function's: nothing is keyed in a spec tree (x->pool). */
+int node_alloc(Ctx *x, int parent, uint32_t sn)
 {
     size_t i;
+    if (x->pool)
+        return -1;
     for (i = 0; i < x->al.len; i++)
-        if (x->al.data[i].parent == PAR_OBJ && x->al.data[i].sym == SYM_NONE && x->al.data[i].poff == sn)
+        if (x->al.data[i].parent == parent && x->al.data[i].sym == SYM_NONE && x->al.data[i].poff == sn)
             return (int)i;
     return -1;
 }
@@ -188,7 +191,7 @@ int obj_base(Ctx *x, uint32_t n)
         t = nd(x->L, o);
     }
     if (t->op == TO_STR)
-        return x->pool ? -1 : lit_alloc(x, o);
+        return node_alloc(x, PAR_OBJ, o);
     if (t->op != TO_SYM)
         return -1;
     a = alloc_of_sym(x, t->sym);
@@ -272,6 +275,7 @@ static int ptr_root(Ctx *x, uint32_t n)
     switch (t->op) {
     case TO_PTRADD: case TO_CAST: case TO_DEREF: return ptr_root(x, kid(x->L, n, 0));
     case TO_ADDR: return obj_base(x, n);
+    case TO_CALL: return node_alloc(x, PAR_LOCAL, n);
     case TO_LOAD:
         n = kid(x->L, n, 0);
         t = nd(x->L, n);
@@ -369,8 +373,9 @@ static uint64_t obj_shape(Ctx *x, TypeId ty, TypeId *elem)
     return int_ty(x, *elem, &w, &sg) ? n : 0;
 }
 
-/* An allocation for a pointer to pt: sym names a parameter (parent PAR_PARAM), a local a call result is bound to (PAR_LOCAL) or a local
- * object of nelem elements of type pt (PAR_OBJ), else it is the array a pointer field of allocation parent holds at byte offset poff.
+/* An allocation for a pointer to pt: sym names a parameter (parent PAR_PARAM) or a local object of nelem elements of type pt (PAR_OBJ);
+ * a call's pointer result (PAR_LOCAL) has no sym and its call node in poff, a string literal (PAR_OBJ, no sym) its node; else it is
+ * the array a pointer field of allocation parent holds at byte offset poff.
  * nm names it in a refusal and a witness.  A struct's integer arrays are made by scan_fields; an integer pointee's one array here.  A
  * pointee outside the subset is noted and makes no allocation (an object's shape was checked by obj_shape). */
 static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t poff, uint64_t nelem, const char *nm)
@@ -439,9 +444,9 @@ static void make_path(Ctx *x, uint32_t ld)
 }
 
 /* The declaration n of a pointer local with an initialiser (`T *p = e;`): bound, when p is never an lvalue (evaluation refuses a store
- * to it, an increment or its address), to the allocation e names.  A call result is a new allocation of its own (PAR_LOCAL, found
- * by alloc_of_sym like a parameter); a load of a parameter, a path or an earlier alias is that allocation (an LBind).  Anything else
- * (an offset, NULL, a conditional) binds nothing, and a use of p is refused after the scan (noted as "the pointer local p").  The first declaration of a symbol
+ * to it, an increment or its address), to the allocation e names: a load of a parameter, a path or an earlier alias, an address, or a
+ * call's result (its node's own allocation, made by scan_nodes before this declaration), all an LBind.  Anything else (an offset,
+ * NULL, a conditional) binds nothing, and a use of p is refused after the scan (noted as "the pointer local p").  The first declaration of a symbol
  * wins (lowering leaves dead clones in the node array), and a later one is the same local. */
 static void bind_local(Ctx *x, uint32_t n)
 {
@@ -452,13 +457,40 @@ static void bind_local(Ctx *x, uint32_t n)
         return;
     while (nd(x->L, i)->op == TO_CAST)
         i = kid(x->L, i, 0);
-    if (nd(x->L, i)->op == TO_CALL) {
-        make_alloc(x, t->sym, pointee(x->c, t->ty), PAR_LOCAL, 0, 0, cident(x->c, csym(x->c, t->sym)->name));
-    } else if ((nd(x->L, i)->op == TO_LOAD || nd(x->L, i)->op == TO_ADDR) && (a = ptr_root(x, i)) >= 0) {
+    if ((nd(x->L, i)->op == TO_LOAD || nd(x->L, i)->op == TO_ADDR || nd(x->L, i)->op == TO_CALL) && (a = ptr_root(x, i)) >= 0) {
         LBind b;
         b.sym = t->sym; b.al = a;
         vec_push(&x->lb, b);
     }
+}
+
+/* The allocation of a direct call's pointer result, keyed by the call node (one per call site).  Node i is the call, or a pointer cast
+ * over one (through other casts): a void result takes the type of the first non-void cast above it (lowering makes every implicit
+ * conversion a cast, and a kid precedes its parent), and with none above it there is no allocation.  The name tells two calls of one
+ * callee apart in a witness. */
+static void call_result(Ctx *x, uint32_t i)
+{
+    const TNode *t = nd(x->L, i);
+    const TNode *k = t;
+    uint32_t cn = i;
+    TypeId pt;
+    SrcFile *f;
+    uint32_t line = 0, col = 0;
+    char nm[48];
+    while (k->op == TO_CAST) {
+        cn = kid(x->L, cn, 0);
+        k = nd(x->L, cn);
+    }
+    if (k->op != TO_CALL || !is_ptr(x->c, k->ty) || k->pun || k->width || node_alloc(x, PAR_LOCAL, cn) >= 0)
+        return;
+    pt = pointee(x->c, t->ty);
+    if (tkind(x->c, pt) == TY_VOID || (t->op == TO_CAST && tkind(x->c, pointee(x->c, k->ty)) != TY_VOID))
+        return;
+    f = srcmgr_file_of(x->c->sm, k->loc);
+    if (f)
+        srcmgr_linecol(f, k->loc, &line, &col);
+    snprintf(nm, sizeof nm, "%.30s()@%u:%u", cident(x->c, csym(x->c, k->sym)->name), line, col);
+    make_alloc(x, SYM_NONE, pt, PAR_LOCAL, cn, 0, nm);
 }
 
 /* The parameters and locals the nodes of x->L name (a retained spec's, when x->pool is set: its parameters are this function's). */
@@ -483,8 +515,12 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
         }
         if (t->op == TO_ADDR && !x->pool && nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_STR) {      /* a string literal: an allocation of its length */
             uint32_t sn = kid(x->L, (uint32_t)i, 0);
-            if (lit_alloc(x, sn) < 0 && (ne = obj_shape(x, nd(x->L, sn)->ty, &et)) > 0)
+            if (node_alloc(x, PAR_OBJ, sn) < 0 && (ne = obj_shape(x, nd(x->L, sn)->ty, &et)) > 0)
                 make_alloc(x, SYM_NONE, et, PAR_OBJ, sn, ne, "a string literal");
+            continue;
+        }
+        if (!x->pool && (t->op == TO_CALL || t->op == TO_CAST) && is_ptr(c, t->ty)) {      /* a call's pointer result: an allocation of its own */
+            call_result(x, (uint32_t)i);
             continue;
         }
         if (t->op == TO_LOCAL && !x->pool && !x->nobind && t->nkids == 1 && is_ptr(c, t->ty)) {
@@ -561,7 +597,7 @@ static void scan_fields(Ctx *x)
         al = chain_alloc(x, d);
         if (al < 0 || !x->al.data[al].rec) {
             note(x, al < 0 ? "a field of a pointer that is not a parameter plus an index" : "a field of the integer pointer %s",
-                 al < 0 ? "" : sym_name(x, x->al.data[al].sym));
+                 al < 0 ? "" : x->al.data[al].sym == SYM_NONE ? x->al.data[al].name : sym_name(x, x->al.data[al].sym));
             continue;
         }
         if (x->al.data[al].rec != type_record(&c->tt, nd(x->L, d)->ty)->ty) {

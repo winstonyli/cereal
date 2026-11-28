@@ -1,0 +1,11 @@
+r_discard_void: unsupported: a call with a pointer result
+r_void_arg: unsupported: a call with a pointer result
+r_cond: unsupported: a pointer used as a condition
+r_not: unsupported: a pointer used as a condition
+r_compare: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
+r_sum: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
+r_compound: unsupported: a pointer that is not a parameter plus an index
+r_memcpy: unsupported: a call with a pointer result
+r_indirect: unsupported: the global, static or function gp
+r_cast_int: unsupported: a comparison or pointer used as a value
+exit 1

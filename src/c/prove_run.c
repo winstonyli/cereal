@@ -199,17 +199,7 @@ static void do_stmt(Ctx *x, St *s, uint32_t n)
         al = alloc_of_sym(x, nd(L, n)->sym);
         if (nd(L, n)->nkids == 1 && (sl >= 0 || al >= 0 || int_ty(x, nd(L, kid(L, n, 0))->ty, &iw, &isg) || (effects(x, kid(L, n, 0)) & (EF_CALL | EF_STORE)))) {   /* evaluated for its goals, calls and stores even when nothing reads x (an integer initialiser owes its goals); a bound pointer local's initialiser owes its goals here */
             Val v;
-            bool own = al >= 0 && x->al.data[al].parent == PAR_LOCAL && x->al.data[al].sym == nd(L, n)->sym;
-            if (own) {              /* a call-result local: ev_call returns its allocation for this one call (one object per call site, the same one in every iteration of a loop: banner entry 7) */
-                uint32_t c = kid(L, n, 0);
-                while (nd(L, c)->op == TO_CAST)
-                    c = kid(L, c, 0);
-                x->bindcall = c;
-                x->bindal = al;
-                x->inbind = true;
-            }
             v = ev(x, s, kid(L, n, 0));
-            x->inbind = false;
             if (al >= 0 && (v.k != V_PTR || v.al != al || !is_const0(x, v.t)))        /* the initialiser evaluates to the local's allocation at offset 0 (checked, not trusted) */
                 unsup(x, "a pointer local whose initializer is not its allocation");
             if (sl >= 0) {
@@ -266,8 +256,7 @@ static void guard(Ctx *x, void (*f)(Ctx *, St *, uint32_t), St *s, uint32_t n)
     Cfg *L = x->L;
     memcpy(&save, &x->jb, sizeof save);
     if (setjmp(x->jb)) {
-        x->inbind = false;
-        x->L = L;                   /* a refusal inside a retained spec leaves its pool */
+        x->L = L;                  /* a refusal inside a retained spec leaves its pool */
         x->pool = NULL;
         x->args = NULL;
         x->inspec = false;
@@ -383,7 +372,7 @@ static const char *const assume_txt[] = {
     "there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked)",
     "a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen)",
     "the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field",
-    "the object a call returns into a local is one new object per call site (the same one in every iteration of a loop), distinct from the parameters and from local objects"};
+    "the object a call returns is one new object per call site (the same one in every iteration of a loop), distinct from the parameters and from local objects"};
 
 static void analyse(Ctx *x, PsSolver *sv, FILE *out)
 {
