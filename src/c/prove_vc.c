@@ -443,6 +443,12 @@ void unseq(Ctx *x, uint32_t n)
         unsup(x, "operands of one operation with a call in one and a call, store or load through a pointer in another");
 }
 
+/* The canonical record type ty names, or 0. */
+static TypeId rec_of(Ctx *x, TypeId ty)
+{
+    return type_is_record(&x->c->tt, ty) ? type_record(&x->c->tt, ty)->ty : 0;
+}
+
 /* Is call argument arg, after pointer casts, the address of a field (`&p->m`, `&p[i].m`, a decayed array field)?  fld is that field. */
 static bool opaque_arg(Ctx *x, uint32_t arg, uint32_t *fld)
 {
@@ -462,6 +468,7 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
     const Contract *k;
     uint32_t na = t->nkids, j;
     Val *a, *bp, r;
+    TypeId *orec;
     bool vd, usable, sg = false, bound, opaque = false;
     unsigned w = 0;
     size_t i;
@@ -482,12 +489,14 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
     name = cident(x->c, csym(x->c, t->sym)->name);
     a = xa(x, (na ? na : 1) * sizeof *a);
     bp = xa(x, (na ? na : 1) * sizeof *bp);
+    orec = xa(x, (na ? na : 1) * sizeof *orec);
     for (j = 0; j < na; j++) {
         uint32_t fld, d, off;
         if (opaque_arg(x, kid(x->L, n, j), &fld)) {       /* an interior address: only its base pointer is a value (b1 below) */
             if (is_ptr(x->c, nd(x->L, fld)->ty))
                 return unsup(x, "the address of a pointer field");
             bp[j] = field_base(x, s, fld, &d, &off);
+            orec[j] = rec_of(x, nd(x->L, fld)->ty);
             a[j] = mkv(V_VOID, 0, 0, false);
             opaque = true;
             continue;
@@ -496,6 +505,7 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
         if (a[j].k != V_PTR)
             a[j] = bv(x, a[j]);
         bp[j] = a[j];
+        orec[j] = a[j].k == V_PTR ? x->al.data[a[j].al].rec : 0;
     }
     k = sum_find(x->c, t->sym);
     if (k && (k->unlowerable || k->call_unusable))
@@ -523,9 +533,13 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
                 return unsup(x, "an argument of another element type");
         }
     }
-    for (j = 0; j < na; j++)                    /* b1: a struct-pointer parameter points to at least one element; the callee's own proof assumes it */
+    for (j = 0; j < na; j++) {                  /* b1: a struct-pointer parameter points to at least one element; the callee's own proof assumes it */
+        if (bp[j].k == V_PTR && rec_of(x, pointee(x->c, nd(x->L, kid(x->L, n, j))->ty)) != 0 &&
+            rec_of(x, pointee(x->c, nd(x->L, kid(x->L, n, j))->ty)) != orec[j])
+            return unsup(x, "an argument of another struct type");      /* a cast to a struct the object is not (the callee's one-element assumption would not hold) */
         if (bp[j].k == V_PTR && x->al.data[bp[j].al].rec && !in_object(x, bp[j]))
             check(x, s, t->loc, fmt_a(x, "valid pointer for %s", name), op2(x, PS_BVULT, bp[j].t, x->al.data[bp[j].al].len));
+    }
     if (usable)
         for (i = 0; i < k->req.len; i++) {
             x->args = a;

@@ -1,0 +1,19 @@
+whole_to_big: unsupported: an argument of another struct type
+field_to_big: unsupported: an argument of another struct type
+int_array_to_m: unsupported: an argument of another struct type
+same_struct: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_cast_struct.c:12:38  proved                 valid pointer for use_m
+same_struct: 1 proved, 0 not proved, 0 unsupported
+same_whole: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_cast_struct.c:13:37  proved                 valid pointer for use_m
+same_whole: 1 proved, 0 not proved, 0 unsupported
+to_void: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_cast_struct.c:14:34  proved                 valid pointer for use_v
+to_void: 1 proved, 0 not proved, 0 unsupported
+to_char: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_cast_struct.c:15:34  proved                 valid pointer for use_c
+to_char: 1 proved, 0 not proved, 0 unsupported
+field_to_void: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_cast_struct.c:16:40  proved                 valid pointer for use_v
+field_to_void: 1 proved, 0 not proved, 0 unsupported
+exit 1
