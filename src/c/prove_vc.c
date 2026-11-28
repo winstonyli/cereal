@@ -443,6 +443,17 @@ void unseq(Ctx *x, uint32_t n)
         unsup(x, "operands of one operation with a call in one and a call, store or load through a pointer in another");
 }
 
+/* Is call argument arg, after pointer casts, the address of a field (`&p->m`, `&p[i].m`, a decayed array field)?  fld is that field. */
+static bool opaque_arg(Ctx *x, uint32_t arg, uint32_t *fld)
+{
+    while (nd(x->L, arg)->op == TO_CAST && is_ptr(x->c, nd(x->L, arg)->ty) && is_ptr(x->c, nd(x->L, kid(x->L, arg, 0))->ty))
+        arg = kid(x->L, arg, 0);
+    if (nd(x->L, arg)->op != TO_ADDR || nd(x->L, kid(x->L, arg, 0))->op != TO_FIELD)
+        return false;
+    *fld = kid(x->L, arg, 0);
+    return true;
+}
+
 /* A call: its arguments, what it owes the callee's contract, then its havoc and result under that contract's ensures.  The callee's body is
  * never seen: a callee without a contract changes every field array and returns a fresh value. */
 static Val ev_call(Ctx *x, St *s, uint32_t n)
@@ -450,8 +461,8 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
     const TNode *t = nd(x->L, n);
     const Contract *k;
     uint32_t na = t->nkids, j;
-    Val *a, r;
-    bool vd, usable, sg = false, bound;
+    Val *a, *bp, r;
+    bool vd, usable, sg = false, bound, opaque = false;
     unsigned w = 0;
     size_t i;
     char nm[24];
@@ -470,15 +481,28 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
         return unsup(x, "a call with a result outside the subset");
     name = cident(x->c, csym(x->c, t->sym)->name);
     a = xa(x, (na ? na : 1) * sizeof *a);
+    bp = xa(x, (na ? na : 1) * sizeof *bp);
     for (j = 0; j < na; j++) {
+        uint32_t fld, d, off;
+        if (opaque_arg(x, kid(x->L, n, j), &fld)) {       /* an interior address: only its base pointer is a value (b1 below) */
+            if (is_ptr(x->c, nd(x->L, fld)->ty))
+                return unsup(x, "the address of a pointer field");
+            bp[j] = field_base(x, s, fld, &d, &off);
+            a[j] = mkv(V_VOID, 0, 0, false);
+            opaque = true;
+            continue;
+        }
         a[j] = ev(x, s, kid(x->L, n, j));
         if (a[j].k != V_PTR)
             a[j] = bv(x, a[j]);
+        bp[j] = a[j];
     }
     k = sum_find(x->c, t->sym);
     if (k && (k->unlowerable || k->call_unusable))
         return unsup(x, "a call of a function whose contract does not lower");
     usable = k && (k->req.len || k->ens.len);
+    if (usable && opaque)
+        return unsup(x, "an interior address given to a callee with a contract");
     x->assume |= 4 | 16;
     if (!k)
         x->assume |= 32;
@@ -500,8 +524,8 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
         }
     }
     for (j = 0; j < na; j++)                    /* b1: a struct-pointer parameter points to at least one element; the callee's own proof assumes it */
-        if (a[j].k == V_PTR && x->al.data[a[j].al].rec && !in_object(x, a[j]))
-            check(x, s, t->loc, fmt_a(x, "valid pointer for %s", name), op2(x, PS_BVULT, a[j].t, x->al.data[a[j].al].len));
+        if (bp[j].k == V_PTR && x->al.data[bp[j].al].rec && !in_object(x, bp[j]))
+            check(x, s, t->loc, fmt_a(x, "valid pointer for %s", name), op2(x, PS_BVULT, bp[j].t, x->al.data[bp[j].al].len));
     if (usable)
         for (i = 0; i < k->req.len; i++) {
             x->args = a;

@@ -1,0 +1,31 @@
+field_after: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  addr_arg.c:11:10  proved                 valid pointer for use_m
+  addr_arg.c:9:1  not proved (sat)       ensures
+      with $len(p) = 18446744073709551615
+field_after: 1 proved, 1 not proved, 0 unsupported
+elem: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  addr_arg.c:16:10  not proved (sat)       valid pointer for use_m
+      with $len(p) = 1, i = -1
+elem: 0 proved, 1 not proved, 0 unsupported
+elem_in: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  addr_arg.c:21:10  proved                 valid pointer for use_m
+elem_in: 1 proved, 0 not proved, 0 unsupported
+next_without: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
+  addr_arg.c:25:10  not proved (sat)       valid pointer for use_m
+      with $len(p) = 18446744073709551615, $len(p->nx) = 0
+next_without: 0 proved, 1 not proved, 0 unsupported
+next_with: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
+  addr_arg.c:30:10  proved                 valid pointer for use_m
+next_with: 1 proved, 0 not proved, 0 unsupported
+decayed: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  addr_arg.c:34:8  proved                 valid pointer for use
+decayed: 1 proved, 0 not proved, 0 unsupported
+scalar_field: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  addr_arg.c:38:8  proved                 valid pointer for use
+scalar_field: 1 proved, 0 not proved, 0 unsupported
+local_field: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+local_field: 0 proved, 0 not proved, 0 unsupported
+cast_arg: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  addr_arg.c:47:8  proved                 valid pointer for use
+cast_arg: 1 proved, 0 not proved, 0 unsupported
+exit 1
