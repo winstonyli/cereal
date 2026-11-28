@@ -1,0 +1,8 @@
+masked: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  lit_local.c:5:13  proved                 bounds read a string literal
+masked: 1 proved, 0 not proved, 0 unsupported
+unmasked: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  lit_local.c:10:13  not proved (sat)       bounds read a string literal
+      with i = 4
+unmasked: 0 proved, 1 not proved, 0 unsupported
+exit 1

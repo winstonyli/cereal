@@ -1,0 +1,5 @@
+callee: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  lit_spec.c:5:13  proved                 bounds read s
+callee: 1 proved, 0 not proved, 0 unsupported
+caller: unsupported: the addr operation
+exit 1

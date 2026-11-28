@@ -1,0 +1,10 @@
+need4: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  lit_callee_len.c:5:13  proved                 bounds read s
+need4: 1 proved, 0 not proved, 0 unsupported
+ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  lit_callee_len.c:9:17  proved                 requires of need4
+ok: 1 proved, 0 not proved, 0 unsupported
+too_short: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  lit_callee_len.c:13:17  not proved (sat)       requires of need4
+too_short: 0 proved, 1 not proved, 0 unsupported
+exit 1

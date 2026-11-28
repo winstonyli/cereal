@@ -164,14 +164,30 @@ int alloc_of_sym(Ctx *x, uint32_t sym)
     return -1;
 }
 
-/* The allocation of the local object n names: the symbol itself or its address.  It must be the symbol's own allocation, not an
- * alias's (an alias is a pointer local, and `&q` of it stays refused). */
+/* The allocation of the string literal at node sn (made by scan_nodes, keyed by its node in poff); -1 when there is none. */
+static int lit_alloc(Ctx *x, uint32_t sn)
+{
+    size_t i;
+    for (i = 0; i < x->al.len; i++)
+        if (x->al.data[i].parent == PAR_OBJ && x->al.data[i].sym == SYM_NONE && x->al.data[i].poff == sn)
+            return (int)i;
+    return -1;
+}
+
+/* The allocation of the local object n names: the symbol itself or its address, or a string literal's.  It must be the symbol's own
+ * allocation, not an alias's (an alias is a pointer local, and `&q` of it stays refused).  A literal is not resolved in a spec tree
+ * (x->pool): its node numbers are another function's. */
 int obj_base(Ctx *x, uint32_t n)
 {
     const TNode *t = nd(x->L, n);
+    uint32_t o = n;
     int a;
-    if (t->op == TO_ADDR)
-        t = nd(x->L, kid(x->L, n, 0));
+    if (t->op == TO_ADDR) {
+        o = kid(x->L, n, 0);
+        t = nd(x->L, o);
+    }
+    if (t->op == TO_STR)
+        return x->pool ? -1 : lit_alloc(x, o);
     if (t->op != TO_SYM)
         return -1;
     a = alloc_of_sym(x, t->sym);
@@ -462,6 +478,12 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
         TypeId et;
         if (t->op == TO_LOAD && is_ptr(c, t->ty) && nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_FIELD) {
             make_path(x, (uint32_t)i);
+            continue;
+        }
+        if (t->op == TO_ADDR && !x->pool && nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_STR) {      /* a string literal: an allocation of its length */
+            uint32_t sn = kid(x->L, (uint32_t)i, 0);
+            if (lit_alloc(x, sn) < 0 && (ne = obj_shape(x, nd(x->L, sn)->ty, &et)) > 0)
+                make_alloc(x, SYM_NONE, et, PAR_OBJ, sn, ne, "a string literal");
             continue;
         }
         if (t->op == TO_LOCAL && !x->pool && !x->nobind && t->nkids == 1 && is_ptr(c, t->ty)) {

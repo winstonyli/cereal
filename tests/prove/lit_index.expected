@@ -1,0 +1,13 @@
+in_mask: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  lit_index.c:4:18  proved                 bounds read a string literal
+in_mask: 1 proved, 0 not proved, 0 unsupported
+unconstrained: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  lit_index.c:8:18  not proved (sat)       bounds read a string literal
+      with i = 5
+unconstrained: 0 proved, 1 not proved, 0 unsupported
+nul: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+nul: 0 proved, 0 not proved, 0 unsupported
+past: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  lit_index.c:16:18  not proved (sat)       bounds read a string literal
+past: 0 proved, 1 not proved, 0 unsupported
+exit 1

@@ -1,0 +1,5 @@
+variadic: unsupported: a call of a function without a prototype or with a variable argument list
+compare: unsupported: a pointer comparison
+pick: unsupported: a register of a type outside the subset
+returned: unsupported: the address of a local
+exit 1
