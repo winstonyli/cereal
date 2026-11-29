@@ -436,7 +436,7 @@ int q365(struct S *s, int *a)
     needeither(a);
     return 0;
 }
-/* T: R */
+/* T: D (archive note: C1 proves this read, because a callee with only an ensures on a NULL argument makes the path vacuous (plan round 7)) */
 int q366(struct S *s, int *a)
 {
 #pragma cereal requires $len(a) >= 4
@@ -444,7 +444,7 @@ int q366(struct S *s, int *a)
     if (a) return a[100];
     return 0;
 }
-/* T: R */
+/* T: D (archive note: C1 proves this read, because a callee with only an ensures on a NULL argument makes the path vacuous (plan round 7)) */
 int q367(struct S *s, int *a)
 {
 #pragma cereal requires $len(a) >= 4

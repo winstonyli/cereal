@@ -208,7 +208,7 @@ int q1213(int *a)
     if (!gp) return a[100];
     return 0;
 }
-/* T: R */
+/* T: D (archive note: C1 proves this read, because gbuf is a global array: the branch is dead) */
 int q1214(int *a)
 {
 #pragma cereal requires $len(a) >= 4
