@@ -686,14 +686,17 @@ void scan_syms(Ctx *x)
 
 void push_hy(St *s, PsT t) { vec_push(&s->hy, t); }
 
+/* A state's cells are one block (slots, then field arrays), so a copy and a join are one loop each; a region added after the field arrays is counted here. */
+size_t st_cells(const Ctx *x) { return x->sl.len + x->fa.len; }
+
 St *st_init(Ctx *x, unsigned rg)
 {
     size_t i;
     char nm[48];
     St *s = xa(x, sizeof *s);
     vec_push(&x->sts, s);
-    s->loc = xa(x, x->sl.len * sizeof(PsT));
-    s->mem = xa(x, x->fa.len * sizeof(PsT));
+    s->loc = xa(x, st_cells(x) * sizeof(PsT));
+    s->mem = s->loc + x->sl.len;
     for (i = 0; i < x->sl.len; i++) {
         const Slot *sl = &x->sl.data[i];
         if (sl->param)
@@ -720,10 +723,9 @@ St *st_copy(Ctx *x, const St *s)
 {
     St *r = xa(x, sizeof *r);
     vec_push(&x->sts, r);
-    r->loc = xa(x, x->sl.len * sizeof(PsT));
-    r->mem = xa(x, x->fa.len * sizeof(PsT));
-    memcpy(r->loc, s->loc, x->sl.len * sizeof(PsT));
-    memcpy(r->mem, s->mem, x->fa.len * sizeof(PsT));
+    r->loc = xa(x, st_cells(x) * sizeof(PsT));
+    r->mem = r->loc + x->sl.len;
+    memcpy(r->loc, s->loc, st_cells(x) * sizeof(PsT));
     r->hy.data = NULL;
     r->hy.len = 0;
     r->hy.cap = 0;
@@ -789,7 +791,7 @@ St *merge(Ctx *x, St *list)
     r = st_copy(x, v[0]);
     r->hy.len = p;
     push_hy(r, dis);
-    for (k = 0; k < x->sl.len; k++) {
+    for (k = 0; k < st_cells(x); k++) {     /* every cell: a slot, a field array */
         PsT val = v[n - 1]->loc[k];
         bool same = true;
         for (i = 0; i + 1 < n; i++)
@@ -798,16 +800,6 @@ St *merge(Ctx *x, St *list)
             for (i = n - 1; i-- > 0;)
                 val = ps_ite(&x->ps, R[i], v[i]->loc[k], val);
         r->loc[k] = val;
-    }
-    for (k = 0; k < x->fa.len; k++) {
-        PsT val = v[n - 1]->mem[k];
-        bool same = true;
-        for (i = 0; i + 1 < n; i++)
-            same &= v[i]->mem[k] == val;
-        if (!same)
-            for (i = n - 1; i-- > 0;)
-                val = ps_ite(&x->ps, R[i], v[i]->mem[k], val);
-        r->mem[k] = val;
     }
     return r;
 }

@@ -36,7 +36,7 @@ typedef struct LBind { uint32_t sym; int al; } LBind;
 typedef struct FArr { int al; uint32_t off; uint8_t w; bool sgn, stored; PsT mem0; } FArr;
 
 typedef struct St {
-    PsT *loc, *mem;         /* per slot, per FArr */
+    PsT *loc, *mem;         /* one block of cells: loc is its start, per slot; mem follows it, per FArr (a later region goes after mem: st_cells counts them all) */
     VEC(PsT) hy;            /* the path condition and the accesses assumed in bounds */
     struct St *next;        /* the states waiting at one block (Ctx.pend) */
 } St;
@@ -112,6 +112,7 @@ bool path_key(Ctx *x, uint32_t fld, int *parent, uint32_t *poff, const char **wh
 const char *sym_name(Ctx *x, uint32_t sym);
 void scan_syms(Ctx *x);
 void push_hy(St *s, PsT t);
+size_t st_cells(const Ctx *x);
 St *st_init(Ctx *x, unsigned rg);
 St *st_copy(Ctx *x, const St *s);
 void add_goal(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g);
