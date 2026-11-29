@@ -126,5 +126,6 @@ Val bv(Ctx *x, Val v);
 enum { EF_CALL = 1, EF_STORE = 2, EF_MEM = 4 };
 unsigned effects(Ctx *x, uint32_t n);   /* the EF_ bits of a subtree: a call, a store, a load through a pointer */
 void unseq(Ctx *x, uint32_t n);          /* refuses a node whose operands include a call and another effect */
+void unseq_node(Ctx *x, uint32_t n);     /* ... when n is an operation with unsequenced operands */
 
 #endif

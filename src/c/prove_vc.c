@@ -441,6 +441,14 @@ void unseq(Ctx *x, uint32_t n)
         unsup(x, "operands of one operation with a call in one and a call, store or load through a pointer in another");
 }
 
+/* unseq for a node whose operands are unsequenced: the operands of a call, an arithmetic or comparison operator, a pointer addition, a store. */
+void unseq_node(Ctx *x, uint32_t n)
+{
+    const TNode *t = nd(x->L, n);
+    if (t->nkids > 1 && (t->op == TO_CALL || t->op == TO_BINOP || t->op == TO_CMP || t->op == TO_PTRADD || t->op == TO_STORE))
+        unseq(x, n);
+}
+
 /* The canonical record type ty names, or 0; an array type names its element's (a decayed array field points at its elements). */
 static TypeId rec_of(Ctx *x, TypeId ty)
 {
@@ -583,9 +591,8 @@ Val ev(Ctx *x, St *s, uint32_t n)
     const TNode *t = nd(L, n);
     unsigned w;
     bool sg;
-    if (x->hascall && !x->inspec && t->nkids > 1 &&
-        (t->op == TO_CALL || t->op == TO_BINOP || t->op == TO_CMP || t->op == TO_PTRADD || t->op == TO_STORE))
-        unseq(x, n);
+    if (x->hascall && !x->inspec)
+        unseq_node(x, n);
     switch (t->op) {
     case TO_CALL: return ev_call(x, s, n);
     case TO_CONST:

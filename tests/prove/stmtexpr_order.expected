@@ -1,0 +1,5 @@
+read_in: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
+call_in: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
+plain: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
+no_effect: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
+exit 1

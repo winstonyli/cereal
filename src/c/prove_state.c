@@ -622,6 +622,22 @@ static void scan_fields(Ctx *x)
     }
 }
 
+/* Does the subtree of n hold a statement expression (which the lowering splits into statements ahead of the node holding it)? */
+static bool has_stmtexpr(const Ctx *x, uint32_t n)
+{
+    const TNode *t;
+    uint32_t j;
+    if (n == TN)                    /* an absent kid */
+        return false;
+    t = &x->L->e->nodes.data[n];
+    if (t->op == TO_STMTEXPR)
+        return true;
+    for (j = 0; j < t->nkids; j++)
+        if (has_stmtexpr(x, x->L->e->kids.data[t->kid0 + j]))
+            return true;
+    return false;
+}
+
 /* Finds the parameters and locals, and which allocations are stored to.  A symbol outside the subset is noted and skipped, so
  * the refusal lists every one; the run ends after the scan.  A contract inherited from a prototype is scanned too: a parameter
  * only it names still gets its slot or allocation. */
@@ -675,9 +691,13 @@ void scan_syms(Ctx *x)
             x->fa.data[farr_of(x, al, off)].stored = true;
         }
     }
-    if (x->hascall)                 /* a call may store to any of them: a loop region starts them havoced */
+    if (x->hascall) {               /* a call may store to any of them: a loop region starts them havoced */
         for (i = 0; i < x->fa.len; i++)
             x->fa.data[i].stored = true;
+        for (i = 0; i < e->nodes.len; i++)      /* the lowering runs a statement expression's statements ahead of the operation holding it: check the order on the tree as written too */
+            if (has_stmtexpr(x, (uint32_t)i))
+                unseq_node(x, (uint32_t)i);
+    }
     if (x->hascall && hasreg && x->fa.len)   /* a ?:, && or || splits its operands over blocks, where no operand order can be checked */
         unsup(x, "a call in a function with a conditional expression value (?:, && or ||) and memory");
 }
