@@ -15,4 +15,9 @@ a_ens_field: assuming pointer parameters are distinct allocations, struct-pointe
 a_ens_field: 0 proved, 1 not proved, 0 unsupported
 a_struct: unsupported: a NULL given to a struct pointer
 a_arr: unsupported: a NULL given to a struct pointer
+a_ens_second: unsupported: a NULL given to a parameter an ensures names
+a_ens_other: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  null_arg.c:53:6  not proved (sat)       bounds write a
+      with $len(a) = 64
+a_ens_other: 0 proved, 1 not proved, 0 unsupported
 exit 1

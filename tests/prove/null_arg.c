@@ -36,3 +36,19 @@ void a_ens_field(struct S *s, int *a)
 }
 void a_struct(void) { get(0); }
 void a_arr(void) { take_arr(0); }
+void fill2(int *p, int *q);
+#pragma cereal ensures q != 0
+void fill2(int *p, int *q);
+/* the parameter an ensures names is the second one: a NULL there is refused, a NULL in the first is taken */
+void a_ens_second(int *a)
+{
+#pragma cereal requires $len(a) >= 4
+    fill2(a, 0);
+    a[100] = 1;
+}
+void a_ens_other(int *a)
+{
+#pragma cereal requires $len(a) >= 4
+    fill2(0, a);
+    a[100] = 1;
+}

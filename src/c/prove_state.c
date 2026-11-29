@@ -507,8 +507,8 @@ static void call_result(Ctx *x, uint32_t i)
     snprintf(nm, sizeof nm, "%.30s()@%u:%u", cident(x->c, csym(x->c, k->sym)->name), line, col);
     size_t bl = strlen(nm);
     unsigned same = 0;
-    for (unsigned i = 0; i < x->al.len; i++)      /* two calls from one macro body share a position: number them so a witness names one */
-        same += !strncmp(x->al.data[i].name, nm, bl) && (!x->al.data[i].name[bl] || x->al.data[i].name[bl] == '#');
+    for (unsigned ai = 0; ai < x->al.len; ai++)      /* two calls from one macro body share a position: number them so a witness names one */
+        same += !strncmp(x->al.data[ai].name, nm, bl) && (!x->al.data[ai].name[bl] || x->al.data[ai].name[bl] == '#');
     if (same)
         snprintf(nm + bl, sizeof nm - bl, "#%u", same + 1);
     make_alloc(x, SYM_NONE, pt, PAR_LOCAL, cn, 0, nm);
