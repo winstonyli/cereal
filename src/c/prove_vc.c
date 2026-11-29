@@ -449,6 +449,22 @@ void unseq_node(Ctx *x, uint32_t n)
         unseq(x, n);
 }
 
+/* Does the spec tree at n of pool e name the parameter whose symbol ref is sym? */
+static bool spec_names(const El *e, uint32_t n, uint32_t sym)
+{
+    const TNode *t;
+    uint32_t j;
+    if (n == TN)
+        return false;
+    t = &e->nodes.data[n];
+    if (t->op == TO_SYM && t->sym == sym)
+        return true;
+    for (j = 0; j < t->nkids; j++)
+        if (spec_names(e, e->kids.data[t->kid0 + j], sym))
+            return true;
+    return false;
+}
+
 /* The canonical record type ty names, or 0; an array type names its element's (a decayed array field points at its elements). */
 static TypeId rec_of(Ctx *x, TypeId ty)
 {
@@ -548,6 +564,14 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
             if (tkind(x->c, pt) == TY_ARRAY || (rec_of(x, pt) != 0 && rec_of(x, pt) != orec[j]))
                 return unsup(x, "an argument of another struct type");
         }
+        if (bp[j].k == V_BV && is_ptr(x->c, nd(x->L, kid(x->L, n, j))->ty)) {      /* a NULL: the callee assumes one element of a struct or array pointee */
+            TypeId pt = pointee(x->c, nd(x->L, kid(x->L, n, j))->ty);
+            if (tkind(x->c, pt) == TY_ARRAY || rec_of(x, pt) != 0)
+                return unsup(x, "a NULL given to a struct pointer");
+            for (i = 0; usable && i < k->ens.len; i++)         /* an ensures that names it would hold of NULL as a hypothesis, and make the path vacuous */
+                if (k->psym.data[j] != SYM_NONE && spec_names(k->e, k->ens.data[i], k->psym.data[j]))
+                    return unsup(x, "a NULL given to a parameter an ensures names");
+        }
         if (bp[j].k == V_PTR && x->al.data[bp[j].al].rec && !in_object(x, bp[j]))
             check(x, s, t->loc, fmt_a(x, "valid pointer for %s", name), op2(x, PS_BVULT, bp[j].t, x->al.data[bp[j].al].len));
     }
@@ -596,6 +620,8 @@ Val ev(Ctx *x, St *s, uint32_t n)
     switch (t->op) {
     case TO_CALL: return ev_call(x, s, n);
     case TO_CONST:
+        if (is_ptr(x->c, t->ty) && t->val == 0)         /* NULL: a 64-bit zero of pointer type */
+            return mkv(V_BV, ps_bvc(&x->ps, 64, 0), 64, false);
         if (!int_ty(x, t->ty, &w, &sg))
             return unsup(x, "a constant of a non-integer type");
         return mkv(V_BV, ps_bvc(&x->ps, w, w == 64 ? (uint64_t)t->val : (uint64_t)t->val & ((1ull << w) - 1)), w, sg);
@@ -696,8 +722,12 @@ Val ev(Ctx *x, St *s, uint32_t n)
     }
     case TO_CMP: {
         Val a = ev(x, s, kid(L, n, 0)), b = ev(x, s, kid(L, n, 1));
-        if (a.k == V_PTR || b.k == V_PTR)
-            return unsup(x, "a pointer comparison");
+        if (a.k == V_PTR || b.k == V_PTR) {         /* only == and != against NULL (the one 64-bit zero of pointer type): the pointer's own test */
+            Val p = a.k == V_PTR ? a : b, o = a.k == V_PTR ? b : a;
+            if ((t->pun != P_EQEQ && t->pun != P_NE) || o.k != V_BV || !is_const0(x, o.t))
+                return unsup(x, "a pointer comparison");
+            return boolv(x, t->ty, t->pun == P_EQEQ ? notq(x, cnd(x, p)) : cnd(x, p));
+        }
         a = ev_cmp(x, t->pun, a, b);
         return boolv(x, t->ty, a.t);
     }

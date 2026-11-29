@@ -1,0 +1,18 @@
+a_int: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+a_int: 0 proved, 0 not proved, 0 unsupported
+a_char: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+a_char: 0 proved, 0 not proved, 0 unsupported
+a_void: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+a_void: 0 proved, 0 not proved, 0 unsupported
+a_req: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  null_arg.c:23:28  not proved (sat)       requires of take_req
+a_req: 0 proved, 1 not proved, 0 unsupported
+a_len: unsupported: $len of something but a pointer parameter
+a_ens: unsupported: a NULL given to a parameter an ensures names
+a_ens_field: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
+  null_arg.c:35:19  not proved (sat)       bounds write a
+      with $len(a) = 64, $len(s) = 18446744073709551615
+a_ens_field: 0 proved, 1 not proved, 0 unsupported
+a_struct: unsupported: a NULL given to a struct pointer
+a_arr: unsupported: a NULL given to a struct pointer
+exit 1

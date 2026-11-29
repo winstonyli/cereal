@@ -1,2 +1,2 @@
-nul: unsupported: a constant of a non-integer type
+nul: unsupported: a NULL given to a struct pointer
 exit 1
