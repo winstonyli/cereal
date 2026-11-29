@@ -1,4 +1,4 @@
-/* A call's pointer result used inline is one allocation per call node, like a call-result local (docs/PROVE_CALLRES_PLAN.md, R1). */
+/* A call's pointer result used inline is one allocation per call node, the same as one reached through a local alias (docs/PROVE_CALLRES_PLAN.md, R1). */
 #include <stdlib.h>
 #include <string.h>
 struct N { int k; int j; struct N *next; int m; };

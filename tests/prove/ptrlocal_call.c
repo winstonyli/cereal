@@ -1,4 +1,4 @@
-/* A pointer local bound to a call result is a new allocation of its own, one per call site (docs/PROVE_POINTER_LOCALS_PLAN.md, P1). */
+/* A pointer local initialised from a call is an alias of that call's result, one allocation per call node (docs/PROVE_CALLRES_PLAN.md; first built as P1 in docs/PROVE_POINTER_LOCALS_PLAN.md). */
 #include <stdlib.h>
 struct N { int k; int j; };
 struct C { int nn; int *nodes; };

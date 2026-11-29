@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 ---
 
 # `--prove`: a call's pointer result as an allocation
@@ -41,15 +41,15 @@ Searched: assuming validity for typed results (a3) and all results (a2) (rejecte
 R1. The mechanism and the unification: `node_alloc` (replacing `lit_alloc`), scan, `ptr_root`, `ev_call`, `bind_local` (+ `TO_CALL` in its condition), `scan_fields` name, the deletions, the banner text and stale comments. Tests (TDD: watch each fail first), three files:
 - `callres_inline.c`: `lookup(c)->k` read and write, `getbuf(c)[i]`, `use(&lookup(c)->m)`, `lookup(c)->next->k`, `*getbuf(c)`, a call in a loop (one allocation, havoc each iteration), two statements reading different calls (independent values; a callee returning its argument proves no equality), `return lookup(c);`, a discarded `lookup(c);`: translated, each dereference not proved with `$len(lookup()@..) = 0`, other goals proved.
 - `callres_cast.c`: `(struct N *)generic()`, `struct N *n = malloc(..)`, and `char *p = (char *)lookup()` (refused or accepted as the build decides, recorded).
-- `callres_refuse.c`: `malloc(8);`, `f(malloc(8))`, `lookup(c)->k += 1`, `memcpy(d, getbuf(c), 4)`, a condition on a result, a compare, `lookup(a)->k + lookup(b)->k`, a variadic call, an indirect call.
-Existing goldens regenerated, each diff read (prototype: exactly these, nothing else): `ptrlocal_call` (names only: `d`→`lookup()@..`, `b`→`getbuf()@..`, `n`→`malloc()@..`, and banner entry 7); `call_refuse` line 3 (`ptr_result` now translated, `bounds read ptr()`); `ptrlocal_refuse` lines 17-18 (`call_deref`, `call_nested` translated), 23 (`self_call` translated, 0 goals), 24 (`int_to_ptr`: message "a cast to a pointer" → "the pointer local q"); `prove_fuzz.c` one refusal message. Check: the suite, `prove_sum` and `hash.h` unchanged, and a corpus rerun against `~/cp/arg1` (translated, reaching, proved separately; nothing lost; count of `char *p = (char *)call()` shapes).
+- `callres_refuse.c`: `malloc(8);`, `f(malloc(8))`, `lookup(c)->k += 1`, `memcpy(d, getbuf(c), 4)`, a condition on a result, a compare, `lookup(a)->k + lookup(b)->k`, an indirect call, a cast of the result to an integer. (Variadic calls were planned here; they refuse already and stay in `call_refuse.c`.)
+Existing goldens regenerated, each diff read (prototype: exactly these, nothing else): `ptrlocal_call` (names only: `d`→`lookup()@..`, `b`→`getbuf()@..`, `n`→`malloc()@..`, and banner entry 7); `call_refuse` line 3 (`ptr_result` now translated, `bounds read ptr()`); `ptrlocal_refuse` lines 17-18 (`call_deref`, `call_nested` translated), 23 (`self_call` translated, 0 goals), 24 (`int_to_ptr`: message "a cast to a pointer" → "the pointer local q"). (The plan expected a `prove_fuzz.c` golden to change; none did.) Check: the suite, `prove_sum` and `hash.h` unchanged, and a corpus rerun against `~/cp/arg1` (translated, reaching, proved separately; nothing lost; count of `char *p = (char *)call()` shapes).
 R2. Closing: gate through `run.ps1`; `docs/PROVE_CORPUS.md` (proved-goal delta separately); `PARKED.md` (compound assignment on a result, a result to a `void *` parameter, the dead-clone note, `char *` view of a typed result); docs with old wording: `PROVE_CALLS_FIELDS_PLAN` item 8e (mark built, note that a1 owes a bounds goal where 8e said none) and line 55, `PROVE_OBLIGATIONS_DESIGN:24`, `PROVE_POINTER_LOCALS_PLAN:14-19`, `PROVE_LOCAL_OBJECTS_PLAN:11`, `PROVE_LITERAL_PLAN` (says `lit_alloc` was cut; now `node_alloc`); `status: done`; one fresh reviewer.
 
 ## End-state fit
 
 - Where: `node_alloc` in `prove_state.c` (literals and call results, one lookup); the scan in `scan_nodes`; the result in `ev_call`; the resolution in `ptr_root`.
 - Replaces: `lit_alloc`; the "a call with a pointer result" refusal for a non-void result; the local-keyed call allocation and its `inbind/bindcall/bindal` state.
-- Deletes: `lit_alloc`, three `Ctx` fields, the `own` block, the self-initialiser check, `bind_local`'s call branch and cast peel.
+- Deletes: `lit_alloc`, three `Ctx` fields, the `own` block, the self-initialiser check, `bind_local`'s call branch (the cast peel stays).
 - Guard: tests per refusal; the corpus "no function lost" comparison. No drift class is removed, so no ratchet (stated).
 - Special-case check: none added; a call result is one more node-keyed allocation, like a literal; one mechanism covers inline and local.
 
@@ -63,3 +63,9 @@ R2. Closing: gate through `run.ps1`; `docs/PROVE_CORPUS.md` (proved-goal delta s
 
 - Round 1, cut-only (Sonnet): design near minimal; cut `top[]` (C1), merged `lit_alloc`/`call_alloc` (C2), dropped the scan's duplicate tests (C3), folded tests to three files (C4); confirmed the deletions by grep and that the `do_stmt` offset-0 check must stay.
 - Round 2, adversarial with an R1 prototype in WSL (Sonnet): the literal R1 built in about 60 lines, 3 golden files differ (listed above), no soundness hole. Caught: the alias branch needs `TO_CALL` in its condition (1); an explicit void guard (2); unlisted golden flips and `self_call` (3); ambiguous witness names (4); `scan_fields` "unnamed" (5); `x->pool` in `ptr_root` (6); dead-clone hazard (7); refused idioms lowering the ceiling (8); newly accepted shapes (9); stale comments and docs (10). All folded in above.
+
+## Results (2026-11-28)
+
+R1 built in commit 7565892 (suite 2610/0, goldens regenerated and each diff read). Corpus: translated 554 -> 604, reaching 409 -> 457, proved goals +127, not proved +70 (`docs/PROVE_CORPUS.md`). Where the built code differs from the text above: `bind_local` keeps its cast peel; `memcpy(d, getbuf(c), 4)` refuses because `memcpy`'s own `void *` result has no allocation, not because of a cast; `void *v = lookup(c); struct N *p = v; p->k` (`through_void`) now translates; `self_call` (`int *p = getself(p);`) translates with 0 goals. Leftovers are in `PARKED.md` ("A call's pointer result").
+
+Gate `2026-11-28-callres-r1`: run 2457/0, san 2457/0 findings 0, callgrind 3.8006G (unchanged). Fresh review (3 Sonnet lenses, each finding re-verified, 16 agents): no regression. The aliasing assumption it reproduced (a callee that returns its argument, a field or the same object for two keys makes a proof false) is the same one the parent commit made for call-result locals, so banner entry 7 now states it, including "distinct from the objects held by pointer fields"; the rest were stale comments and `PARKED.md` evidence, fixed. Not fixed: a witness name collides when two call nodes come from one macro expansion (display only).

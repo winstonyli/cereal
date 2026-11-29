@@ -4,6 +4,8 @@ status: done
 
 # `--prove`: pointer locals (plan)
 
+> **Superseded in part (2026-11-28, `docs/PROVE_CALLRES_PLAN.md`):** the call-result local below (a `PAR_LOCAL` allocation keyed by the local's sym, `x->bindcall`/`inbind`/`bindal`, the `own` store block) is gone. A call's pointer result is one allocation per call node (`node_alloc`), and a local initialised from a call is an ordinary alias (`LBind`). Read "call-result local" below as that. The alias design is unchanged.
+
 Goal: a function whose pointer locals are bound once and never reassigned (`Node *e = c->nodes; ... e->kind`, `T *q = p + 1`, `T *d = lookup(c)`) translates and reaches goals, and any pointer can be tested against NULL. Survey (2026-11-25, `docs/PROVE_CORPUS.md` "Surveys after P3" and its correction): 901 functions stop first at "the pointer local X" (`prove_state.c:412`). A regex pass over all 901 passes g1's single-allocation test for 560; 91 of those have no other refusal in the corpus run and 130 more only the non-parameter field load (ceiling 221). The corpus run stops at `scan_syms`, so downstream refusals are hidden: 49 of the 91 and 78 of the 130 have **every pointer local bound once and never reassigned** (127 of 221, "static-ready": 31 an alias with a constant offset, 137 call results, counted per local); 22 of the 49 and 30 of the 78 also test a pointer in a condition. A variable-offset alias (S3: 24 functions) and any reassignment, increment or cursor (V: 70) are **not** in this plan. Decision by the user, 2026-11-25: **h1** a layered plan, each task measured before the next; the static shape follows the round-1 review. Review: see "Review log".
 
 ## Design

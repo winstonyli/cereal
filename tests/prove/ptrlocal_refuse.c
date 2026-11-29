@@ -1,4 +1,4 @@
-/* What a pointer local may not be (docs/PROVE_POINTER_LOCALS_PLAN.md, P1): each is refused with the reason, and the proof does not guess. */
+/* What a pointer local may not be (docs/PROVE_POINTER_LOCALS_PLAN.md, P1): each is refused with the reason or, where a later plan built it (call_deref, call_nested, self_call: docs/PROVE_CALLRES_PLAN.md), translates; the proof does not guess. */
 struct N { int d; };
 int *gp;
 int *pick(int *a);
