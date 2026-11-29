@@ -217,6 +217,21 @@ const char *sym_name(Ctx *x, uint32_t sym)
 /* A struct allocation a parameter points to (not one a pointer field holds): the b1 hypothesis 0 < len is its alone. */
 bool param_rec(Ctx *x, int al) { return x->al.data[al].parent == PAR_PARAM && x->al.data[al].rec; }
 
+/* Is the pointer value v null (a Bool)?  A local object, a literal and a struct-pointer parameter (b1) are not.  A path allocation's nullness is
+ * memory a call changes and an unsequenced operand may read late: every query is a Bool of its own, so nothing is proved of it.  Any other
+ * allocation has one variable, which nothing changes. */
+PsT ptr_isnull(Ctx *x, Val v)
+{
+    char nm[48];
+    if (x->al.data[v.al].nelem || param_rec(x, v.al))
+        return notq(x, ps_true(&x->ps));
+    if (x->al.data[v.al].parent >= 0)
+        snprintf(nm, sizeof nm, "nf%u", x->nfresh++);
+    else
+        snprintf(nm, sizeof nm, "nul%d", v.al);
+    return ps_var(&x->ps, nm, PS_BOOL, 0);
+}
+
 /* The path allocation of the pointer field at byte offset poff of allocation parent; -1 when there is none. */
 int path_find(Ctx *x, int parent, uint32_t poff)
 {

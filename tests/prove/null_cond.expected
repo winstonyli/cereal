@@ -1,0 +1,33 @@
+guard: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  null_cond.c:12:13  not proved (sat)       bounds read p
+      with $len(p) = 0
+guard: 0 proved, 1 not proved, 0 unsupported
+guard_len: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  null_cond.c:18:21  not proved (sat)       bounds read a
+      with $len(p) = 1, $len(a) = 4
+  null_cond.c:19:13  proved                 bounds read p
+guard_len: 1 proved, 1 not proved, 0 unsupported
+and_guard: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  null_cond.c:21:38  not proved (sat)       bounds read p
+      with $len(p) = 0
+and_guard: 0 proved, 1 not proved, 0 unsupported
+cast_bool: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  null_cond.c:25:27  proved                 bounds read a
+  null_cond.c:26:13  proved                 bounds read a
+cast_bool: 2 proved, 0 not proved, 0 unsupported
+struct_param: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  null_cond.c:32:21  proved                 bounds read a
+struct_param: 1 proved, 0 not proved, 0 unsupported
+local_object: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  null_cond.c:41:20  proved                 bounds read a
+  null_cond.c:42:13  proved                 bounds read a
+local_object: 2 proved, 0 not proved, 0 unsupported
+call_result: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field, the object a call returns is one new object per call site (the same one in every iteration of a loop), distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  null_cond.c:45:52  proved                 valid pointer for lookup
+call_result: 1 proved, 0 not proved, 0 unsupported
+call_not: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field, the object a call returns is one new object per call site (the same one in every iteration of a loop), distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  null_cond.c:46:43  proved                 valid pointer for lookup
+call_not: 1 proved, 0 not proved, 0 unsupported
+cond_and_call: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
+cond_and_call: 0 proved, 0 not proved, 0 unsupported
+exit 1

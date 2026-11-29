@@ -16,8 +16,6 @@ struct N *ident(struct N *n);
 int *(*gp)(struct C *);
 void r_discard_void(void) { malloc(8); }
 void r_void_arg(void) { sink(malloc(8)); }
-int r_cond(struct C *c) { struct N *p = lookup(c); if (p) return 1; return 0; }
-int r_not(struct C *c) { return !lookup(c); }
 int r_compare(struct C *c) { return lookup(c) == lookup2(c); }
 int r_sum(struct C *a, struct C *b) { return lookup(a)->k + lookup(b)->k; }
 int r_compound(struct C *c) { lookup(c)->k += 1; return 0; }

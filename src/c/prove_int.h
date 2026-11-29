@@ -122,6 +122,7 @@ St *merge(Ctx *x, St *list);
 Val ev(Ctx *x, St *s, uint32_t n);
 PsT spec_term(Ctx *x, St *s, uint32_t spec, const Contract *k);   /* prove_run.c */
 PsT cnd(Ctx *x, Val v);
+PsT ptr_isnull(Ctx *x, Val v);   /* prove_state.c */
 Val bv(Ctx *x, Val v);
 enum { EF_CALL = 1, EF_STORE = 2, EF_MEM = 4 };
 unsigned effects(Ctx *x, uint32_t n);   /* the EF_ bits of a subtree: a call, a store, a load through a pointer */

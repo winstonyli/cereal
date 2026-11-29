@@ -12,7 +12,7 @@ PsT cnd(Ctx *x, Val v)
     if (v.k == V_VOID)
         unsup(x, "the value of a void call");
     if (v.k == V_PTR)
-        unsup(x, "a pointer used as a condition");
+        return notq(x, ptr_isnull(x, v));
     if (v.k == V_INT)
         return notq(x, op2(x, PS_EQ, v.t, ps_intc(&x->ps, 0)));
     return notq(x, op2(x, PS_EQ, v.t, ps_bvc(&x->ps, v.w, 0)));
