@@ -54,6 +54,7 @@ N3. Close: `bench/tools/gate.sh` through `run.ps1`; corpus rerun against `~/cp/c
 
 - **Nullness of a pointer field: per-path-allocation state havocked at every call (k3, user 2026-11-29)**, with per-value snapshots (m1), the NULL constant as a BV zero (n1), the flat cell block (o1, done as N0) and the `callreach` loop rule (o2), user 2026-11-29. Rejected: refuse always (k1, loses 16 of 65), refuse only with a call (k2, loses 10 of 16), a banner assumption (the `init` shape proves a read false on data other than the pointer), refusing an alias of a field in a function with a call (m2), keeping `V_NULL` (n2).
 
+- **Round 5 picks (user 2026-11-29, "as rec"), not yet applied to the Design or Steps above:** apply cuts K1, K2, K3, K5, K6, K7 (no `Val.live`, no `lbn` cell or `Q` restart, `ptr_isnull(x, v)` without `St *` or state fallback, no havoc-order rule or call-result stamp, null compare through `cnd`, dead `is_ptr` test gone); replace `callreach` and `mark_calls` with `x->hascall` (K4); feed statement-expression effects into `unseq` (hole 4). Also taken: drop the `!x->inspec` exemption in `null_read` (hole 3). The Design, Searched #13, #15 and #16, the N1 tests (`ens_arg` moves to N2, stopgap rows move into N1's commit) and the nine consistency fixes of round 5 are rewritten in round 6, which waits for a go-ahead.
 ## Not in this plan (to `PARKED.md` at N4)
 
 - g2, the pointee model: +8 / +4 over base, +10 over nullness; most of its blocked functions need field-model work.
