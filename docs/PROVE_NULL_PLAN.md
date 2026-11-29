@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 ---
 
 # `--prove`: pointer nullness
@@ -42,7 +42,7 @@ N0. Done: one cell block per state (`st_cells`), commit 8e4bad4; no behaviour ch
 N1. Done, independent of nullness: `unseq` sees statement expressions, commit 703c92c (`tests/prove/stmtexpr_order.c`; the 146 goldens unchanged).
 N2. Done, commit 74f543f: `ptr_isnull(x, v)` and the `cnd` `V_PTR` arm; the `PARKED.md` precision row; tests `null_cond.c` and `null_field.c`; `callres_refuse` `r_cond` and `r_not` removed. Deviations from the text this step carried: the `operand_*` shapes of `null_field.c` (a nullness read inside a lowered `?:`, `&&` or `||` beside a call) are refused by the existing `unseq` guard because the integer array `a` counts as a field array, so they pin the refusal, not a translation, and the `p_operand_*` variants (a struct without an integer array) were dropped; `cond_and_call` translates in `null_cond.c`. The goldens loop is 151 files, 0 fails. The doc pointers named here were rewritten in the same commit (the `PARKED.md:333` row is deleted, not edited).
 N3. Done, commit 371afb5: the `TO_CONST` arm (pointer-typed, `val == 0`), the `TO_CMP` arm and the `ev_call` refusals; tests `null_value.c` and `null_arg.c`; `call_null_struct` golden and header changed. One addition, decision w1 (user 2026-11-29): a NULL argument to a parameter that an `ensures` names is refused ("a NULL given to a parameter an ensures names"), because `fill(NULL)` with `ensures p != 0` makes the path vacuous (hypothesis `0 != 0`) and every later read would prove (round 7's open finding, `~/c1p/g2.c` b01; base refused it). The check is `spec_names` in `prove_vc.c`; a `requires`-only mention is not refused (the goal fails instead).
-N4. Close: `bench/tools/gate.sh` through `run.ps1`; corpus rerun against `~/cp/cr2` (translated, reaching and proved separately; compare per function: no function lost, and no proved goal lost once goals that moved with the edited `prove_vc.c` lines are matched by function; expected 667 / 512 / about 1120 and 262 functions fully proved, as `~/rv9`'s run `~/cp/cr9` over `~/cp/cr2`, with the 16 pointer-field functions all kept: save their names in `docs/PROVE_CORPUS.md` so a run can check them); full `tests/run.sh`; sanitizer build over the goldens; `docs/PROVE_CORPUS.md`; the `PARKED.md` rows for what is in "Not in this plan"; `status: done`; one fresh reviewer.
+N4. Done 2026-11-29 (gate run `2026-11-29-null-n4-gate`, corpus run `2026-11-29-null-n4`): gate run 2616/0, san 2616/0 findings 0, globals 34 allowed, verify 2/1/0 differ, callgrind 3.8004G; corpus `~/cp/cr10` 667 / 512 / 1120 proved goals / 262 fully proved, none lost, identical to `cr9`; the 16 pointer-field functions are named in `docs/PROVE_CORPUS.md`; the "Not in this plan" items are in `PARKED.md`. A first gate attempt under `ulimit -v` was void (ASan cannot reserve its shadow; cereal's source manager reserves 4 GB of address space per instance, so no `ulimit -v` suits both). The `prove_state.c:510` `-Wshadow` warning is from 925ac32, not this plan.
 
 ## End-state fit
 
