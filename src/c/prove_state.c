@@ -289,7 +289,14 @@ static int ptr_root(Ctx *x, uint32_t n)
     const char *why;
     switch (t->op) {
     case TO_PTRADD: case TO_CAST: case TO_DEREF: return ptr_root(x, kid(x->L, n, 0));
-    case TO_ADDR: return obj_base(x, n);
+    case TO_ADDR:
+        if (nd(x->L, kid(x->L, n, 0))->op == TO_FIELD && tkind(x->c, nd(x->L, kid(x->L, n, 0))->ty) == TY_ARRAY) {      /* a decayed array member: its child allocation */
+            uint32_t d2, off2;
+            if (field_chain(x, kid(x->L, n, 0), &d2, &off2, &why) && (parent = chain_alloc(x, d2)) >= 0)
+                return path_find(x, parent, off2);
+            return -1;
+        }
+        return obj_base(x, n);
     case TO_CALL: return node_alloc(x, PAR_LOCAL, n);
     case TO_LOAD:
         n = kid(x->L, n, 0);
@@ -348,6 +355,37 @@ bool field_chain(Ctx *x, uint32_t n, uint32_t *deref, uint32_t *off, const char 
     *deref = n;
     *off = (uint32_t)o;
     return true;
+}
+
+/* The record type a struct type names, 0 for anything else. */
+static TypeId rec_of(Ctx *x, TypeId ty)
+{
+    return type_is_record(&x->c->tt, ty) ? type_record(&x->c->tt, ty)->ty : 0;
+}
+
+/* Is the array member fl a named field of its record and the only one over its bytes?  The members of an anonymous union are reached through the
+ * enclosing struct, so a scalar or another array at the same offset would be a second model of the same memory. */
+static bool member_alone(Ctx *x, uint32_t fl)
+{
+    TypeTable *tt = &x->c->tt;
+    const Record *r;
+    uint64_t lo = (uint64_t)nd(x->L, fl)->val, hi, n = 0;
+    uint32_t i;
+    bool ok;
+    TypeId bty = nd(x->L, kid(x->L, fl, 0))->ty;
+    if (!type_is_record(tt, bty))
+        return false;
+    r = type_record(tt, bty);
+    hi = lo + type_size(tt, nd(x->L, fl)->ty, &ok);
+    if (!ok)
+        return false;
+    for (i = 0; i < r->nfields; i++) {
+        const Field *f = &tt->fields.data[r->fields + i];
+        uint64_t flo = f->off_bits / 8, fhi = f->width ? (f->off_bits + f->width + 7) / 8 : flo + type_size(tt, f->ty, &ok);
+        if (flo < hi && lo < fhi)
+            n += f->name && flo == lo ? 1 : 2;      /* an unnamed field (an anonymous union or struct holds the member) is not the member */
+    }
+    return n == 1;
 }
 
 /* Why a struct is not an allocation element (NULL: it is one): a complete, non-union, non-packed, non-variably-modified record. */
@@ -530,6 +568,15 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
         bool sg;
         uint64_t ne;
         TypeId et;
+        if (t->op == TO_ADDR && !x->pool && nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_FIELD && tkind(c, nd(x->L, kid(x->L, (uint32_t)i, 0))->ty) == TY_ARRAY) {
+            uint32_t fl = kid(x->L, (uint32_t)i, 0), d2, off2;
+            const char *why2;
+            int par;
+            if (field_chain(x, fl, &d2, &off2, &why2) && (par = chain_alloc(x, d2)) >= 0 && x->al.data[par].rec == rec_of(x, nd(x->L, d2)->ty) && member_alone(x, fl) && path_find(x, par, off2) < 0 &&
+                (ne = obj_shape(x, nd(x->L, fl)->ty, &et)) > 0)
+                make_alloc(x, SYM_NONE, et, par, off2, ne, "an array member");
+            continue;
+        }
         if (t->op == TO_LOAD && is_ptr(c, t->ty) && nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_FIELD) {
             make_path(x, (uint32_t)i);
             continue;

@@ -1,5 +1,5 @@
 /* NULL as a value and a comparison operand (docs/PROVE_NULL_PLAN.md, N3).  NULL is a 64-bit zero of pointer type; == and != against it
- * is the pointer's own nullness test; every other pointer comparison keeps its refusal. */
+ * is the pointer's own nullness test; a pointer-to-pointer compare is built in tests/prove/array_member.c; the rest keep their refusal. */
 #include <stddef.h>
 struct S { int *buf; int x; };
 struct N { int k; struct N *next; };
@@ -33,9 +33,7 @@ int field_eq(struct N *n, int *a)
     if (n->next == NULL) return a[0];
     return a[1];
 }
-/* the comparisons that stay refused */
-int ptr_ptr(int *p, int *q) { return q == p; }
-int ptr_off(int *p) { return p == p + 1; }
+/* the comparisons that stay refused (== and != between two pointers are built: tests/prove/array_member.c) */
 int ptr_rel(int *p, int *q) { return p < q; }
 int ptr_int(int *p) { return p == (int *)5; }
 /* a spec: ensures about NULL, and a pointer in an ensures */

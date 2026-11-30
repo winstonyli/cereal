@@ -1,5 +1,5 @@
 elem_index: unsupported: a pointer field of an indexed element
-elem_array: unsupported: a field of a pointer that is not a parameter plus an index
+elem_array: unsupported: a pointer field of an indexed element
 cast_field: unsupported: a field through a pointer of another struct type
 int_parent: unsupported: a field of the integer pointer p
 union_ancestor: unsupported: a union member

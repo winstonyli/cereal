@@ -13,7 +13,6 @@ int bitf(struct B *p) { return p->a; }
 int unio(struct W *p) { return p->u.i; }
 int vol(struct V *p) { return p->v; }
 int pack(struct P *p) { return p->i; }
-int arr(struct A *p) { return p->name[0]; }
 int ptrf(struct Q *p) { return *p->ptr; }
 int addr(struct S *p) { int *q = &p->x; return *q; }
 int copy(struct S *p, struct S *q) { *p = *q; return 0; }

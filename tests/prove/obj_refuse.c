@@ -45,11 +45,6 @@ int by_value(struct S s)
 {
     return s.len;
 }
-int member_array(void)
-{
-    struct T t;
-    return t.arr[1];
-}
 int zero_len(void)
 {
     int a[0];

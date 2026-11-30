@@ -661,6 +661,30 @@ Val ev(Ctx *x, St *s, uint32_t n)
             p = ev(x, s, kid(L, kid(L, n, 0), 0));
             return p.k == V_PTR ? p : unsup(x, "the %s operation", opn[t->op]);
         }
+        if (a < 0 && nd(L, kid(L, n, 0))->op == TO_FIELD && tkind(x->c, nd(L, kid(L, n, 0))->ty) == TY_ARRAY) {      /* a decayed array member: its child allocation */
+            uint32_t d, off;
+            const char *why;
+            int ch;
+            Val r;
+            if (!field_chain(x, kid(L, n, 0), &d, &off, &why))
+                return unsup(x, "%s", why);
+            p = chain_base(x, s, d);
+            if (p.k != V_PTR)
+                return unsup(x, "a dereference of a non-pointer");
+            if (!is_const0(x, p.t))
+                return unsup(x, "an array member of an indexed element");
+            ch = path_find(x, p.al, off);
+            if (ch < 0)
+                return unsup(x, "the addr operation (no member allocation)");
+            if (!param_rec(x, p.al) && !in_object(x, p)) {
+                if (x->inspec)
+                    return unsup(x, "an array member of a pointer field in a spec");
+                check(x, s, nd(L, n)->loc, fmt_a(x, "valid pointer for %s", x->al.data[p.al].name), op2(x, PS_BVULT, p.t, x->al.data[p.al].len));
+            }
+            r = mkv(V_PTR, zero64(x), 64, false);
+            r.al = ch;
+            return r;
+        }
         if (a < 0)
             return unsup(x, "the %s operation", opn[t->op]);
         p = mkv(V_PTR, zero64(x), 64, false);
@@ -750,6 +774,17 @@ Val ev(Ctx *x, St *s, uint32_t n)
     }
     case TO_CMP: {
         Val a = ev(x, s, kid(L, n, 0)), b = ev(x, s, kid(L, n, 1));
+        if (a.k == V_PTR && b.k == V_PTR && (t->pun == P_EQEQ || t->pun == P_NE)) {
+            PsT e;
+            if (a.al == b.al)
+                e = op2(x, PS_EQ, a.t, b.t);
+            else {
+                char nm[48];
+                snprintf(nm, sizeof nm, "peq%u", x->nfresh++);
+                e = ps_var(&x->ps, nm, PS_BOOL, 0);
+            }
+            return boolv(x, t->ty, t->pun == P_EQEQ ? e : notq(x, e));
+        }
         if (a.k == V_PTR || b.k == V_PTR) {         /* only == and != against NULL (the one 64-bit zero of pointer type): the pointer's own test */
             Val p = a.k == V_PTR ? a : b, o = a.k == V_PTR ? b : a;
             if ((t->pun != P_EQEQ && t->pun != P_NE) || o.k != V_BV || !is_const0(x, o.t))

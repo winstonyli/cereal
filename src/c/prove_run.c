@@ -377,7 +377,7 @@ static const char *const assume_txt[] = {
     "callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked)",
     "there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked)",
     "a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen)",
-    "the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field",
+    "the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a pointer field",
     "the object a call returns is one new object per call site (the same one in every iteration of a loop), distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does)"};
 
 static void analyse(Ctx *x, PsSolver *sv, FILE *out)
