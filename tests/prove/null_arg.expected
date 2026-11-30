@@ -15,9 +15,9 @@ a_ens: assuming pointer parameters are distinct allocations, calls are modelled 
 a_ens: 1 proved, 1 not proved, 0 unsupported
 a_ens_field: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
   null_arg.c:36:9  not proved (sat)       ensures of fill at its arguments
-      with $len(a) = 4, $len(s) = 18446744073709551615
+      with $len(a) = 4, $len(s) = 18446744073709551615, $len(s->buf) = 0
   null_arg.c:37:19  not proved (sat)       bounds write a
-      with $len(a) = 64, $len(s) = 18446744073709551615
+      with $len(a) = 64, $len(s) = 18446744073709551615, $len(s->buf) = 0
 a_ens_field: 0 proved, 2 not proved, 0 unsupported
 a_struct: unsupported: a NULL given to a struct pointer
 a_arr: unsupported: a NULL given to a struct pointer
@@ -27,21 +27,20 @@ a_ens_second: assuming pointer parameters are distinct allocations, calls are mo
   null_arg.c:49:6  proved                 bounds write a
 a_ens_second: 1 proved, 1 not proved, 0 unsupported
 a_ens_other: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
-  null_arg.c:54:10  not proved (sat)       ensures of fill2 at its arguments
-      with $len(a) = 4
+  null_arg.c:54:10  proved                 ensures of fill2 at its arguments
   null_arg.c:55:6  not proved (sat)       bounds write a
-      with $len(a) = 64
-a_ens_other: 0 proved, 2 not proved, 0 unsupported
+      with $len(a) = 4
+a_ens_other: 1 proved, 1 not proved, 0 unsupported
 a_ens_guard: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
   null_arg.c:61:17  not proved (sat)       ensures of fill at its arguments
-      with $len(a) = 4
+      with $len(a) = 4, $len(p) = 0
   null_arg.c:62:6  not proved (sat)       bounds write a
-      with $len(a) = 64
+      with $len(a) = 64, $len(p) = 18446744073709551615
 a_ens_guard: 0 proved, 2 not proved, 0 unsupported
 a_ens_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
   null_arg.c:69:9  proved                 ensures of fill at its arguments
   null_arg.c:70:6  not proved (sat)       bounds write a
-      with $len(a) = 64
+      with $len(p) = 0, $len(a) = 64
 a_ens_ok: 1 proved, 1 not proved, 0 unsupported
 a_chk_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
   null_arg.c:79:8  not proved (sat)       ensures of chk at its arguments

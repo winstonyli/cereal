@@ -3,10 +3,9 @@ guard: assuming pointer parameters are distinct allocations; proved provided no 
       with $len(p) = 0
 guard: 0 proved, 1 not proved, 0 unsupported
 guard_len: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
-  null_cond.c:18:21  not proved (sat)       bounds read a
-      with $len(p) = 1, $len(a) = 4
+  null_cond.c:18:21  proved                 bounds read a
   null_cond.c:19:13  proved                 bounds read p
-guard_len: 1 proved, 1 not proved, 0 unsupported
+guard_len: 2 proved, 0 not proved, 0 unsupported
 and_guard: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   null_cond.c:21:38  not proved (sat)       bounds read p
       with $len(p) = 0

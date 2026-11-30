@@ -1,17 +1,17 @@
 retest: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
   null_field.c:22:26  not proved (sat)       bounds read a
-      with $len(a) = 64, $len(s) = 18446744073709551615
+      with $len(a) = 64, $len(s) = 18446744073709551615, $len(s->buf) = 0
   null_field.c:23:13  proved                 bounds read a
 retest: 1 proved, 1 not proved, 0 unsupported
 init_shape: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
   null_field.c:29:24  proved                 valid pointer for init
   null_field.c:30:13  not proved (sat)       bounds read a
-      with $len(a) = 64, $len(s) = 18446744073709551615
+      with $len(a) = 64, $len(s) = 18446744073709551615, $len(s->buf) = 18446744073709551615
 init_shape: 1 proved, 1 not proved, 0 unsupported
 clear_shape: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
   null_field.c:36:10  proved                 valid pointer for clear
   null_field.c:37:26  not proved (sat)       bounds read a
-      with $len(a) = 64, $len(s) = 18446744073709551615
+      with $len(a) = 64, $len(s) = 18446744073709551615, $len(s->buf) = 0
   null_field.c:38:13  proved                 bounds read a
 clear_shape: 2 proved, 1 not proved, 0 unsupported
 call_result_struct: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field, the object a call returns is one new object per call site (the same one in every iteration of a loop), distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
@@ -20,13 +20,13 @@ call_result_struct: assuming pointer parameters are distinct allocations, calls 
   null_field.c:46:10  proved                 valid pointer for clear
   null_field.c:47:13  proved                 valid pointer for mk()@43:21
   null_field.c:47:26  not proved (sat)       bounds read a
-      with $len(a) = 64, $len(mk()@43:21) = 18446744073709551615
+      with $len(a) = 64, $len(mk()@43:21) = 18446744073709551615, $len(mk()@43:21->buf) = 0
   null_field.c:48:13  proved                 bounds read a
 call_result_struct: 3 proved, 2 not proved, 0 unsupported
 nested: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
   null_field.c:54:13  proved                 valid pointer for clear_in
   null_field.c:55:29  not proved (sat)       bounds read a
-      with $len(a) = 64, $len(t) = 18446744073709551615
+      with $len(a) = 64, $len(t) = 18446744073709551615, $len(t+0) = 0
   null_field.c:56:13  proved                 bounds read a
 nested: 2 proved, 1 not proved, 0 unsupported
 through_w: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
@@ -35,24 +35,24 @@ through_w: assuming pointer parameters are distinct allocations, struct-pointer 
   null_field.c:62:12  proved                 valid pointer for clear_w
   null_field.c:63:16  proved                 valid pointer for w->s
   null_field.c:63:29  not proved (sat)       bounds read a
-      with $len(a) = 64, $len(w) = 18446744073709551615, $len(w->s) = 18446744073709551615
+      with $len(a) = 64, $len(w) = 18446744073709551615, $len(w->s) = 18446744073709551615, $len(w->s->buf) = 0
   null_field.c:64:13  proved                 bounds read a
 through_w: 3 proved, 2 not proved, 0 unsupported
 alias_before_after: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
   null_field.c:72:10  proved                 valid pointer for clear
   null_field.c:73:35  not proved (sat)       bounds read a
-      with $len(a) = 64, $len(s) = 18446744073709551615
+      with $len(a) = 64, $len(s) = 18446744073709551615, $len(s->buf) = 0
   null_field.c:74:13  proved                 bounds read a
 alias_before_after: 2 proved, 1 not proved, 0 unsupported
 alias_loop: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
   null_field.c:83:14  proved                 valid pointer for clear
   null_field.c:84:39  not proved (sat)       bounds read a
-      with $len(a) = 64, $len(s) = 18446744073709551615, n = -2147483647
+      with $len(a) = 64, $len(s) = 18446744073709551615, $len(s->buf) = 0, n = -2147483647
   null_field.c:86:13  proved                 bounds read a
 alias_loop: 2 proved, 1 not proved, 0 unsupported
 two_aliases: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, or a field and a parameter, alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
   null_field.c:93:30  not proved (sat)       bounds read a
-      with $len(a) = 64, $len(s) = 18446744073709551615
+      with $len(a) = 64, $len(s) = 18446744073709551615, $len(s->buf) = 0
   null_field.c:94:13  proved                 bounds read a
 two_aliases: 1 proved, 1 not proved, 0 unsupported
 operand_cond: unsupported: a call in a function with a conditional expression value (?:, && or ||) and memory

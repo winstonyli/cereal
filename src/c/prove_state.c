@@ -219,7 +219,7 @@ bool param_rec(Ctx *x, int al) { return x->al.data[al].parent == PAR_PARAM && x-
 
 /* Is the pointer value v null (a Bool)?  A local object, a literal and a struct-pointer parameter (b1) are not.  A path allocation's nullness is
  * memory a call changes and an unsequenced operand may read late: every query is a Bool of its own, so nothing is proved of it.  Any other
- * allocation has one variable, which nothing changes. */
+ * allocation has one variable, which nothing changes.  Null only if it has no elements (the variable is ANDed with `len == 0`: a NULL has none, so a pointer known to have one is not null; a non-null pointer may have none). */
 PsT ptr_isnull(Ctx *x, Val v)
 {
     char nm[48];
@@ -229,7 +229,7 @@ PsT ptr_isnull(Ctx *x, Val v)
         snprintf(nm, sizeof nm, "nf%u", x->nfresh++);
     else
         snprintf(nm, sizeof nm, "nul%d", v.al);
-    return ps_var(&x->ps, nm, PS_BOOL, 0);
+    return op2(x, PS_AND, ps_var(&x->ps, nm, PS_BOOL, 0), op2(x, PS_EQ, x->al.data[v.al].len, ps_bvc(&x->ps, 64, 0)));      /* a NULL has no elements: $len(p) >= 1 makes p non-null */
 }
 
 /* The path allocation of the pointer field at byte offset poff of allocation parent; -1 when there is none. */

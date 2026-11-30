@@ -33,6 +33,7 @@ nn: assuming pointer parameters are distinct allocations; proved provided no sig
 nn: 0 proved, 0 not proved, 0 unsupported
 nn_unknown: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
   null_value.c:58:35  not proved (sat)       requires of nn
+      with $len(q) = 0
 nn_unknown: 0 proved, 1 not proved, 0 unsupported
 nn_guarded: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
   null_value.c:59:53  proved                 requires of nn
