@@ -1,0 +1,6 @@
+f: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  tcfg_realloc.c:10:19  proved                 valid pointer for clr_w
+  tcfg_realloc.c:13:13  not proved (sat)       bounds read a
+      with $len(a) = 64, $len(w) = 18446744073709551615, n = 0, c = -1
+f: 1 proved, 1 not proved, 0 unsupported
+exit 1

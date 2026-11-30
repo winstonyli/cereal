@@ -50,9 +50,17 @@ static uint32_t open_cur(Cfg *L)
     return L->cur;
 }
 
+/* Append statement n to the current block (the index is taken first: open_cur may grow the block vector). */
+static void push_st(Cfg *L, uint32_t n)
+{
+    uint32_t cb = open_cur(L);
+    vec_push(&L->b.data[cb].st, n);
+}
+
 static void ends(Cfg *L, int term, uint32_t val, uint32_t a, uint32_t b)
 {
-    CBlk *k = &L->b.data[open_cur(L)];
+    uint32_t cb = open_cur(L);          /* before the address: open_cur may grow the block vector */
+    CBlk *k = &L->b.data[cb];
     k->term = (uint8_t)term;
     k->val = val;
     k->a = a;
@@ -167,7 +175,7 @@ static uint32_t reg_load(Cfg *L, uint32_t r, TypeId ty, SrcLoc loc)
 static void emit(Cfg *L, uint32_t v)
 {
     uint32_t s = newn(L, TO_EXPRSTMT, 0, nd(L, v)->loc, 0, &v, 1);
-    vec_push(&L->b.data[open_cur(L)].st, s);
+    push_st(L, s);
     L->adj++;
 }
 
@@ -408,15 +416,15 @@ static void lower(Cfg *L, uint32_t n)
         }
         if (x != kid(L, n, 0))
             n = clone(L, tv, &x, 1);
-        vec_push(&L->b.data[open_cur(L)].st, n);
+        push_st(L, n);
         break;
     case TO_LOCAL:
         n = rebuild(L, n);
-        vec_push(&L->b.data[open_cur(L)].st, n);
+        push_st(L, n);
         break;
     case TO_DATA: case TO_ASM:
     case TO_SPEC:                           /* a spec: its kid is carried verbatim, never lowered */
-        vec_push(&L->b.data[open_cur(L)].st, n);
+        push_st(L, n);
         break;
     case TO_IF: {
         bool els = t->nkids > 2;
