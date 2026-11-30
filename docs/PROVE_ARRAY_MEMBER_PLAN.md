@@ -28,8 +28,16 @@ Searched: (1) a strided field array of the parent (`k*N + j`, no new allocation)
 
 ## Not built (parked rows in `PARKED.md`)
 
-- Arrays of pointers (`ptrs[i]`): 7 corpus functions, wait on the pointee model (g2).
+- Arrays of pointers: loads built afterwards (section below); stores, copies and the address of an element stay refused, pointers to pointers wait on the pointee model (g2).
 - `p[k].w[i]` for `k` other than 0 ("an array member of an indexed element"), flexible array members, arrays of arrays, unions: refused.
 - Interior pointer locals (`int *q = &x->tab[i]`): refused as for an array object (a local alias is at offset 0).
 - A callee contract on a member's length: the length is now known, but nothing applies it.
 - Initial values of a local struct's member (L2): free contents, as for any local object.
+
+## Pointer elements (loads only, 2026-11-30)
+
+- **Built:** `p->ptrs[i]` (an inline array of pointers) gets the member's child allocation like an integer member (`obj_shape` admits a pointer element for a struct member only, no `FArr`), and a load of an element is a path allocation keyed `(member allocation, the DEREF node)`: the same `path_key` / `make_path` / `path_find` as a pointer-field load, so one load site is one object whatever the index or iteration. Nullness and bounds follow the existing rules; no new `Alloc`, `Val` or `FArr` field.
+- **Refused:** a store into an element, a struct copy, the address of an element, a union holder (all by existing refusals, plus "the address of a pointer element"). The change gives reach, not proofs: the loaded pointer's length is free, so its dereference is never proved.
+- **Limits (banner entry 6):** two loads of one element are two objects (`two_loads`: a false proof of a branch that is live in C when the two alias), an element is distinct from every parameter (`alias_param`), a call does not re-point an element. A pointer field does not have the first limit (two loads of `p->f` share one allocation).
+- **Measured** (run `2026-11-30-ptrelems`, `docs/runs.md`): translated 686 -> 689 (`mt_free`, `file_binding`, `cbind_type`), proved goals 1159 -> 1161, fully proved 265, nothing lost; `ident_by_id` and `srcmgr_file` stop on pointers to pointers, `probe` on an element's address, `cenc_arena` unchanged. A first prototype with an `Alloc.pelem` flag (+69/-7 lines, 8 special-case sites) gave the same corpus; this form is +49/-12 with no flag.
+- **Searched:** a per-member allocation without a bounds goal removed nothing (the index needs the declared length); folding `ptr_elems` into `farr_of` and dropping `obj_shape`'s `member` argument are about -12 lines and left (the first touches old code, the second only moves the local-object gate).

@@ -26,11 +26,6 @@ void local_array(void)
     int a[4];
     use(&a[2]);
 }
-int *local_returned(void)
-{
-    int a[4];
-    return &a[1];
-}
 int pointer_local(struct V *v, int i)
 {
     int *q = &v->data[i];

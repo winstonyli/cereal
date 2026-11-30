@@ -2,7 +2,7 @@ bitf: unsupported: a bit-field
 unio: unsupported: a union member
 vol: unsupported: a volatile field
 pack: unsupported: the pointer p to a packed struct; a field of a pointer that is not a parameter plus an index
-ptrf: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields (including a self or cyclic one) are distinct from each other, from the parameters and from local objects (a proof is false where two fields, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a pointer field; proved provided no signed arithmetic overflows
+ptrf: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
   field_refuse.c:16:32  not proved (sat)       bounds read p->ptr
       with $len(p) = 18446744073709551615, $len(p->ptr) = 0
 ptrf: 0 proved, 1 not proved, 0 unsupported

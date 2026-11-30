@@ -1,0 +1,5 @@
+addr_local.c:6:12: warning: function returns address of local variable [-Wreturn-local-addr]
+    6 |     return &a[1];
+      |            ^
+local_returned: unsupported: the address of a local
+exit 1

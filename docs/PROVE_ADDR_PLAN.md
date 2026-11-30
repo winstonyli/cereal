@@ -28,7 +28,7 @@ If the shape matches `addr(field)` but `field_base` refuses it (`&getp()->m`, a 
 
 Refusals specific to rule 2 (two new, one unchanged):
 - the callee has a usable contract (`req` or `ens`) and any argument is opaque: "an interior address given to a callee with a contract" (conservative: a contract that never names that parameter would be sound; no corpus callee has one, see PARKED);
-- the addressed field is itself pointer-typed (`&p->next` as an out-parameter: the callee re-points a pointer field, contrary to banner entry 6): 0 corpus sites; a decayed array of pointers (`&p->ptrs`) passes this test, harmlessly (loading `p->ptrs[i]` is still refused);
+- the addressed field is itself pointer-typed (`&p->next` as an out-parameter: the callee re-points a pointer field, contrary to banner entry 6): 0 corpus sites; a decayed array of pointers (`&p->ptrs`) passes this test, harmlessly (a load of `p->ptrs[i]` is supported (see PROVE_ARRAY_MEMBER_PLAN.md); its address is refused);
 - a callee whose contract is declared after the call is treated as contract-free (existing banner clause, `tests/prove/call_defined_after.c`), so the contract refusal does not see it; this is the existing "contract not in view" gap, not a new one;
 - `scan_fields` already notes a volatile field, a union member and a bit-field: unchanged.
 

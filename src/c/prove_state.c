@@ -253,6 +253,18 @@ bool path_under(Ctx *x, int al, int anc)
 
 static int ptr_root(Ctx *x, uint32_t n);
 
+/* Is allocation al an array of pointers: neither a record nor an integer array (make_alloc gives every other allocation one)? */
+static bool ptr_elems(Ctx *x, int al)
+{
+    size_t i;
+    if (x->al.data[al].rec)
+        return false;
+    for (i = 0; i < x->fa.len; i++)
+        if (x->fa.data[i].al == al)
+            return false;
+    return true;
+}
+
 /* The allocation a field chain's base d (a dereference, or a local object itself) reads; -1 when it has none. */
 int chain_alloc(Ctx *x, uint32_t d)
 {
@@ -265,6 +277,13 @@ bool path_key(Ctx *x, uint32_t fld, int *parent, uint32_t *poff, const char **wh
 {
     uint32_t d;
     TypeId rt;
+    if (nd(x->L, fld)->op == TO_DEREF) {        /* an element of an array of pointers: keyed by its dereference node, one allocation per load site */
+        *why = NULL;
+        if (x->pool || (*parent = ptr_root(x, kid(x->L, fld, 0))) < 0 || !ptr_elems(x, *parent))
+            return false;
+        *poff = fld;
+        return true;
+    }
     if (!field_chain(x, fld, &d, poff, why))
         return false;
     *parent = chain_alloc(x, d);
@@ -303,7 +322,7 @@ static int ptr_root(Ctx *x, uint32_t n)
         t = nd(x->L, n);
         if (t->op == TO_SYM && (a = alloc_of_sym(x, t->sym)) >= 0)
             return a;
-        if (t->op == TO_FIELD && path_key(x, n, &parent, &poff, &why))
+        if ((t->op == TO_FIELD || t->op == TO_DEREF) && path_key(x, n, &parent, &poff, &why))
             return path_find(x, parent, poff);
         break;
     default: break;
@@ -406,8 +425,9 @@ static const char *rec_refusal(Ctx *x, TypeId ty)
 }
 
 /* The element type and count of a local that can be an object (an allocation of known length): a complete non-union record (one
- * element), or a one-dimensional constant-length array of integers or of such records.  0 when it cannot (the caller keeps its note). */
-static uint64_t obj_shape(Ctx *x, TypeId ty, TypeId *elem)
+ * element), or a one-dimensional constant-length array of integers or of such records, or (an inline member only) of pointers: it has
+ * no contents, its elements are loaded as paths.  0 when it cannot (the caller keeps its note). */
+static uint64_t obj_shape(Ctx *x, TypeId ty, TypeId *elem, bool member)
 {
     TypeTable *tt = &x->c->tt;
     uint64_t n = 1;
@@ -423,7 +443,7 @@ static uint64_t obj_shape(Ctx *x, TypeId ty, TypeId *elem)
         return 0;
     if (type_is_record(tt, *elem))
         return rec_refusal(x, *elem) ? 0 : n;
-    return int_ty(x, *elem, &w, &sg) ? n : 0;
+    return int_ty(x, *elem, &w, &sg) || (member && is_ptr(x->c, *elem)) ? n : 0;
 }
 
 /* An allocation for a pointer to pt: sym names a parameter (parent PAR_PARAM) or a local object of nelem elements of type pt (PAR_OBJ);
@@ -457,6 +477,12 @@ static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t pof
             x->assume |= 2;
         return;
     }
+    if (nelem && is_ptr(x->c, pt)) {            /* an array of pointers (obj_shape: a member): no integer array, so nothing is stored to it */
+        bool ok;
+        a.elem_bytes = (uint32_t)type_size(&x->c->tt, pt, &ok);
+        vec_push(&x->al, a);
+        return;
+    }
     if (!int_ty(x, pt, &w, &sg)) {
         note(x, "the pointer %s to a non-integer", nm);
         return;
@@ -478,7 +504,8 @@ static void make_path(Ctx *x, uint32_t ld)
     uint32_t off, k;
     int parent;
     if (!path_key(x, kid(x->L, ld, 0), &parent, &off, &why)) {
-        note(x, "%s", why);
+        if (why)
+            note(x, "%s", why);
         return;
     }
     if (path_find(x, parent, off) >= 0)
@@ -489,7 +516,9 @@ static void make_path(Ctx *x, uint32_t ld)
         if (f->off_bits == (uint64_t)off * 8 && f->name && is_ptr(x->c, f->ty))
             fname = cident(x->c, f->name);
     }
-    if (fname)
+    if (!r)
+        snprintf(nm, sizeof nm, "a pointer element");
+    else if (fname)
         snprintf(nm, sizeof nm, "%.47s->%.100s", x->al.data[parent].name, fname);
     else
         snprintf(nm, sizeof nm, "%.47s+%u", x->al.data[parent].name, off);
@@ -573,17 +602,17 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
             const char *why2;
             int par;
             if (field_chain(x, fl, &d2, &off2, &why2) && (par = chain_alloc(x, d2)) >= 0 && x->al.data[par].rec == rec_of(x, nd(x->L, d2)->ty) && member_alone(x, fl) && path_find(x, par, off2) < 0 &&
-                (ne = obj_shape(x, nd(x->L, fl)->ty, &et)) > 0)
+                (ne = obj_shape(x, nd(x->L, fl)->ty, &et, true)) > 0)
                 make_alloc(x, SYM_NONE, et, par, off2, ne, "an array member");
             continue;
         }
-        if (t->op == TO_LOAD && is_ptr(c, t->ty) && nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_FIELD) {
+        if (t->op == TO_LOAD && is_ptr(c, t->ty) && (nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_FIELD || nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_DEREF)) {
             make_path(x, (uint32_t)i);
             continue;
         }
         if (t->op == TO_ADDR && !x->pool && nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_STR) {      /* a string literal: an allocation of its length */
             uint32_t sn = kid(x->L, (uint32_t)i, 0);
-            if (node_alloc(x, PAR_OBJ, sn) < 0 && (ne = obj_shape(x, nd(x->L, sn)->ty, &et)) > 0)
+            if (node_alloc(x, PAR_OBJ, sn) < 0 && (ne = obj_shape(x, nd(x->L, sn)->ty, &et, false)) > 0)
                 make_alloc(x, SYM_NONE, et, PAR_OBJ, sn, ne, "a string literal");
             continue;
         }
@@ -630,7 +659,7 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
             Slot sl;
             sl.sym = sym; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = !isdecl; sl.reg = false;
             vec_push(&x->sl, sl);
-        } else if (isdecl && !x->pool && (ne = obj_shape(x, t->ty, &et)) > 0) {      /* a local struct or array: an allocation of known length (a by-value struct parameter is not one) */
+        } else if (isdecl && !x->pool && (ne = obj_shape(x, t->ty, &et, false)) > 0) {      /* a local struct or array: an allocation of known length (a by-value struct parameter is not one) */
             make_alloc(x, sym, et, PAR_OBJ, 0, ne, cident(c, s->name));
         } else {
             note(x, "the object %s of a type outside the subset", cident(c, s->name));

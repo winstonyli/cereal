@@ -336,7 +336,7 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
     } else if (t->op == TO_DEREF) {
         Val p = ev(x, s, kid(x->L, lv, 0));
         const FArr *a;
-        int f;
+        int f, ea;
         bool sg;
         if (x->inspec)
             return unsup(x, "a load through a pointer in a spec");
@@ -344,6 +344,12 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
             return unsup(x, "a dereference of a non-pointer");
         if (x->al.data[p.al].rec)
             return unsup(x, "a dereference or view of a struct allocation");
+        if (is_ptr(x->c, nd(x->L, n)->ty) && (ea = path_find(x, p.al, lv)) >= 0) {      /* an element of an array of pointers: the path allocation of this load site (it reads no state) */
+            Val r = mkv(V_PTR, zero64(x), 64, false);
+            access(x, s, p, nd(x->L, lv)->loc, false);
+            r.al = ea;
+            return r;
+        }
         f = farr_of(x, p.al, 0);
         a = &x->fa.data[f];
         sg = a->sgn;
@@ -659,6 +665,8 @@ Val ev(Ctx *x, St *s, uint32_t n)
         Val p;
         if (a < 0 && nd(L, kid(L, n, 0))->op == TO_DEREF) {
             p = ev(x, s, kid(L, kid(L, n, 0), 0));
+            if (is_ptr(x->c, nd(L, kid(L, n, 0))->ty))
+                return unsup(x, "the address of a pointer element");
             return p.k == V_PTR ? p : unsup(x, "the %s operation", opn[t->op]);
         }
         if (a < 0 && nd(L, kid(L, n, 0))->op == TO_FIELD && tkind(x->c, nd(L, kid(L, n, 0))->ty) == TY_ARRAY) {      /* a decayed array member: its child allocation */
