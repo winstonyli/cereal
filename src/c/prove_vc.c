@@ -449,20 +449,33 @@ void unseq_node(Ctx *x, uint32_t n)
         unseq(x, n);
 }
 
-/* Does the spec tree at n of pool e name the parameter whose symbol ref is sym? */
-static bool spec_names(const El *e, uint32_t n, uint32_t sym)
+/* Is the spec tree at n of pool k argument-only: parameters read by value, constants and $len of a parameter, no result, field, dereference or other memory? *named is set when it reads a parameter. */
+static bool arg_only(const Contract *k, uint32_t n, bool *named)
 {
     const TNode *t;
     uint32_t j;
+    size_t i;
     if (n == TN)
-        return false;
-    t = &e->nodes.data[n];
-    if (t->op == TO_SYM && t->sym == sym)
         return true;
+    t = &k->e->nodes.data[n];
+    switch (t->op) {
+    case TO_SYM:
+        for (i = 0; i < k->psym.len; i++)
+            if (t->sym != SYM_NONE && k->psym.data[i] == t->sym) {
+                *named = true;
+                return true;
+            }
+        return false;
+    case TO_CONST: case TO_LOAD: case TO_CAST: case TO_UNOP: case TO_BINOP: case TO_CMP:
+    case TO_LOGAND: case TO_LOGOR: case TO_PTRADD: case TO_LEN: case TO_SPEC:
+        break;
+    default:
+        return false;
+    }
     for (j = 0; j < t->nkids; j++)
-        if (spec_names(e, e->kids.data[t->kid0 + j], sym))
-            return true;
-    return false;
+        if (!arg_only(k, k->e->kids.data[t->kid0 + j], named))
+            return false;
+    return true;
 }
 
 /* The canonical record type ty names, or 0; an array type names its element's (a decayed array field points at its elements). */
@@ -482,6 +495,21 @@ static bool opaque_arg(Ctx *x, uint32_t arg, uint32_t *fld)
         return false;
     *fld = kid(x->L, arg, 0);
     return true;
+}
+
+/* An ensures conjunct over the arguments alone that they violate makes the path after the call vacuous (a later read proves silently), so it is owed like a requires; a top-level && is split so a conjunct beside a `return` one is still owed. */
+static void ens_goals(Ctx *x, St *s, SrcLoc loc, const char *name, const Contract *k, uint32_t n, const Val *a)
+{
+    const TNode *t = &k->e->nodes.data[n];
+    bool named = false;
+    if (t->op == TO_SPEC || t->op == TO_LOGAND) {      /* a spec's expression is its one kid; && splits into its two */
+        uint32_t j;
+        for (j = 0; j < t->nkids; j++)
+            ens_goals(x, s, loc, name, k, k->e->kids.data[t->kid0 + j], a);
+    } else if (arg_only(k, n, &named) && named) {
+        x->args = a;
+        check(x, s, loc, fmt_a(x, "ensures of %s at its arguments", name), spec_expr_term(x, s, n, k));
+    }
 }
 
 /* A call: its arguments, what it owes the callee's contract, then its havoc and result under that contract's ensures.  The callee's body is
@@ -568,9 +596,6 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
             TypeId pt = pointee(x->c, nd(x->L, kid(x->L, n, j))->ty);
             if (tkind(x->c, pt) == TY_ARRAY || rec_of(x, pt) != 0)
                 return unsup(x, "a NULL given to a struct pointer");
-            for (i = 0; usable && i < k->ens.len; i++)         /* an ensures that names it would hold of NULL as a hypothesis, and make the path vacuous */
-                if (k->psym.data[j] != SYM_NONE && spec_names(k->e, k->ens.data[i], k->psym.data[j]))
-                    return unsup(x, "a NULL given to a parameter an ensures names");
         }
         if (bp[j].k == V_PTR && x->al.data[bp[j].al].rec && !in_object(x, bp[j]))
             check(x, s, t->loc, fmt_a(x, "valid pointer for %s", name), op2(x, PS_BVULT, bp[j].t, x->al.data[bp[j].al].len));
@@ -580,6 +605,9 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
             x->args = a;
             check(x, s, t->loc, fmt_a(x, "requires of %s", name), spec_term(x, s, k->req.data[i], k));
         }
+    if (usable)
+        for (i = 0; i < k->ens.len; i++)
+            ens_goals(x, s, t->loc, name, k, k->ens.data[i], a);
     for (i = 0; i < x->fa.len; i++) {           /* the callee may store to anything it can reach: every field array is fresh */
         snprintf(nm, sizeof nm, "H%zu_%u", i, x->nfresh++);
         s->mem[i] = ps_var(&x->ps, nm, PS_ARR, x->fa.data[i].w);

@@ -120,6 +120,7 @@ St *merge(Ctx *x, St *list);
 
 /* prove_vc.c */
 Val ev(Ctx *x, St *s, uint32_t n);
+PsT spec_expr_term(Ctx *x, St *s, uint32_t expr, const Contract *k);   /* prove_run.c */
 PsT spec_term(Ctx *x, St *s, uint32_t spec, const Contract *k);   /* prove_run.c */
 PsT cnd(Ctx *x, Val v);
 PsT ptr_isnull(Ctx *x, Val v);   /* prove_state.c */

@@ -138,8 +138,8 @@ static void collect_specs(Ctx *x)
     }
 }
 
-/* The term of spec (a TO_SPEC of the function's own tree, or of the pool of k, the contract it inherits). */
-PsT spec_term(Ctx *x, St *s, uint32_t spec, const Contract *k)
+/* The term of the spec expression at node expr (of the function's own tree, or of the pool of k, the contract it inherits). */
+PsT spec_expr_term(Ctx *x, St *s, uint32_t expr, const Contract *k)
 {
     Cfg *L = x->L;
     PsT r;
@@ -148,12 +148,18 @@ PsT spec_term(Ctx *x, St *s, uint32_t spec, const Contract *k)
         x->pool = k;
     }
     x->inspec = true;
-    r = cnd(x, ev(x, s, kid(x->L, spec, 0)));
+    r = cnd(x, ev(x, s, expr));
     x->inspec = false;
     x->L = L;
     x->pool = NULL;
     x->args = NULL;
     return r;
+}
+
+/* The term of spec (a TO_SPEC of the function's own tree, or of the pool of k): its expression's. */
+PsT spec_term(Ctx *x, St *s, uint32_t spec, const Contract *k)
+{
+    return spec_expr_term(x, s, kid(k ? (Cfg *)&k->stub : x->L, spec, 0), k);
 }
 
 /* The location of a spec node (of the same tree as spec_term reads). */
