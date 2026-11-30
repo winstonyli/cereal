@@ -222,7 +222,7 @@ retained index on huge files, so B1/B2 skip units above a size threshold.
   the stop rule of B5d's `rename_libuv.py` as the measure (12.2% of libuv's
   external functions are refused today for inactive groups, 1.1% for macro
   bodies).
-- Proving: design pass `docs/PROVER_DESIGN.md` (decided 2026-11-13: command line first, specs are `SPECS.md` directives, so no `//@` lexer channel). Independent of TAST_DESIGN.md, which keeps source spans and field paths available (its section 8).
+- Proving: built as `cereal check --prove` (v0.32.0; pointers, locals, literals, call results and nullness in v0.33.0); design `docs/PROVER_DESIGN.md` (decided 2026-11-13: command line first, specs are `SPECS.md` directives, so no `//@` lexer channel). Open work is the `--prove` rows of `PARKED.md`. Independent of TAST_DESIGN.md, which keeps source spans and field paths available (its section 8).
 - Not planned: formatter, sanitizer instrumentation, `-fanalyzer`.
 
 ## Order
