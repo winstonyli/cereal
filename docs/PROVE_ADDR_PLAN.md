@@ -61,7 +61,7 @@ C3. Closing: regenerate the goldens whose text changes (only "the addr operation
 
 ## Not in this plan (to `PARKED.md` at C3, with these reasons)
 
-- Indexing the decayed inline array member (`t->w[a/64]`, 18 functions) and comparing it (`ch->p != ch->buf`, 2): an inline array in a struct is not an allocation in the model; an access problem, not an address problem. The decayed array as a call argument (2) is covered by rule 2.
+- Indexing the decayed inline array member (`t->w[a/64]`, 18 functions) and comparing it (`ch->p != ch->buf`, 2): (built since, 2026-11-30: `PROVE_ARRAY_MEMBER_PLAN.md`) an inline array in a struct is not an allocation in the model; an access problem, not an address problem. The decayed array as a call argument (2) is covered by rule 2.
 - A pointer local bound to `&p->f` then dereferenced (0 corpus sites); returning a field address (1).
 - A callee with a contract given an interior address (no corpus callee; deciding against a fabricated allocation).
 - `&scalar` out-parameters (30), string-literal decay (38), call-result pointer locals (139): separate blockers.
