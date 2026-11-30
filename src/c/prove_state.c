@@ -218,8 +218,8 @@ const char *sym_name(Ctx *x, uint32_t sym)
 bool param_rec(Ctx *x, int al) { return x->al.data[al].parent == PAR_PARAM && x->al.data[al].rec; }
 
 /* Is the pointer value v null (a Bool)?  A local object, a literal and a struct-pointer parameter (b1) are not.  A path allocation's nullness is
- * memory a call changes and an unsequenced operand may read late: every query is a Bool of its own, so nothing is proved of it.  Any other
- * allocation has one variable, which nothing changes.  Null only if it has no elements (the variable is ANDed with `len == 0`: a NULL has none, so a pointer known to have one is not null; a non-null pointer may have none). */
+ * memory a call changes and an unsequenced operand may read late: every query is a Bool of its own, so the Bool alone proves nothing.  Any other
+ * allocation has one variable, which nothing changes.  Null only if it has no elements (the Bool is ANDed with `len == 0`: a NULL has none, so a pointer known to have one is not null, even past a call: that rests on the banner's "a call does not re-point a pointer field"; a non-null pointer may have none). */
 PsT ptr_isnull(Ctx *x, Val v)
 {
     char nm[48];

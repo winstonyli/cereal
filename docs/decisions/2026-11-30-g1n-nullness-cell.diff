@@ -1,0 +1,350 @@
+diff -ru g1b/src/c/prove_int.h g1n/src/c/prove_int.h
+--- g1b/src/c/prove_int.h	2026-11-29 21:19:10.627262742 -0800
++++ g1n/src/c/prove_int.h	2026-11-29 23:34:24.483437621 -0800
+@@ -21,6 +21,7 @@
+     uint8_t k, w;
+     bool sgn;
+     int al;                 /* V_PTR: the allocation */
++    int nc;                 /* V_PTR: 1 + the slot of the nullness cell it was bound with (an alias of a path), else 0: the allocation's own cell, read now */
+     PsT t;                  /* V_PTR: the offset in elements, 64 bits; V_INT: an Int term (a spec value that left 64 bits) */
+ } Val;
+ 
+@@ -30,9 +31,10 @@
+  * integer field (one, at offset 0, for an integer pointer). */
+ typedef struct Alloc { uint32_t sym; uint32_t elem_bytes; TypeId rec; PsT len; uint64_t nelem; int parent; uint32_t poff; char name[48]; } Alloc;   /* rec: the canonical record type of a struct pointer, else 0; nelem: the constant length of a local object (> 0), else 0 (len is a free variable); parent: PAR_PARAM for a parameter, PAR_LOCAL for the object a call returns (keyed by its call node in poff, no sym), PAR_OBJ for a local struct or array (sym) or a string literal (node in poff), else the allocation whose pointer field at byte offset poff this is; name: for a witness */
+ enum { PAR_PARAM = -1, PAR_LOCAL = -2, PAR_OBJ = -3 };
+-/* A pointer local bound once to an allocation (an alias of a parameter, a path, a call's result or another alias): it holds that allocation at offset 0 and has no state. */
+-typedef struct LBind { uint32_t sym; int al; } LBind;
++/* A pointer local bound once to an allocation (an alias of a parameter, a path, a call's result or another alias): it holds that allocation at offset 0 and has no state (but an alias of a path: its nullness slot, see cell). */
++typedef struct LBind { uint32_t sym; int al; int cell; } LBind;   /* cell: the 1-bit slot holding the nullness a path's alias had where it was bound, else -1 */
+ /* One integer array of an allocation: the field at byte offset off of each element (its width and sign), the state a store changes. */
++#define NULL_OFF 0xffffffffu   /* the off of the one FArr (al -1, 1 bit wide) holding the nullness cell of every path allocation, indexed by allocation */
+ typedef struct FArr { int al; uint32_t off; uint8_t w; bool sgn, stored; PsT mem0; } FArr;
+ 
+ typedef struct St {
+@@ -78,6 +80,8 @@
+     const Contract *inh;    /* the prototype contract this function inherits: its specs are evaluated in its own pool (T6) */
+     const Contract *pool;   /* set while one of them is: a local symbol of that pool means the parameter of the same position here */
+     const Val *args;        /* set with pool while a callee's contract is evaluated at a call (T7): its parameters are these values, by position */
++    uint8_t *condblk;       /* per block id: it holds or leads straight to a store of a ?:, && or || value (a virtual register): its operands are read in an order no one checks */
++    uint32_t curblk;        /* the block being run, TN outside one */
+     bool hascall;           /* the body has a call: every field array is stored, and unsequenced operands are refused */
+     U32Vec psym;            /* this function's parameter symbols by position (SYM_NONE: unnamed) */
+     Val ret;
+@@ -122,8 +126,10 @@
+ Val ev(Ctx *x, St *s, uint32_t n);
+ PsT spec_expr_term(Ctx *x, St *s, uint32_t expr, const Contract *k);   /* prove_run.c */
+ PsT spec_term(Ctx *x, St *s, uint32_t spec, const Contract *k);   /* prove_run.c */
+-PsT cnd(Ctx *x, Val v);
+-PsT ptr_isnull(Ctx *x, Val v);   /* prove_state.c */
++PsT cnd(Ctx *x, St *s, Val v);
++int alias_cell(Ctx *x, uint32_t sym);   /* prove_state.c */
++PsT null_cell(Ctx *x, St *s, Val v);   /* prove_state.c: the 1-bit nullness cell of a path allocation's pointer */
++PsT ptr_isnull(Ctx *x, St *s, Val v);   /* prove_state.c */
+ Val bv(Ctx *x, Val v);
+ enum { EF_CALL = 1, EF_STORE = 2, EF_MEM = 4 };
+ unsigned effects(Ctx *x, uint32_t n);   /* the EF_ bits of a subtree: a call, a store, a load through a pointer */
+diff -ru g1b/src/c/prove_run.c g1n/src/c/prove_run.c
+--- g1b/src/c/prove_run.c	2026-11-29 21:19:22.767873029 -0800
++++ g1n/src/c/prove_run.c	2026-11-29 23:30:21.308683510 -0800
+@@ -19,6 +19,32 @@
+     }
+ }
+ 
++/* Does the tree n store a ?:, && or || value (a virtual register)?  Its blocks hold the operands whose order no one checks. */
++static bool writes_reg(Ctx *x, uint32_t n)
++{
++    const TNode *t;
++    unsigned j;
++    if (n == TN)
++        return false;
++    t = nd(x->L, n);
++    if (t->op == TO_STORE && nd(x->L, kid(x->L, n, 0))->op == TO_REG)
++        return true;
++    for (j = 0; j < t->nkids; j++)
++        if (writes_reg(x, kid(x->L, n, j)))
++            return true;
++    return false;
++}
++
++static bool blk_writes_reg(Ctx *x, uint32_t b)
++{
++    const CBlk *B = &x->L->b.data[b];
++    size_t i;
++    for (i = 0; i < B->st.len; i++)
++        if (writes_reg(x, B->st.data[i]))
++            return true;
++    return B->val != TN && writes_reg(x, B->val);
++}
++
+ /* Cut points (targets of retreating edges) and each one's natural loop. */
+ static void find_loops(Ctx *x)
+ {
+@@ -38,6 +64,15 @@
+         }
+     }
+     x->nblk = (uint32_t)L->b.len;
++    x->curblk = TN;
++    x->condblk = xa(x, x->nblk);
++    for (pos = 0; pos < L->npl; pos++) {
++        uint32_t b = x->ord[pos], t[2];
++        unsigned k = succs(x, b, t), q;
++        x->condblk[b] = blk_writes_reg(x, b);
++        for (q = 0; q < k; q++)
++            x->condblk[b] |= blk_writes_reg(x, t[q]);
++    }
+     x->cut = xa(x, x->nblk);
+     x->queued = xa(x, x->nblk);
+     x->body = xa(x, (size_t)x->nblk * x->nblk);
+@@ -148,7 +183,7 @@
+         x->pool = k;
+     }
+     x->inspec = true;
+-    r = cnd(x, ev(x, s, expr));
++    r = cnd(x, s, ev(x, s, expr));
+     x->inspec = false;
+     x->L = L;
+     x->pool = NULL;
+@@ -208,6 +243,8 @@
+             v = ev(x, s, kid(L, n, 0));
+             if (al >= 0 && (v.k != V_PTR || v.al != al || !is_const0(x, v.t)))        /* the initialiser evaluates to the local's allocation at offset 0 (checked, not trusted) */
+                 unsup(x, "a pointer local whose initializer is not its allocation");
++            if (al >= 0 && alias_cell(x, nd(L, n)->sym) >= 0)      /* an alias of a path: the nullness its cell has now, kept past calls */
++                s->loc[alias_cell(x, nd(L, n)->sym)] = null_cell(x, s, v);
+             if (sl >= 0) {
+                 v = bv(x, v);
+                 if (v.w != x->sl.data[sl].w)
+@@ -229,7 +266,7 @@
+     switch (B->term) {
+     case TK_JMP: arrive(x, s, B->a, b); break;
+     case TK_BR: {
+-        PsT c = cnd(x, ev(x, s, B->val));
++        PsT c = cnd(x, s, ev(x, s, B->val));
+         St *s2;
+         s2 = st_copy(x, s);
+         push_hy(s, c);
+@@ -277,9 +314,11 @@
+ {
+     const CBlk *B = &x->L->b.data[b];
+     size_t i;
++    x->curblk = b;
+     for (i = 0; i < B->st.len; i++)
+         guard(x, do_stmt, s, B->st.data[i]);
+     guard(x, do_term, s, b);
++    x->curblk = TN;
+ }
+ 
+ static void arrive(Ctx *x, St *s, uint32_t t, uint32_t from)
+diff -ru g1b/src/c/prove_state.c g1n/src/c/prove_state.c
+--- g1b/src/c/prove_state.c	2026-11-29 21:19:22.767873029 -0800
++++ g1n/src/c/prove_state.c	2026-11-29 23:34:24.480480488 -0800
+@@ -149,6 +149,17 @@
+     return -1;
+ }
+ 
++/* The slot holding the nullness an alias of a path had where it was bound; -1 for any other symbol. */
++int alias_cell(Ctx *x, uint32_t sym)
++{
++    size_t i;
++    sym = bound_sym(x, sym);
++    for (i = 0; i < x->lb.len; i++)
++        if (x->lb.data[i].sym == sym && sym != SYM_NONE)
++            return x->lb.data[i].cell;
++    return -1;
++}
++
+ int alloc_of_sym(Ctx *x, uint32_t sym)
+ {
+     size_t i;
+@@ -217,19 +228,32 @@
+ /* A struct allocation a parameter points to (not one a pointer field holds): the b1 hypothesis 0 < len is its alone. */
+ bool param_rec(Ctx *x, int al) { return x->al.data[al].parent == PAR_PARAM && x->al.data[al].rec; }
+ 
+-/* Is the pointer value v null (a Bool)?  A local object, a literal and a struct-pointer parameter (b1) are not.  A path allocation's nullness is
+- * memory a call changes and an unsequenced operand may read late: every query is a Bool of its own, so nothing is proved of it.  Any other
+- * allocation has one variable, which nothing changes.  Null only if it has no elements (the variable is ANDed with `len == 0`: a NULL has none, so a pointer known to have one is not null; a non-null pointer may have none). */
+-PsT ptr_isnull(Ctx *x, Val v)
++/* Is the pointer value v null (a Bool) in state s?  A local object, a literal and a struct-pointer parameter (b1) are not.  A path allocation's
++ * nullness is memory: one cell of the 1-bit array NULL_OFF, per allocation, that a call havocs and a join merges like any field array, read in s;
++ * an alias of it carries the value its cell had where the alias was bound (v.nc: a slot, which no call changes).
++ * Any other allocation has one variable, which nothing changes.  Null only if it has no elements (ANDed with `len == 0`: a NULL has none, so a pointer known to have one is not null; a non-null pointer may have none). */
++PsT null_cell(Ctx *x, St *s, Val v)
++{
++    if (v.nc)
++        return s->loc[v.nc - 1];
++    return op2(x, PS_SEL, s->mem[farr_of(x, -1, NULL_OFF)], ps_bvc(&x->ps, 64, (uint64_t)v.al));
++}
++
++PsT ptr_isnull(Ctx *x, St *s, Val v)
+ {
+     char nm[48];
++    PsT z = op2(x, PS_EQ, x->al.data[v.al].len, ps_bvc(&x->ps, 64, 0));      /* a NULL has no elements: $len(p) >= 1 makes p non-null */
+     if (x->al.data[v.al].nelem || param_rec(x, v.al))
+         return notq(x, ps_true(&x->ps));
+-    if (x->al.data[v.al].parent >= 0)
+-        snprintf(nm, sizeof nm, "nf%u", x->nfresh++);
+-    else
+-        snprintf(nm, sizeof nm, "nul%d", v.al);
+-    return op2(x, PS_AND, ps_var(&x->ps, nm, PS_BOOL, 0), op2(x, PS_EQ, x->al.data[v.al].len, ps_bvc(&x->ps, 64, 0)));      /* a NULL has no elements: $len(p) >= 1 makes p non-null */
++    if (x->al.data[v.al].parent >= 0) {
++        if (!v.nc && x->hascall && x->curblk != TN && x->condblk[x->curblk]) {      /* read in a ?:, && or || operand, where no operand order can be checked (a call may clobber the cell first): a Bool of its own, nothing is proved of it */
++            snprintf(nm, sizeof nm, "nf%u", x->nfresh++);
++            return op2(x, PS_AND, ps_var(&x->ps, nm, PS_BOOL, 0), z);
++        }
++        return op2(x, PS_AND, op2(x, PS_EQ, null_cell(x, s, v), ps_bvc(&x->ps, 1, 1)), z);
++    }
++    snprintf(nm, sizeof nm, "nul%d", v.al);
++    return op2(x, PS_AND, ps_var(&x->ps, nm, PS_BOOL, 0), z);
+ }
+ 
+ /* The path allocation of the pointer field at byte offset poff of allocation parent; -1 when there is none. */
+@@ -474,7 +498,13 @@
+         i = kid(x->L, i, 0);
+     if ((nd(x->L, i)->op == TO_LOAD || nd(x->L, i)->op == TO_ADDR || nd(x->L, i)->op == TO_CALL) && (a = ptr_root(x, i)) >= 0) {
+         LBind b;
+-        b.sym = t->sym; b.al = a;
++        b.sym = t->sym; b.al = a; b.cell = -1;
++        if (x->al.data[a].parent >= 0) {      /* an alias of a path: its own nullness slot, set where it is bound */
++            Slot sl;
++            sl.sym = 0x40000000u + (uint32_t)x->lb.len; sl.w = 1; sl.sgn = false; sl.param = false; sl.reg = true;
++            b.cell = (int)x->sl.len;
++            vec_push(&x->sl, sl);
++        }
+         vec_push(&x->lb, b);
+     }
+ }
+@@ -659,12 +689,14 @@
+ void scan_syms(Ctx *x)
+ {
+     El *e = x->L->e;
+-    size_t i;
++    size_t i, nreal;
+     bool hasreg = false;
+     U32Vec decl = {0};
+     x->refs[0] = 0;
+     for (i = 0; i < e->nodes.len; i++) {
+         int op = e->nodes.data[i].op;
++        if (op == TO_CALL)
++            x->hascall = true;
+         if (op == TO_LOCAL)
+             vec_push(&decl, e->nodes.data[i].sym);
+         else if (op == TO_LABEL || op == TO_CASE || op == TO_DEFAULT)      /* control may enter past a declaration: a bound local would be read unset */
+@@ -686,12 +718,18 @@
+         snprintf(x->why, sizeof x->why, "%s", x->refs);
+         longjmp(x->jb, 1);
+     }
++    for (i = 0; i < x->al.len; i++)     /* the nullness cells of the path allocations: one 1-bit array */
++        if (x->al.data[i].parent >= 0) {
++            FArr f;
++            memset(&f, 0, sizeof f);
++            f.al = -1; f.off = NULL_OFF; f.w = 1;
++            vec_push(&x->fa, f);
++            break;
++        }
+     for (i = 0; i < e->nodes.len; i++) {
+         const TNode *t = &e->nodes.data[i];
+         uint32_t tg, d, off;
+         const char *why;
+-        if (t->op == TO_CALL)
+-            x->hascall = true;
+         if (t->op == TO_REG)
+             hasreg = true;
+         if (t->op != TO_STORE)
+@@ -713,7 +751,9 @@
+             if (has_stmtexpr(x, (uint32_t)i))
+                 unseq_node(x, (uint32_t)i);
+     }
+-    if (x->hascall && hasreg && x->fa.len)   /* a ?:, && or || splits its operands over blocks, where no operand order can be checked */
++    for (i = 0, nreal = 0; i < x->fa.len; i++)      /* the nullness array is not memory here: a read of it in a ?:, && or || operand is a Bool of its own (ptr_isnull) */
++        nreal += x->fa.data[i].al >= 0;
++    if (x->hascall && hasreg && nreal)   /* a ?:, && or || splits its operands over blocks, where no operand order can be checked */
+         unsup(x, "a call in a function with a conditional expression value (?:, && or ||) and memory");
+ }
+ 
+diff -ru g1b/src/c/prove_vc.c g1n/src/c/prove_vc.c
+--- g1b/src/c/prove_vc.c	2026-11-29 21:19:22.767873029 -0800
++++ g1n/src/c/prove_vc.c	2026-11-29 23:21:26.010231694 -0800
+@@ -5,14 +5,14 @@
+ /* ---- expressions ---- */
+ 
+ 
+-PsT cnd(Ctx *x, Val v)
++PsT cnd(Ctx *x, St *s, Val v)
+ {
+     if (v.k == V_BOOL)
+         return v.t;
+     if (v.k == V_VOID)
+         unsup(x, "the value of a void call");
+     if (v.k == V_PTR)
+-        return notq(x, ptr_isnull(x, v));
++        return notq(x, ptr_isnull(x, s, v));
+     if (v.k == V_INT)
+         return notq(x, op2(x, PS_EQ, v.t, ps_intc(&x->ps, 0)));
+     return notq(x, op2(x, PS_EQ, v.t, ps_bvc(&x->ps, v.w, 0)));
+@@ -331,6 +331,7 @@
+         if (a >= 0) {
+             Val p = mkv(V_PTR, zero64(x), 64, false);
+             p.al = a;
++            p.nc = alias_cell(x, t->sym) + 1;
+             return p;
+         }
+     } else if (t->op == TO_DEREF) {
+@@ -520,6 +521,7 @@
+     const Contract *k;
+     uint32_t na = t->nkids, j;
+     Val *a, *bp, r;
++    St *pre;
+     TypeId *orec;
+     bool vd, usable, sg = false, opaque = false;
+     int ral;
+@@ -608,6 +610,7 @@
+     if (usable)
+         for (i = 0; i < k->ens.len; i++)
+             ens_goals(x, s, t->loc, name, k, k->ens.data[i], a);
++    pre = st_copy(x, s);                        /* the callee's ensures speak of its arguments as they were at the call (a pointer field passed in may be null after it) */
+     for (i = 0; i < x->fa.len; i++) {           /* the callee may store to anything it can reach: every field array is fresh */
+         snprintf(nm, sizeof nm, "H%zu_%u", i, x->nfresh++);
+         s->mem[i] = ps_var(&x->ps, nm, PS_ARR, x->fa.data[i].w);
+@@ -628,7 +631,7 @@
+         x->ret = r;
+         for (i = 0; i < k->ens.len; i++) {
+             x->args = a;
+-            push_hy(s, spec_term(x, s, k->ens.data[i], k));
++            push_hy(s, spec_term(x, pre, k->ens.data[i], k));
+         }
+         x->ret = save;
+     }
+@@ -688,7 +691,7 @@
+         }
+         a = ev(x, s, kid(L, n, 0));
+         if (tkind(x->c, t->ty) == TY_BOOL)
+-            return boolv(x, t->ty, cnd(x, a));
++            return boolv(x, t->ty, cnd(x, s, a));
+         if (is_ptr(x->c, t->ty)) {
+             if (a.k != V_PTR)
+                 return unsup(x, "a cast to a pointer");
+@@ -708,7 +711,7 @@
+     case TO_UNOP: {
+         Val a = ev(x, s, kid(L, n, 0));
+         if (t->pun == P_BANG)
+-            return boolv(x, t->ty, notq(x, cnd(x, a)));
++            return boolv(x, t->ty, notq(x, cnd(x, s, a)));
+         if (x->inspec && a.k == V_INT) {
+             if (t->pun == P_PLUS)
+                 return a;
+@@ -754,13 +757,13 @@
+             Val p = a.k == V_PTR ? a : b, o = a.k == V_PTR ? b : a;
+             if ((t->pun != P_EQEQ && t->pun != P_NE) || o.k != V_BV || !is_const0(x, o.t))
+                 return unsup(x, "a pointer comparison");
+-            return boolv(x, t->ty, t->pun == P_EQEQ ? notq(x, cnd(x, p)) : cnd(x, p));
++            return boolv(x, t->ty, t->pun == P_EQEQ ? notq(x, cnd(x, s, p)) : cnd(x, s, p));
+         }
+         a = ev_cmp(x, t->pun, a, b);
+         return boolv(x, t->ty, a.t);
+     }
+     case TO_LOGAND: case TO_LOGOR: {            /* code's are lowered to branches (T8); only a spec's reach here, and a spec owes nothing */
+-        PsT a = cnd(x, ev(x, s, kid(L, n, 0))), b = cnd(x, ev(x, s, kid(L, n, 1)));
++        PsT a = cnd(x, s, ev(x, s, kid(L, n, 0))), b = cnd(x, s, ev(x, s, kid(L, n, 1)));
+         return boolv(x, t->ty, op2(x, t->op == TO_LOGAND ? PS_AND : PS_OR, a, b));
+     }
+     case TO_PTRADD: {
