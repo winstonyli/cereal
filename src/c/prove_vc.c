@@ -358,10 +358,13 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
     } else if (t->op == TO_DEREF) {
         Val p = ev(x, s, kid(x->L, lv, 0));
         const FArr *a;
+        const char *why;
         int f, ea;
         bool sg;
         if (x->inspec)
             return unsup(x, "a load through a pointer in a spec");
+        if ((why = qual_why(x, nd(x->L, lv)->ty, false)))
+            return unsup(x, "%s", why);
         if (p.k != V_PTR)
             return unsup(x, "a dereference of a non-pointer");
         if (x->al.data[p.al].rec)
@@ -425,7 +428,10 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
     }
     if (t->op == TO_DEREF) {
         Val p = ev(x, s, kid(x->L, lv, 0));
+        const char *why = qual_why(x, nd(x->L, lv)->ty, false);
         int f;
+        if (why)
+            return unsup(x, "%s", why);
         if (p.k != V_PTR)
             return unsup(x, "a store through a non-pointer");
         if (x->al.data[p.al].rec)
@@ -552,6 +558,22 @@ static void ens_goals(Ctx *x, St *s, SrcLoc loc, const char *name, const Contrac
 
 /* A call: its arguments, what it owes the callee's contract, then its havoc and result under that contract's ensures.  The callee's body is
  * never seen: a callee without a contract changes every field array and returns a fresh value. */
+/* Whether a callee of this name can return a second time (setjmp after a longjmp, vfork in the child): the state at that return is
+ * not the one after the first, and the path from the call does not model it.  The names are gcc's (special_function_p: a leading
+ * `_`, `__` or `__x` dropped), since glibc marks none of them returns_twice; the attribute itself the front end does not record
+ * (PARKED "returns_twice attribute"). */
+static bool returns_twice(const char *name)
+{
+    static const char *const tw[] = {"setjmp", "sigsetjmp", "savectx", "vfork", "getcontext", "setjmp_syscall", "qsetjmp"};
+    size_t i;
+    if (name[0] == '_')
+        name += name[1] == '_' ? 2 + (name[2] == 'x') : 1;
+    for (i = 0; i < sizeof tw / sizeof *tw; i++)
+        if (!strcmp(name, tw[i]))
+            return true;
+    return false;
+}
+
 static Val ev_call(Ctx *x, St *s, uint32_t n)
 {
     const TNode *t = nd(x->L, n);
@@ -578,6 +600,8 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
     if (!vd && ral < 0 && !int_ty(x, t->ty, &w, &sg))
         return unsup(x, "a call with a result outside the subset");
     name = cident(x->c, csym(x->c, t->sym)->name);
+    if (returns_twice(name))
+        return unsup(x, "a call of a function that returns twice (%s)", name);
     a = xa(x, (na ? na : 1) * sizeof *a);
     bp = xa(x, (na ? na : 1) * sizeof *bp);
     orec = xa(x, (na ? na : 1) * sizeof *orec);

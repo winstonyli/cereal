@@ -2,9 +2,21 @@
  * (docs/PROVE_OBLIGATIONS_DESIGN.md, docs/PROVE_POINTEE_PLAN.md). */
 #include "c/prove_int.h"
 
+/* Why an access of type ty (a field when field) has no one value per state: a volatile or atomic object may change between two
+ * reads with nothing in the function writing it (p1 probe round 6).  NULL when it has. */
+const char *qual_why(Ctx *x, TypeId ty, bool field)
+{
+    unsigned q = tquals(x->c, ty);
+    if (q & TQ_VOLATILE)
+        return field ? "a volatile field" : "an access through a volatile pointer";
+    if (q & TQ_ATOMIC)
+        return field ? "an atomic field" : "an access through an atomic pointer";
+    return NULL;
+}
+
 /* A field access `f1.f2...fn` ending at a DEREF or at a local object itself: that base node and the byte offset summed along the chain.  False, with the reason,
- * for what the integer arrays of an allocation cannot hold: a bit-field, a volatile field, a union, or a chain not rooted at a
- * dereference. */
+ * for what the integer arrays of an allocation cannot hold: a bit-field, a volatile or atomic field (qual_why), a union, or a chain not
+ * rooted at a dereference. */
 bool field_chain(Ctx *x, uint32_t n, uint32_t *deref, uint32_t *off, const char **why)
 {
     TypeTable *tt = &x->c->tt;
@@ -17,10 +29,8 @@ bool field_chain(Ctx *x, uint32_t n, uint32_t *deref, uint32_t *off, const char 
             *why = "a bit-field";
             return false;
         }
-        if (TYPE_QUALS(t->ty) & TQ_VOLATILE) {
-            *why = "a volatile field";
+        if ((*why = qual_why(x, t->ty, true)))
             return false;
-        }
         if (bty && type_is_record(tt, bty) && (type_record(tt, bty)->flags & RF_UNION)) {
             *why = "a union member";
             return false;

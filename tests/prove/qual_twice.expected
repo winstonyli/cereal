@@ -1,0 +1,17 @@
+vol_ptr: unsupported: an access through a volatile pointer
+vol_cast: unsupported: an access through a volatile pointer
+vol_store: unsupported: an access through a volatile pointer
+atom_ptr: unsupported: an access through an atomic pointer
+atom_field: unsupported: an atomic field
+vol_struct: unsupported: a volatile field
+twice: unsupported: a call of a function that returns twice (setjmp)
+twice_glibc: unsupported: a call of a function that returns twice (_setjmp)
+twice_sig: unsupported: a call of a function that returns twice (__sigsetjmp)
+vol_local: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  qual_twice.c:99:13  proved                 bounds read a
+vol_local: 1 proved, 0 not proved, 0 unsupported
+jump_only: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  qual_twice.c:107:16  proved                 valid pointer for longjmp
+  qual_twice.c:108:13  proved                 bounds read a
+jump_only: 2 proved, 0 not proved, 0 unsupported
+exit 1
