@@ -294,8 +294,10 @@ static void mark_tree(Ctx *x, uint8_t *in, uint32_t n)
  * loop's body makes anew each time it runs (a call result keyed by its call node, an element of an array of pointers keyed by its load,
  * or a path under either) has one length across its instances, so an entry carried round the back edge may hold an earlier instance
  * that the region's hypotheses would confuse with the new one.  Such an entry starts stale (no term): a read refuses (ptr_entry), a
- * write clears it, a join keeps it (merge).  A region runs each node at most once, so an entry written in it holds the one instance
- * (docs/PROVE_POINTEE_PLAN.md, "Once per region"). */
+ * write clears it, a join keeps it (merge).  A region runs each node at most once, so an entry written in it holds the one instance.
+ * Between two entries of a region the nodes that run are those of every loop whose body holds its head: its own loop's, and each
+ * enclosing loop's (an inner head is entered again on every outer iteration; p1 probe, `outer_after` in tests/prove/ptrloc_renew.c);
+ * loops have one entry (find_loops), so nothing else reaches the head (docs/PROVE_POINTEE_PLAN.md, "Once per region"). */
 static void stale_carried(Ctx *x, St *s, uint32_t cut)
 {
     uint8_t *in = NULL;
@@ -304,16 +306,22 @@ static void stale_carried(Ctx *x, St *s, uint32_t cut)
         int a;
         if (!x->sl.data[i].ptr)
             continue;
-        if (!in) {          /* the nodes of the loop's body */
+        if (!in) {          /* the nodes of every loop body that holds the head */
+            size_t c;
             in = xa(x, x->L->e->nodes.len);
-            for (b = 0; b < x->nblk; b++)
-                if (x->body[(size_t)cut * x->nblk + b]) {
+            for (c = 0; c < x->nblk; c++) {
+                if (!x->cut[c] || !x->body[c * x->nblk + cut])
+                    continue;
+                for (b = 0; b < x->nblk; b++) {
                     const CBlk *B = &x->L->b.data[b];
+                    if (!x->body[c * x->nblk + b])
+                        continue;
                     for (k = 0; k < B->st.len; k++)
                         mark_tree(x, in, B->st.data[k]);
                     if (B->term != TK_NONE && B->term != TK_JMP)
                         mark_tree(x, in, B->val);
                 }
+            }
         }
         for (a = x->sl.data[i].al; a >= 0; a = x->al.data[a].parent) {
             int p = x->al.data[a].parent;

@@ -144,3 +144,30 @@ int nested_carry(int n, int j)
     }
     return s;
 }
+/* p1 probe: an inner loop's region is entered again on every outer iteration, so a call in the outer body renews its allocation
+ * between entries: an entry over it is stale at the inner head too (the call after the inner loop, and before it) */
+int outer_after(int n, int j)
+{
+#pragma cereal requires n >= 1 && j >= 0 && j < 1000
+    int *p; int s = 0; int i, k;
+    for (i = 0; i < n; i++) {
+        for (k = 0; k < n; k++) { s += k; }
+        if (i > 0) { s += p[0]; s += p[j]; }
+        p = mk();
+        if (i > 0) s += p[j];
+    }
+    return s;
+}
+int outer_before(int n, int j)
+{
+#pragma cereal requires n >= 1 && j >= 0 && j < 1000
+    int *q; int s = 0, i, k;
+    for (i = 0; i < n; i++) {
+        int *r = mk();
+        for (k = 0; k < 2; k++) {
+            if (i > 0) { s += q[0]; s += q[j]; s += r[j]; }
+        }
+        q = r;
+    }
+    return s;
+}
