@@ -1,0 +1,13 @@
+alias_in_loop: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrloc_pins.c:8:1  proved                 invariant holds on entry
+  ptrloc_pins.c:9:15  proved                 bounds read a
+  ptrloc_pins.c:8:1  proved                 invariant preserved
+alias_in_loop: 3 proved, 0 not proved, 0 unsupported
+two_alloc: unsupported: a register of a type outside the subset; the pointer local p
+reassigned_source: unsupported: a comparison or pointer used as a value
+copy_after_move: unsupported: a comparison or pointer used as a value
+null_write: unsupported: an assignment to a parameter or a pointer
+addr_of: unsupported: the pointer local pp
+param_reassign: unsupported: a comparison or pointer used as a value
+stale_invariant: unsupported: a comparison or pointer used as a value
+exit 1

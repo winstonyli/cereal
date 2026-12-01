@@ -1,0 +1,9 @@
+off_init: unsupported: the pointer local p
+off_init_bad: unsupported: the pointer local p
+cond_one_root: unsupported: a register of a type outside the subset; the pointer local p
+reassign: unsupported: a comparison or pointer used as a value
+reassign_bad: unsupported: a comparison or pointer used as a value
+pre_inc: unsupported: a post-increment of something but a local; a comparison or pointer used as a value
+post_inc: unsupported: a post-increment of something but a local
+post_inc_bad: unsupported: a post-increment of something but a local
+exit 1
