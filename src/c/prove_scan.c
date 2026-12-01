@@ -1,0 +1,527 @@
+/* prove_scan.c - what --prove finds before it runs: the allocations, integer arrays and offset slots a function's nodes name
+ * (docs/PROVE_OBLIGATIONS_DESIGN.md, docs/PROVE_POINTEE_PLAN.md). */
+#include "c/prove_int.h"
+
+/* A field access `f1.f2...fn` ending at a DEREF or at a local object itself: that base node and the byte offset summed along the chain.  False, with the reason,
+ * for what the integer arrays of an allocation cannot hold: a bit-field, a volatile field, a union, or a chain not rooted at a
+ * dereference. */
+bool field_chain(Ctx *x, uint32_t n, uint32_t *deref, uint32_t *off, const char **why)
+{
+    TypeTable *tt = &x->c->tt;
+    uint64_t o = 0;
+    while (nd(x->L, n)->op == TO_FIELD) {
+        const TNode *t = nd(x->L, n);
+        uint32_t b = kid(x->L, n, 0);
+        TypeId bty = nd(x->L, b)->ty;
+        if (t->pun || t->width) {
+            *why = "a bit-field";
+            return false;
+        }
+        if (TYPE_QUALS(t->ty) & TQ_VOLATILE) {
+            *why = "a volatile field";
+            return false;
+        }
+        if (bty && type_is_record(tt, bty) && (type_record(tt, bty)->flags & RF_UNION)) {
+            *why = "a union member";
+            return false;
+        }
+        o += (uint64_t)t->val;
+        n = b;
+    }
+    if (nd(x->L, n)->op != TO_DEREF && obj_base(x, n) < 0) {
+        *why = "a field of something but a dereferenced pointer parameter";
+        return false;
+    }
+    *deref = n;
+    *off = (uint32_t)o;
+    return true;
+}
+
+/* The record type a struct type names, 0 for anything else. */
+static TypeId rec_of(Ctx *x, TypeId ty)
+{
+    return type_is_record(&x->c->tt, ty) ? type_record(&x->c->tt, ty)->ty : 0;
+}
+
+/* Is the array member fl a named field of its record and the only one over its bytes?  The members of an anonymous union are reached through the
+ * enclosing struct, so a scalar or another array at the same offset would be a second model of the same memory. */
+static bool member_alone(Ctx *x, uint32_t fl)
+{
+    TypeTable *tt = &x->c->tt;
+    const Record *r;
+    uint64_t lo = (uint64_t)nd(x->L, fl)->val, hi, n = 0;
+    uint32_t i;
+    bool ok;
+    TypeId bty = nd(x->L, kid(x->L, fl, 0))->ty;
+    if (!type_is_record(tt, bty))
+        return false;
+    r = type_record(tt, bty);
+    hi = lo + type_size(tt, nd(x->L, fl)->ty, &ok);
+    if (!ok)
+        return false;
+    for (i = 0; i < r->nfields; i++) {
+        const Field *f = &tt->fields.data[r->fields + i];
+        uint64_t flo = f->off_bits / 8, fhi = f->width ? (f->off_bits + f->width + 7) / 8 : flo + type_size(tt, f->ty, &ok);
+        if (flo < hi && lo < fhi)
+            n += f->name && flo == lo ? 1 : 2;      /* an unnamed field (an anonymous union or struct holds the member) is not the member */
+    }
+    return n == 1;
+}
+
+/* Why a struct is not an allocation element (NULL: it is one): a complete, non-union, non-packed, non-variably-modified record. */
+static const char *rec_refusal(Ctx *x, TypeId ty)
+{
+    const Record *r = type_record(&x->c->tt, ty);
+    bool ok;
+    if (!r || !(r->flags & RF_COMPLETE))
+        return "an incomplete struct";
+    if (r->flags & RF_UNION)
+        return "a union";
+    if (r->flags & RF_PACKED)
+        return "a packed struct";
+    if (r->flags & (RF_VLA | RF_VMOD))
+        return "a variably modified struct";
+    (void)type_size(&x->c->tt, ty, &ok);
+    return ok ? NULL : "a struct of unknown size";
+}
+
+/* The element type and count of a local that can be an object (an allocation of known length): a complete non-union record (one
+ * element), or a one-dimensional constant-length array of integers or of such records, or (an inline member only) of pointers: it has
+ * no contents, its elements are loaded as paths.  0 when it cannot (the caller keeps its note). */
+static uint64_t obj_shape(Ctx *x, TypeId ty, TypeId *elem, bool member)
+{
+    TypeTable *tt = &x->c->tt;
+    uint64_t n = 1;
+    unsigned w;
+    bool sg;
+    *elem = ty;
+    if (tkind(x->c, ty) == TY_ARRAY) {
+        TypeId ct = type_canon(tt, ty);
+        n = type_ent(tt, ct)->n;
+        *elem = type_base(tt, ct);
+    }
+    if (tquals(x->c, *elem) & (TQ_VOLATILE | TQ_ATOMIC))
+        return 0;
+    if (type_is_record(tt, *elem))
+        return rec_refusal(x, *elem) ? 0 : n;
+    return int_ty(x, *elem, &w, &sg) || (member && is_ptr(x->c, *elem)) ? n : 0;
+}
+
+/* An allocation for a pointer to pt: sym names a parameter (parent PAR_PARAM) or a local object of nelem elements of type pt (PAR_OBJ);
+ * a call's pointer result (PAR_LOCAL) has no sym and its call node in poff, a string literal (PAR_OBJ, no sym) its node; else it is
+ * the array a pointer field of allocation parent holds at byte offset poff.
+ * nm names it in a refusal and a witness.  A struct's integer arrays are made by scan_fields; an integer pointee's one array here.  A
+ * pointee outside the subset is noted and makes no allocation (an object's shape was checked by obj_shape). */
+static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t poff, uint64_t nelem, const char *nm)
+{
+    Alloc a;
+    FArr f;
+    unsigned w;
+    bool sg;
+    memset(&a, 0, sizeof a);
+    memset(&f, 0, sizeof f);
+    a.sym = sym; a.parent = parent; a.poff = poff; a.nelem = nelem;
+    snprintf(a.name, sizeof a.name, "%s", nm);
+    if (parent != PAR_PARAM && parent != PAR_OBJ)
+        x->assume |= parent == PAR_LOCAL ? 64 | 128 : 64;
+    if (type_is_record(&x->c->tt, pt)) {
+        const char *why = rec_refusal(x, pt);
+        bool ok;
+        if (why) {
+            note(x, "the pointer %s to %s", nm, why);
+            return;
+        }
+        a.rec = type_record(&x->c->tt, pt)->ty;
+        a.elem_bytes = (uint32_t)type_size(&x->c->tt, pt, &ok);
+        vec_push(&x->al, a);
+        if (parent != PAR_LOCAL && parent != PAR_OBJ)
+            x->assume |= 2;
+        return;
+    }
+    if (nelem && is_ptr(x->c, pt)) {            /* an array of pointers (obj_shape: a member): no integer array, so nothing is stored to it */
+        bool ok;
+        a.elem_bytes = (uint32_t)type_size(&x->c->tt, pt, &ok);
+        vec_push(&x->al, a);
+        return;
+    }
+    if (!int_ty(x, pt, &w, &sg)) {
+        note(x, "the pointer %s to a non-integer", nm);
+        return;
+    }
+    a.elem_bytes = w / 8u;
+    f.al = (int)x->al.len; f.w = (uint8_t)w; f.sgn = sg;
+    vec_push(&x->al, a);
+    vec_push(&x->fa, f);
+}
+
+/* The allocation for the pointer field the load ld reads (made once per parent allocation and offset; kids come before their parents,
+ * so the parent's own allocation exists).  Named for a witness: the parent's name, `->` and the field at that offset of the parent's
+ * record, else `+offset` (a pointer inside an inline nested struct). */
+static void make_path(Ctx *x, uint32_t ld)
+{
+    const Record *r;
+    const char *why, *fname = NULL;
+    char nm[160];
+    uint32_t off, k;
+    int parent;
+    if (!path_key(x, kid(x->L, ld, 0), &parent, &off, &why)) {
+        if (why)
+            note(x, "%s", why);
+        return;
+    }
+    if (path_find(x, parent, off) >= 0)
+        return;
+    r = type_record(&x->c->tt, x->al.data[parent].rec);
+    for (k = 0; r && k < r->nfields; k++) {
+        const Field *f = &x->c->tt.fields.data[r->fields + k];
+        if (f->off_bits == (uint64_t)off * 8 && f->name && is_ptr(x->c, f->ty))
+            fname = cident(x->c, f->name);
+    }
+    if (!r)
+        snprintf(nm, sizeof nm, "a pointer element");
+    else if (fname)
+        snprintf(nm, sizeof nm, "%.47s->%.100s", x->al.data[parent].name, fname);
+    else
+        snprintf(nm, sizeof nm, "%.47s+%u", x->al.data[parent].name, off);
+    make_alloc(x, SYM_NONE, pointee(x->c, nd(x->L, ld)->ty), parent, off, 0, nm);
+}
+
+/* The declaration n of a pointer local with an initialiser (`T *p = e;`): bound, when p is never an lvalue (evaluation refuses a store
+ * to it, an increment or its address), to the allocation e names: a load of a parameter, a path or an earlier alias, an address, or a
+ * call's result (its node's own allocation, made by scan_nodes before this declaration), all an LBind.  Anything else (an offset,
+ * NULL, a conditional) binds nothing, and a use of p is refused after the scan (noted as "the pointer local p").  The first declaration of a symbol
+ * wins (lowering leaves dead clones in the node array), and a later one is the same local. */
+static void bind_local(Ctx *x, uint32_t n, const U32Vec *stored)
+{
+    const TNode *t = nd(x->L, n);
+    uint32_t i = kid(x->L, n, 0);
+    int a;
+    size_t j;
+    if (alloc_of_sym(x, t->sym) >= 0)
+        return;
+    for (j = 0; j < stored->len; j++)           /* a local that is stored to after its initialiser holds an offset: an entry, not a bind */
+        if (stored->data[j] == bound_sym(x, t->sym))
+            return;
+    while (nd(x->L, i)->op == TO_CAST)
+        i = kid(x->L, i, 0);
+    if ((nd(x->L, i)->op == TO_LOAD || nd(x->L, i)->op == TO_ADDR || nd(x->L, i)->op == TO_CALL) && (a = ptr_root(x, i)) >= 0) {
+        LBind b;
+        b.sym = t->sym; b.al = a;
+        vec_push(&x->lb, b);
+    }
+}
+
+/* The allocation of a direct call's pointer result, keyed by the call node (one per call site).  Node i is the call, or a pointer cast
+ * over one (through other casts): a void result takes the type of the first non-void cast above it (lowering makes every implicit
+ * conversion a cast, and a kid precedes its parent), and with none above it there is no allocation.  The name tells two calls of one
+ * callee apart in a witness. */
+static void call_result(Ctx *x, uint32_t i)
+{
+    const TNode *t = nd(x->L, i);
+    const TNode *k = t;
+    uint32_t cn = i;
+    TypeId pt;
+    SrcFile *f;
+    uint32_t line = 0, col = 0;
+    char nm[48];
+    while (k->op == TO_CAST) {
+        cn = kid(x->L, cn, 0);
+        k = nd(x->L, cn);
+    }
+    if (k->op != TO_CALL || !is_ptr(x->c, k->ty) || k->pun || k->width || node_alloc(x, PAR_LOCAL, cn) >= 0)
+        return;
+    pt = pointee(x->c, t->ty);
+    if (tkind(x->c, pt) == TY_VOID || (t->op == TO_CAST && tkind(x->c, pointee(x->c, k->ty)) != TY_VOID))
+        return;
+    f = srcmgr_file_of(x->c->sm, k->loc);
+    if (f)
+        srcmgr_linecol(f, k->loc, &line, &col);
+    snprintf(nm, sizeof nm, "%.30s()@%u:%u", cident(x->c, csym(x->c, k->sym)->name), line, col);
+    size_t bl = strlen(nm);
+    unsigned same = 0;
+    for (unsigned ai = 0; ai < x->al.len; ai++)      /* two calls from one macro body share a position: number them so a witness names one */
+        same += !strncmp(x->al.data[ai].name, nm, bl) && (!x->al.data[ai].name[bl] || x->al.data[ai].name[bl] == '#');
+    if (same)
+        snprintf(nm + bl, sizeof nm - bl, "#%u", same + 1);
+    make_alloc(x, SYM_NONE, pt, PAR_LOCAL, cn, 0, nm);
+}
+
+/* The offset entries: a pointer local used but not bound (`unbound`) and a pointer register each get one allocation, the first that ptr_root
+ * names among its initialiser and assignments (a worklist: `p = q` waits for q), and one 64-bit offset slot.  ptr_root is a hint, not the
+ * argument: ev_store and do_stmt compare every value an entry is given with its allocation, so a wrong or missing one refuses, never proves.
+ * An entry with no allocation is refused after the scan. */
+static void resolve_ptrs(Ctx *x, const U32Vec *unbound, const U32Vec *pregs)
+{
+    El *e = x->L->e;
+    size_t i, k, n = unbound->len + pregs->len;
+    bool progress;
+    if (x->pool)
+        return;
+    do {
+        progress = false;
+        for (k = 0; k < n; k++) {
+            bool reg = k >= unbound->len;
+            uint32_t sym = reg ? pregs->data[k - unbound->len] : unbound->data[k];
+            int a = -1;
+            if (pslot_of(x, sym, reg) >= 0 || (!reg && alloc_of_sym(x, sym) >= 0))
+                continue;
+            for (i = 0; i < e->nodes.len && a < 0; i++) {
+                const TNode *t = &e->nodes.data[i];
+                uint32_t rhs = TN;
+                if (t->op == TO_LOCAL && !reg && t->nkids == 1 && bound_sym(x, t->sym) == sym) {
+                    rhs = kid(x->L, (uint32_t)i, 0);
+                } else if (t->op == TO_STORE) {
+                    const TNode *lv = nd(x->L, kid(x->L, (uint32_t)i, 0));
+                    if (reg ? lv->op == TO_REG && (uint32_t)lv->val == sym : lv->op == TO_SYM && bound_sym(x, lv->sym) == sym)
+                        rhs = kid(x->L, (uint32_t)i, 1);
+                }
+                if (rhs != TN)
+                    a = ptr_root(x, rhs);
+            }
+            if (a >= 0) {
+                Slot sl;
+                sl.sym = sym; sl.w = 64; sl.sgn = false; sl.param = false; sl.reg = reg; sl.ptr = true; sl.al = a;
+                vec_push(&x->sl, sl);
+                progress = true;
+            }
+        }
+    } while (progress);
+    for (k = 0; k < pregs->len; k++)
+        if (pslot_of(x, pregs->data[k], true) < 0) {
+            note(x, "a register of a type outside the subset");
+            break;
+        }
+}
+
+/* The parameters and locals the nodes of x->L name (a retained spec's, when x->pool is set: its parameters are this function's). */
+static void scan_nodes(Ctx *x, const U32Vec *decl)
+{
+    El *e = x->L->e;
+    Checker *c = x->c;
+    size_t i, j;
+    U32Vec unbound = {0};           /* the pointer locals declared or used (a use may precede its declaration in node order): a reason only if still unbound after the scan */
+    U32Vec stored = {0};            /* the pointer locals stored to (assigned, incremented) */
+    U32Vec pregs = {0};             /* the pointer-typed registers the lowering made */
+    if (!x->pool)
+        for (i = 0; i < e->nodes.len; i++) {
+            const TNode *st = &e->nodes.data[i];
+            const TNode *lv;
+            if (st->op != TO_STORE || (lv = &e->nodes.data[e->kids.data[st->kid0]])->op != TO_SYM || !is_ptr(c, lv->ty))
+                continue;
+            vec_push(&stored, bound_sym(x, lv->sym));
+        }
+    for (i = 0; i < e->nodes.len; i++) {
+        const TNode *t = &e->nodes.data[i];
+        const CSym *s;
+        uint32_t sym = bound_sym(x, t->sym);
+        bool isdecl = false;
+        unsigned w;
+        bool sg;
+        uint64_t ne;
+        TypeId et;
+        if (t->op == TO_ADDR && !x->pool && nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_FIELD && tkind(c, nd(x->L, kid(x->L, (uint32_t)i, 0))->ty) == TY_ARRAY) {
+            uint32_t fl = kid(x->L, (uint32_t)i, 0), d2, off2;
+            const char *why2;
+            int par;
+            if (field_chain(x, fl, &d2, &off2, &why2) && (par = chain_alloc(x, d2)) >= 0 && x->al.data[par].rec == rec_of(x, nd(x->L, d2)->ty) && member_alone(x, fl) && path_find(x, par, off2) < 0 &&
+                (ne = obj_shape(x, nd(x->L, fl)->ty, &et, true)) > 0)
+                make_alloc(x, SYM_NONE, et, par, off2, ne, "an array member");
+            continue;
+        }
+        if (t->op == TO_LOAD && is_ptr(c, t->ty) && (nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_FIELD || nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_DEREF)) {
+            make_path(x, (uint32_t)i);
+            continue;
+        }
+        if (t->op == TO_ADDR && !x->pool && nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_STR) {      /* a string literal: an allocation of its length */
+            uint32_t sn = kid(x->L, (uint32_t)i, 0);
+            if (node_alloc(x, PAR_OBJ, sn) < 0 && (ne = obj_shape(x, nd(x->L, sn)->ty, &et, false)) > 0)
+                make_alloc(x, SYM_NONE, et, PAR_OBJ, sn, ne, "a string literal");
+            continue;
+        }
+        if (!x->pool && (t->op == TO_CALL || t->op == TO_CAST) && is_ptr(c, t->ty)) {      /* a call's pointer result: an allocation of its own */
+            call_result(x, (uint32_t)i);
+            continue;
+        }
+        if (t->op == TO_LOCAL && !x->pool && !x->nobind && t->nkids == 1 && is_ptr(c, t->ty)) {
+            bind_local(x, (uint32_t)i, &stored);
+            continue;
+        }
+        if (x->pool && t->op == TO_REG)
+            continue;
+        if (t->op == TO_REG && is_ptr(c, t->ty)) {      /* a pointer register: an offset entry, if an assignment names its allocation (resolve_ptrs) */
+            size_t k;
+            for (k = 0; k < pregs.len && pregs.data[k] != (uint32_t)t->val; k++)
+                ;
+            if (k == pregs.len)
+                vec_push(&pregs, (uint32_t)t->val);
+            continue;
+        }
+        if (t->op == TO_REG && slot_of(x, (uint32_t)t->val, true) < 0) {      /* a register the lowering made: an integer slot */
+            Slot sl;
+            if (!int_ty(x, t->ty, &w, &sg)) {
+                note(x, "a register of a type outside the subset");
+                continue;
+            }
+            sl.sym = (uint32_t)t->val; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = false; sl.reg = true; sl.ptr = false; sl.al = -1;
+            vec_push(&x->sl, sl);
+            continue;
+        }
+        if (t->op != TO_SYM || slot_of(x, t->sym, false) >= 0 || alloc_of_sym(x, t->sym) >= 0)
+            continue;
+        if (sym == SYM_NONE) {
+            note(x, "a spec of the prototype names something that is not a parameter");
+            continue;
+        }
+        s = csym(c, sym);
+        if (!(sym & SYM_LOCAL) || s->kind != CS_OBJ || s->sc == SC_STATIC || s->sc == SC_EXTERN) {
+            note(x, "the global, static or function %s", cident(c, s->name));
+            continue;
+        }
+        for (j = 0; j < decl->len; j++)
+            isdecl |= decl->data[j] == sym;
+        if (is_ptr(c, t->ty)) {
+            if (isdecl) {
+                vec_push(&unbound, sym);
+                continue;
+            }
+            make_alloc(x, sym, pointee(c, t->ty), PAR_PARAM, 0, 0, cident(c, s->name));
+        } else if (int_ty(x, t->ty, &w, &sg)) {
+            Slot sl;
+            sl.sym = sym; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = !isdecl; sl.reg = false; sl.ptr = false; sl.al = -1;
+            vec_push(&x->sl, sl);
+        } else if (isdecl && !x->pool && (ne = obj_shape(x, t->ty, &et, false)) > 0) {      /* a local struct or array: an allocation of known length (a by-value struct parameter is not one) */
+            make_alloc(x, sym, et, PAR_OBJ, 0, ne, cident(c, s->name));
+        } else {
+            note(x, "the object %s of a type outside the subset", cident(c, s->name));
+        }
+    }
+    resolve_ptrs(x, &unbound, &pregs);
+    for (j = 0; j < unbound.len; j++)
+        if (alloc_of_sym(x, unbound.data[j]) < 0)
+            note(x, "the pointer local %s", cident(c, csym(c, unbound.data[j])->name));
+    vec_free(&unbound);
+    vec_free(&stored);
+    vec_free(&pregs);
+}
+
+/* The integer arrays of the struct allocations: one per field read or written in the nodes of x->L. */
+static void scan_fields(Ctx *x)
+{
+    El *e = x->L->e;
+    Checker *c = x->c;
+    size_t i;
+    for (i = 0; i < e->nodes.len; i++) {
+        const TNode *t = &e->nodes.data[i];
+        uint32_t d, off;
+        const char *why;
+        unsigned w;
+        bool sg;
+        int al;
+        size_t k;
+        if (t->op != TO_FIELD || !int_ty(x, t->ty, &w, &sg))
+            continue;
+        if (!field_chain(x, (uint32_t)i, &d, &off, &why)) {
+            note(x, "%s", why);
+            continue;
+        }
+        al = chain_alloc(x, d);
+        if (al < 0 || !x->al.data[al].rec) {
+            note(x, al < 0 ? "a field of a pointer that is not a parameter plus an index" : "a field of the integer pointer %s",
+                 al < 0 ? "" : x->al.data[al].sym == SYM_NONE ? x->al.data[al].name : sym_name(x, x->al.data[al].sym));
+            continue;
+        }
+        if (x->al.data[al].rec != type_record(&c->tt, nd(x->L, d)->ty)->ty) {
+            note(x, "a field through a pointer of another struct type");
+            continue;
+        }
+        for (k = 0; k < x->fa.len; k++)
+            if (x->fa.data[k].al == al && x->fa.data[k].off == off)
+                break;
+        if (k == x->fa.len) {
+            FArr f;
+            memset(&f, 0, sizeof f);
+            f.al = al; f.off = off; f.w = (uint8_t)w; f.sgn = sg;
+            vec_push(&x->fa, f);
+        }
+    }
+}
+
+/* Does the subtree of n hold a statement expression (which the lowering splits into statements ahead of the node holding it)? */
+static bool has_stmtexpr(const Ctx *x, uint32_t n)
+{
+    const TNode *t;
+    uint32_t j;
+    if (n == TN)                    /* an absent kid */
+        return false;
+    t = &x->L->e->nodes.data[n];
+    if (t->op == TO_STMTEXPR)
+        return true;
+    for (j = 0; j < t->nkids; j++)
+        if (has_stmtexpr(x, x->L->e->kids.data[t->kid0 + j]))
+            return true;
+    return false;
+}
+
+/* Finds the parameters and locals, and which allocations are stored to.  A symbol outside the subset is noted and skipped, so
+ * the refusal lists every one; the run ends after the scan.  A contract inherited from a prototype is scanned too: a parameter
+ * only it names still gets its slot or allocation. */
+void scan_syms(Ctx *x)
+{
+    El *e = x->L->e;
+    size_t i;
+    bool hasreg = false;
+    U32Vec decl = {0};
+    x->refs[0] = 0;
+    for (i = 0; i < e->nodes.len; i++) {
+        int op = e->nodes.data[i].op;
+        if (op == TO_LOCAL)
+            vec_push(&decl, e->nodes.data[i].sym);
+        else if (op == TO_LABEL || op == TO_CASE || op == TO_DEFAULT)      /* control may enter past a declaration: a bound local would be read unset */
+            x->nobind = true;
+    }
+    scan_nodes(x, &decl);
+    scan_fields(x);
+    if (x->inh) {
+        Cfg *L = x->L;
+        x->L = (Cfg *)&x->inh->stub;
+        x->pool = x->inh;
+        scan_nodes(x, &decl);
+        scan_fields(x);
+        x->L = L;
+        x->pool = NULL;
+    }
+    vec_free(&decl);
+    if (x->refs[0]) {
+        snprintf(x->why, sizeof x->why, "%s", x->refs);
+        longjmp(x->jb, 1);
+    }
+    for (i = 0; i < e->nodes.len; i++) {
+        const TNode *t = &e->nodes.data[i];
+        uint32_t tg, d, off;
+        const char *why;
+        if (t->op == TO_CALL)
+            x->hascall = true;
+        if (t->op == TO_REG)
+            hasreg = true;
+        if (t->op != TO_STORE)
+            continue;
+        tg = e->kids.data[t->kid0];
+        if (e->nodes.data[tg].op == TO_DEREF)
+            x->fa.data[farr_of(x, ptr_alloc(x, tg), 0)].stored = true;
+        else if (e->nodes.data[tg].op == TO_FIELD && field_chain(x, tg, &d, &off, &why)) {
+            int al = chain_alloc(x, d);
+            if (al < 0)
+                unsup(x, "a pointer that is not a parameter plus an index");
+            x->fa.data[farr_of(x, al, off)].stored = true;
+        }
+    }
+    if (x->hascall) {               /* a call may store to any of them: a loop region starts them havoced */
+        for (i = 0; i < x->fa.len; i++)
+            x->fa.data[i].stored = true;
+        for (i = 0; i < e->nodes.len; i++)      /* the lowering runs a statement expression's statements ahead of the operation holding it: check the order on the tree as written too */
+            if (has_stmtexpr(x, (uint32_t)i))
+                unseq_node(x, (uint32_t)i);
+    }
+    if (x->hascall && hasreg && x->fa.len)   /* a ?:, && or || splits its operands over blocks, where no operand order can be checked */
+        unsup(x, "a call in a function with a conditional expression value (?:, && or ||) and memory");
+}
