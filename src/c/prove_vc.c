@@ -323,8 +323,12 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
     const TNode *t = nd(x->L, lv);
     if (t->op == TO_REG) {
         int i = slot_of(x, (uint32_t)t->val, true);
-        if (i < 0)
-            return ptr_entry(x, s, pslot_of(x, (uint32_t)t->val, true));
+        if (i < 0) {
+            int pi = pslot_of(x, (uint32_t)t->val, true);
+            if (pi < 0)
+                return unsup(x, "a register of a type outside the subset");
+            return ptr_entry(x, s, pi);
+        }
         return mkv(V_BV, s->loc[i], x->sl.data[i].w, x->sl.data[i].sgn);
     }
     if (t->op == TO_SYM && x->args) {           /* a callee's spec at a call: its parameter is the argument at that position */

@@ -186,10 +186,11 @@ static void make_path(Ctx *x, uint32_t ld)
     make_alloc(x, SYM_NONE, pointee(x->c, nd(x->L, ld)->ty), parent, off, 0, nm);
 }
 
-/* The declaration n of a pointer local with an initialiser (`T *p = e;`): bound, when p is never an lvalue (evaluation refuses a store
- * to it, an increment or its address), to the allocation e names: a load of a parameter, a path or an earlier alias, an address, or a
- * call's result (its node's own allocation, made by scan_nodes before this declaration), all an LBind.  Anything else (an offset,
- * NULL, a conditional) binds nothing, and a use of p is refused after the scan (noted as "the pointer local p").  The first declaration of a symbol
+/* The declaration n of a pointer local with an initialiser (`T *p = e;`): bound, when p is never stored to after it (`stored`), to the
+ * allocation e names: a load of a parameter, a path or an earlier bound alias, an address, or a call's result (its node's own allocation,
+ * made by scan_nodes before this declaration), all an LBind at offset 0.  A local that is stored to, or copies a stored local or a pointer
+ * register, binds nothing: resolve_ptrs makes it an offset entry, and one that finds no allocation is noted "the pointer local p" and
+ * refused after the scan.  The first declaration of a symbol
  * wins (lowering leaves dead clones in the node array), and a later one is the same local. */
 static void bind_local(Ctx *x, uint32_t n, const U32Vec *stored)
 {
@@ -204,6 +205,14 @@ static void bind_local(Ctx *x, uint32_t n, const U32Vec *stored)
             return;
     while (nd(x->L, i)->op == TO_CAST)
         i = kid(x->L, i, 0);
+    if (nd(x->L, i)->op == TO_LOAD) {           /* a copy of an entry (a stored local or a pointer register) holds an offset: an entry too, never a bind */
+        const TNode *s = nd(x->L, kid(x->L, i, 0));
+        if (s->op == TO_REG)
+            return;
+        for (j = 0; s->op == TO_SYM && j < stored->len; j++)
+            if (stored->data[j] == bound_sym(x, s->sym))
+                return;
+    }
     if ((nd(x->L, i)->op == TO_LOAD || nd(x->L, i)->op == TO_ADDR || nd(x->L, i)->op == TO_CALL) && (a = ptr_root(x, i)) >= 0) {
         LBind b;
         b.sym = t->sym; b.al = a;
@@ -288,7 +297,7 @@ static void resolve_ptrs(Ctx *x, const U32Vec *unbound, const U32Vec *pregs)
     } while (progress);
     for (k = 0; k < pregs->len; k++)
         if (pslot_of(x, pregs->data[k], true) < 0) {
-            note(x, "a register of a type outside the subset");
+            note(x, "a pointer register with no single allocation");
             break;
         }
 }

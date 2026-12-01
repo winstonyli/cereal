@@ -3,7 +3,7 @@ compared: unsupported: the addr operation
 stored: unsupported: the pointer local q
 as_int: unsupported: the addr operation
 negated: unsupported: the addr operation
-nested: unsupported: a register of a type outside the subset
+nested: unsupported: a pointer register with no single allocation
 pointer_field: unsupported: the address of a pointer field
 to_contract: unsupported: an interior address given to a callee with a contract
 exit 1
