@@ -213,6 +213,8 @@ static void bind_local(Ctx *x, uint32_t n, const U32Vec *stored)
             if (stored->data[j] == bound_sym(x, s->sym))
                 return;
     }
+    if (nd(x->L, i)->op == TO_ADDR && nd(x->L, kid(x->L, i, 0))->op == TO_DEREF)       /* &p[k] has an offset: an entry */
+        return;
     if ((nd(x->L, i)->op == TO_LOAD || nd(x->L, i)->op == TO_ADDR || nd(x->L, i)->op == TO_CALL) && (a = ptr_root(x, i)) >= 0) {
         LBind b;
         b.sym = t->sym; b.al = a;

@@ -331,6 +331,8 @@ int ptr_root(Ctx *x, uint32_t n)
                 return path_find(x, parent, off2);
             return -1;
         }
+        if (nd(x->L, kid(x->L, n, 0))->op == TO_DEREF)       /* &*e is e (so &p[k] names p's allocation) */
+            return ptr_root(x, kid(x->L, kid(x->L, n, 0), 0));
         return obj_base(x, n);
     case TO_CALL: return node_alloc(x, PAR_LOCAL, n);
     case TO_LOAD:

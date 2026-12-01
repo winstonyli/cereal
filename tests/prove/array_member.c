@@ -17,7 +17,7 @@ unsigned long alias_store(struct T *t, unsigned a) { unsigned long *q = t->w; q[
 int decay_nonnull(struct T *t) { return t->w != 0; }
 int two_members(struct W *x) { return x->tab[0] + x->tab[7]; }
 int two_members_oob(struct W *x) { return x->tab[8]; }
-/* an interior pointer is not bound to a local (a local alias is at offset 0): refused, as for an array object */
+/* an interior pointer is an offset entry over the member's allocation (a local alias bound at offset 0 is a bind): the bound is checked */
 int addr_elem(struct W *x, unsigned i) { int *q = &x->tab[i & 7]; return *q; }
 int addr_elem_oob(struct W *x, unsigned i) { int *q = &x->tab[i]; return *q; }
 

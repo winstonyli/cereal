@@ -1,0 +1,19 @@
+addr_param: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrloc_addr.c:7:12  proved                 bounds read a
+addr_param: 1 proved, 0 not proved, 0 unsupported
+addr_param_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrloc_addr.c:13:12  not proved (sat)       bounds read a
+      with $len(a) = 4, d = 4
+addr_param_bad: 0 proved, 1 not proved, 0 unsupported
+addr_field: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  ptrloc_addr.c:19:12  proved                 bounds read r->a
+addr_field: 1 proved, 0 not proved, 0 unsupported
+addr_field_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  ptrloc_addr.c:25:12  not proved (sat)       bounds read r->a
+      with $len(r) = 18446744073709551615, $len(r->a) = 2, d = 2
+addr_field_bad: 0 proved, 1 not proved, 0 unsupported
+addr_reassign_bad: unsupported: a pointer that is assigned two allocations
+addr_zero_stays: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrloc_addr.c:38:12  proved                 bounds read a
+addr_zero_stays: 1 proved, 0 not proved, 0 unsupported
+exit 1
