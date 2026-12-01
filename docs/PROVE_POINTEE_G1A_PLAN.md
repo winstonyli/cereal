@@ -1,5 +1,5 @@
 ---
-status: draft
+status: active
 ---
 
 # `--prove`: pointer locals and registers as an allocation plus an offset slot (G1a)

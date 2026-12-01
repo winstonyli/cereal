@@ -24,8 +24,8 @@ typedef struct Val {
     PsT t;                  /* V_PTR: the offset in elements, 64 bits; V_INT: an Int term (a spec value that left 64 bits) */
 } Val;
 
-/* a local or parameter (sym), or a virtual register of the lowering (reg: sym is the register number) */
-typedef struct Slot { uint32_t sym; uint8_t w; bool sgn, param, reg; } Slot;
+/* a local or parameter (sym), or a virtual register of the lowering (reg: sym is the register number); ptr: the offset of a pointer local or register that holds allocation al (an integer slot has al -1) */
+typedef struct Slot { uint32_t sym; uint8_t w; bool sgn, param, reg, ptr; int al; } Slot;
 /* An allocation: what a pointer parameter points to, with its length in elements.  Its contents are one or more FArr: an integer array per
  * integer field (one, at offset 0, for an integer pointer). */
 typedef struct Alloc { uint32_t sym; uint32_t elem_bytes; TypeId rec; PsT len; uint64_t nelem; int parent; uint32_t poff; char name[48]; } Alloc;   /* rec: the canonical record type of a struct pointer, else 0; nelem: the constant length of a local object (> 0), else 0 (len is a free variable); parent: PAR_PARAM for a parameter, PAR_LOCAL for the object a call returns (keyed by its call node in poff, no sym), PAR_OBJ for a local struct or array (sym) or a string literal (node in poff), else the allocation whose pointer field at byte offset poff this is; name: for a witness */

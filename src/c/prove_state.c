@@ -144,7 +144,7 @@ int slot_of(Ctx *x, uint32_t sym, bool reg)
     if (sym == SYM_NONE)                /* an unnamed parameter has no name to match */
         return -1;
     for (i = 0; i < x->sl.len; i++)
-        if (x->sl.data[i].sym == sym && x->sl.data[i].reg == reg)
+        if (x->sl.data[i].sym == sym && x->sl.data[i].reg == reg && !x->sl.data[i].ptr)      /* an integer slot: a pointer entry is found by its own lookup */
             return (int)i;
     return -1;
 }
@@ -632,7 +632,7 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
                 note(x, "a register of a type outside the subset");
                 continue;
             }
-            sl.sym = (uint32_t)t->val; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = false; sl.reg = true;
+            sl.sym = (uint32_t)t->val; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = false; sl.reg = true; sl.ptr = false; sl.al = -1;
             vec_push(&x->sl, sl);
             continue;
         }
@@ -657,7 +657,7 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
             make_alloc(x, sym, pointee(c, t->ty), PAR_PARAM, 0, 0, cident(c, s->name));
         } else if (int_ty(x, t->ty, &w, &sg)) {
             Slot sl;
-            sl.sym = sym; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = !isdecl; sl.reg = false;
+            sl.sym = sym; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = !isdecl; sl.reg = false; sl.ptr = false; sl.al = -1;
             vec_push(&x->sl, sl);
         } else if (isdecl && !x->pool && (ne = obj_shape(x, t->ty, &et, false)) > 0) {      /* a local struct or array: an allocation of known length (a by-value struct parameter is not one) */
             make_alloc(x, sym, et, PAR_OBJ, 0, ne, cident(c, s->name));

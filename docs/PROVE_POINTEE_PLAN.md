@@ -105,7 +105,7 @@ Searched: removed `pal`, partition, the loop rule and the NULL write from the fi
 
 ## Decision (user, 2026-11-30)
 
-d1 **G1a only**; e1 **lift** `p++` and `p += k` on a pointer local. G1b, G2 and Design A stay parked (links from `PARKED.md`); re-measure G2 on the built G1a before planning cells. Status stays `draft` until a G1a task plan exists.
+d1 **G1a only**; e1 **lift** `p++` and `p += k` on a pointer local. G1b, G2 and Design A stay parked (links from `PARKED.md`); re-measure G2 on the built G1a before planning cells. The G1a task plan is `docs/PROVE_POINTEE_G1A_PLAN.md` (active).
 
 ## Review log
 
