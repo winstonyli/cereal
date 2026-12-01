@@ -1,0 +1,10 @@
+import os
+T=os.path.expanduser('~/g2r2/tree/src/c/')
+def rd(f): return open(T+f).read()
+def wr(f,s): open(T+f,'w').write(s)
+s=rd('prove_int.h'); s=s.replace('extern int g_v;','extern int g_v, g_c;'); wr('prove_int.h',s)
+s=rd('prove_state.c')
+s=s.replace('int g_v = -1;','int g_v = -1, g_c;')
+s=s.replace('g_v = e ? atoi(e) : 0; }','g_v = e ? atoi(e) : 0; e = getenv("G2C"); g_c = e ? atoi(e) : 0; }')
+s=s.replace('g_v >= 6 &&','(g_v >= 6 || g_c) &&'); wr('prove_state.c',s)
+s=rd('prove_vc.c'); s=s.replace('g_v >= 6 &&','(g_v >= 6 || g_c) &&'); wr('prove_vc.c',s)
