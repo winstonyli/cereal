@@ -37,7 +37,7 @@ Measured 2026-11-30 by a reviewer (round 2) on the **current tree** (`~/cereal-s
 - `St` holds only bit-vector and array terms (`prove_int.h:38`): `loc[]` integer slots, `mem[]` one array per `FArr`.
 - `Val{V_PTR, al, t}`: `al` a concrete allocation index, `t` a 64-bit offset term. Resolved at scan time by `ptr_root` and again by `ev`. A disagreement fails closed: `farr_of` refuses ("a field that is not one of the pointer's integer arrays"), `path_load` refuses on `path_find == -1`, `ptr_compatible` refuses a mismatch.
 - `LBind{sym, al}` (`bind_local`): a local with an initialiser that `ptr_root` resolves is bound once at offset 0, the same in every region. Its own comment says "when p is never an lvalue" but the code does not check it; the evaluator protects it: `ev_store` runs `bv()` on a pointer right side and refuses (`prove_vc.c:30`; `:388` "an assignment to a parameter or a pointer", which also covers integer parameters; `:707` post-increment).
-- A call: every `FArr` gets a fresh array; slots are untouched; a pointer result is one object per call site (banner entry 7). Banner entry 6: a call does not re-point a field or element.
+- A call: every `FArr` gets a fresh array; slots are untouched; a pointer result is a new object each time the call runs (banner entry 7; an earlier run's object is never read, since its carried entries are stale, line 28). Banner entry 6: a call does not re-point a field or element.
 - One `merge` site (`prove_run.c`), loop regions restart from `st_init` with slots and `stored` arrays fresh; `find_loops` marks the cuts.
 
 ## Slices
