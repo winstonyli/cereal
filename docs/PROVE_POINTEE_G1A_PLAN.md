@@ -1,10 +1,10 @@
 ---
-status: active
+status: done
 ---
 
 # `--prove`: pointer locals and registers as an allocation plus an offset slot (G1a)
 
-Implements slice G1a of `docs/PROVE_POINTEE_PLAN.md` (decision d1, e1, 2026-11-30); that document owns the design, the evidence and the soundness argument, and this one owns the order of work. Goal: a pointer local or lowering register with an offset initialiser (`char *p = buf + 4`), a reassignment (`p = q`, `p = c ? a : b` over one allocation), `p++` or `p += k` stops being refused. Measured ceiling on the corpus: +45 translated, +40 reaching (699 and 540 today, 3735 names).
+Implements slice G1a of `docs/PROVE_POINTEE_PLAN.md` (decision d1, e1, 2026-11-30); that document owns the design, the evidence and the soundness argument, and this one owns the order of work. Goal: a pointer local or lowering register with an offset initialiser (`char *p = buf + 4`), a reassignment (`p = q`, `p = c ? a : b` over one allocation), `p++` or `p += k` stops being refused. Measured ceiling on the corpus was +45 translated, +40 reaching (699 and 540, 3735 names); the build gave +19 / +19 (the ceiling included pointer-field refusals G1a does not lift; `docs/PROVE_POINTEE_PLAN.md`, Evidence "Built G1a").
 
 ## Global constraints
 

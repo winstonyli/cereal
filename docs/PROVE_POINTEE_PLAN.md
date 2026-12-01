@@ -6,7 +6,7 @@ status: draft
 
 Goal: let a pointer be reassigned, stored and loaded back. Today a pointer is never state: a `V_PTR` is a scan-time-resolved allocation plus an offset term, a pointer local is bound once at its initialiser (`LBind`, `bind_local`), a pointer field load is a path allocation keyed `(parent, byte offset)` (one per load site only for a pointer-array element `TO_DEREF`) with free contents, and a store of a pointer is refused. Decision b3 (user, 2026-11-30): the persistent nullness cell (g1, `docs/decisions/2026-11-30-g1n-nullness-cell.diff`) is judged inside this plan (see Nullness). Supersedes the parked rows for the pointee model (`PARKED.md` "The pointee model (g2)") and for pointer locals ("`PROVE_POINTER_LOCALS_PLAN.md`" row); both get a link here when a slice is chosen.
 
-Nothing is built. Review log at the end: four rounds (G2's rules were last reviewed in round 4 and are the part most likely to hide more defects).
+G1a is built (`docs/PROVE_POINTEE_G1A_PLAN.md`, done; numbers in Evidence, "Built G1a"); G1b, G2 and Design A are not. Review log at the end: four rounds (G2's rules were last reviewed in round 4 and are the part most likely to hide more defects).
 
 ## Evidence
 
@@ -24,6 +24,8 @@ Measured 2026-11-30 by a reviewer (round 2) on the **current tree** (`~/cereal-s
 | G1 (a spike: static allocation, offset slot, null bit, loop rule; `a14.py`) | +42 | +37 | n/a |
 | G1 without the null bit and loop rule (= G1a) | +45 | +40 | n/a |
 
+- **Built G1a (2026-11-30, runs `g1a-corpus`, `g1a-split-gate`):** corpus 699 -> 718 translated (+19), 540 -> 559 reaching (+19), proved goals 1169 -> 1215, fully proved 268 -> 274; no function lost (translated, reaching, fully proved and per-function proved counts all unchanged or up). The ceiling above (+45 / +40) was **not** a G1a-only bound: the spike bypassed `a field of a pointer that is not a parameter plus an index` too. Of the 36 functions the spike's offset-slot subset (`a14.py` set F) lists, 14 translate now and 22 stay refused on that field refusal, e.g. `c_keyed` (`const CIdxDecl *x = &ix->decls[d]`, `decls` a pointer field: a pointer cell, G2). Counts: `~/cp/x_cnt.py`, `~/cp/cr_g1a_{base,new}` (base = the T1 build, 6e2d30d). Refusals still on the whole corpus that G1a does not touch: `the pointer local X` (an uninitialised or path-initialised pointer local, 861 functions of which 71 stop only there), `an assignment to a parameter or a pointer` (90; 67 only that, mostly an integer parameter reassigned: `h64_round`, `min_prec`).
+- **Once per region (why a reassigned call-result local needs no loop rule).** A region executes each call node at most once, so one allocation per call node is exact inside a region; a value carried in from an earlier iteration is an ordinary fresh offset against the same site object, which is what banner assumption 7 ("one new object per call site, the same one in every iteration") already states. The assumption text is unchanged.
 - Of the 36 functions V1 translates, 20 need only an initialiser **with an offset** (`char *p = buf + 4`), not a reassignment. A static allocation plus an offset slot covers V3, V2 and V1; partition at a join buys only NULL-versus-one-allocation (+6 translated, +5 reaching over V1) and a full partition +10 translated and 0 reaching over V5 (variants measured by `a14.py`, not `o5..o7`).
 - The G1 rows are a spike's measurements (reviewer round 3, same corpus and tree), not opaque-model bounds. Scripts are archived in `docs/probes/pointee/` (see its README).
 - The older figure "+10 translated / +6 reaching" (`PROVE_NULL_PLAN.md`) was measured on a base of 605 and covers only the part of g2 that nullness did not already lift; it is superseded by the table.
@@ -105,7 +107,7 @@ Searched: removed `pal`, partition, the loop rule and the NULL write from the fi
 
 ## Decision (user, 2026-11-30)
 
-d1 **G1a only**; e1 **lift** `p++` and `p += k` on a pointer local. G1b, G2 and Design A stay parked (links from `PARKED.md`); re-measure G2 on the built G1a before planning cells. The G1a task plan is `docs/PROVE_POINTEE_G1A_PLAN.md` (active).
+d1 **G1a only**; e1 **lift** `p++` and `p += k` on a pointer local. G1b, G2 and Design A stay parked (links from `PARKED.md`); re-measure G2 on the built G1a before planning cells. The G1a task plan is `docs/PROVE_POINTEE_G1A_PLAN.md` (done 2026-11-30: +19 / +19, see Evidence). The re-measure is still open: the 22 functions above are the first G2 candidates.
 
 ## Review log
 
