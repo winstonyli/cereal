@@ -471,12 +471,16 @@ St *merge(Ctx *x, St *list)
     r = st_copy(x, v[0]);
     r->hy.len = p;
     push_hy(r, dis);
-    for (k = 0; k < st_cells(x); k++) {     /* every cell: a slot, a field array */
+    for (k = 0; k < st_cells(x); k++) {     /* every cell: a slot, a field array; a stale entry (no term) on any path stays stale */
         PsT val = v[n - 1]->loc[k];
-        bool same = true;
-        for (i = 0; i + 1 < n; i++)
+        bool same = true, stale = !val;
+        for (i = 0; i + 1 < n; i++) {
             same &= v[i]->loc[k] == val;
-        if (!same)
+            stale |= !v[i]->loc[k];
+        }
+        if (stale)
+            val = 0;
+        else if (!same)
             for (i = n - 1; i-- > 0;)
                 val = ps_ite(&x->ps, R[i], v[i]->loc[k], val);
         r->loc[k] = val;

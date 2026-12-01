@@ -276,36 +276,6 @@ static Val field_access(Ctx *x, St *s, uint32_t fld, int *f, bool write)
 
 /* The load ld of a pointer field: a static pointer to the path allocation of the field of the struct its parent pointer addresses
  * (it reads no state).  Only the first element of the parent's allocation has one: `s[1].d` and `(c+1)->p` refuse. */
-/* Is allocation a made anew each time its node runs: a call's result, an element of an array of pointers (one per load site), or a
- * path under either (`mk()->d` is a new object with each `mk()`)? */
-static bool renewable(Ctx *x, int a)
-{
-    for (; a >= 0; a = x->al.data[a].parent) {
-        int p = x->al.data[a].parent;
-        if (p == PAR_LOCAL || (p >= 0 && ptr_elems(x, p)))
-            return true;
-    }
-    return false;
-}
-
-/* Allocation a is renewable: may an offset entry hold it here?  Not when the node that makes it is in a loop body: the entry can carry an earlier instance round the back edge, and every instance shares the one length, so a
- * read through the old instance would prove one through the new (docs/PROVE_POINTEE_PLAN.md, "Once per region"; PARKED.md, renewed
- * instances). */
-static bool renewed_in_loop(Ctx *x, int a)
-{
-    size_t i, c;
-    if (!renewable(x, a))
-        return false;
-    for (i = 0; i < x->sl.len && !(x->sl.data[i].ptr && x->sl.data[i].al == a); i++)
-        ;
-    if (i == x->sl.len)
-        return false;
-    for (c = 0; c < x->nblk; c++)
-        if (x->cut[c] && x->body[c * x->nblk + x->blk])
-            return true;
-    return false;
-}
-
 static Val path_load(Ctx *x, St *s, uint32_t ld)
 {
     uint32_t fld = kid(x->L, ld, 0), d, off;
@@ -326,8 +296,6 @@ static Val path_load(Ctx *x, St *s, uint32_t ld)
     a = path_find(x, p.al, off);
     if (a < 0)
         return unsup(x, "a pointer field that is not one of the pointer's allocations");
-    if (renewed_in_loop(x, a))
-        return unsup(x, "a pointer local or register that holds a pointer field of a call result or element loaded in a loop");
     if (!param_rec(x, p.al) && !in_object(x, p)) {      /* the parent is itself a path: its first element is not assumed to exist */
         if (x->inspec)
             return unsup(x, "a pointer field of a pointer field in a spec");
@@ -338,11 +306,14 @@ static Val path_load(Ctx *x, St *s, uint32_t ld)
     return r;
 }
 
-/* The value of the pointer entry (offset slot) i: its allocation and its current offset.  An invariant or spec may not name an entry whose allocation a call or a path makes: the site's length is one symbol across the instances a loop reassigns. */
+/* The value of the pointer entry (offset slot) i: its allocation and its current offset.  An invariant or spec may not name an entry whose allocation a call or a path makes: the site's length is one symbol across the instances a loop reassigns.
+ * A stale entry (no term: it may hold an earlier instance of an allocation the loop makes anew, stale_carried in prove_run.c) refuses. */
 static Val ptr_entry(Ctx *x, St *s, int i)
 {
     Val p = mkv(V_PTR, s->loc[i], 64, false);
     int a = x->sl.data[i].al;
+    if (!s->loc[i])
+        return unsup(x, "a pointer local or register read before its reassignment in a loop that makes its allocation anew");
     if (x->inspec && (x->al.data[a].parent >= 0 || x->al.data[a].parent == PAR_LOCAL))
         return unsup(x, "a spec that names a reassigned pointer whose allocation is a call result or a path");
     p.al = a;
@@ -397,8 +368,6 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
             return unsup(x, "a dereference or view of a struct allocation");
         if (is_ptr(x->c, nd(x->L, n)->ty) && (ea = path_find(x, p.al, lv)) >= 0) {      /* an element of an array of pointers: the path allocation of this load site (it reads no state) */
             Val r = mkv(V_PTR, zero64(x), 64, false);
-            if (renewed_in_loop(x, ea))
-                return unsup(x, "a pointer local or register that holds a pointer element loaded in a loop");
             access(x, s, p, nd(x->L, lv)->loc, false);
             r.al = ea;
             return r;
@@ -606,8 +575,6 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
     ral = is_ptr(x->c, t->ty) ? node_alloc(x, PAR_LOCAL, n) : -1;      /* a pointer result is the allocation scan_nodes made for this call node */
     if (!vd && is_ptr(x->c, t->ty) && ral < 0)
         return unsup(x, "a call with a pointer result");
-    if (ral >= 0 && renewed_in_loop(x, ral))
-        return unsup(x, "a pointer local or register that holds a call result made in a loop");
     if (!vd && ral < 0 && !int_ty(x, t->ty, &w, &sg))
         return unsup(x, "a call with a result outside the subset");
     name = cident(x->c, csym(x->c, t->sym)->name);

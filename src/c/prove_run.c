@@ -280,11 +280,55 @@ static void guard(Ctx *x, void (*f)(Ctx *, St *, uint32_t), St *s, uint32_t n)
     memcpy(&x->jb, &save, sizeof save);
 }
 
+static void mark_tree(Ctx *x, uint8_t *in, uint32_t n)
+{
+    uint32_t j;
+    if (n == TN || in[n])
+        return;
+    in[n] = 1;
+    for (j = 0; j < nd(x->L, n)->nkids; j++)
+        mark_tree(x, in, kid(x->L, n, j));
+}
+
+/* A loop region starts at its head with a fresh offset per pointer entry, under the same allocation.  An allocation that a node in the
+ * loop's body makes anew each time it runs (a call result keyed by its call node, an element of an array of pointers keyed by its load,
+ * or a path under either) has one length across its instances, so an entry carried round the back edge may hold an earlier instance
+ * that the region's hypotheses would confuse with the new one.  Such an entry starts stale (no term): a read refuses (ptr_entry), a
+ * write clears it, a join keeps it (merge).  A region runs each node at most once, so an entry written in it holds the one instance
+ * (docs/PROVE_POINTEE_PLAN.md, "Once per region"). */
+static void stale_carried(Ctx *x, St *s, uint32_t cut)
+{
+    uint8_t *in = NULL;
+    size_t i, b, k;
+    for (i = 0; i < x->sl.len; i++) {
+        int a;
+        if (!x->sl.data[i].ptr)
+            continue;
+        if (!in) {          /* the nodes of the loop's body */
+            in = xa(x, x->L->e->nodes.len);
+            for (b = 0; b < x->nblk; b++)
+                if (x->body[(size_t)cut * x->nblk + b]) {
+                    const CBlk *B = &x->L->b.data[b];
+                    for (k = 0; k < B->st.len; k++)
+                        mark_tree(x, in, B->st.data[k]);
+                    if (B->term != TK_NONE && B->term != TK_JMP)
+                        mark_tree(x, in, B->val);
+                }
+        }
+        for (a = x->sl.data[i].al; a >= 0; a = x->al.data[a].parent) {
+            int p = x->al.data[a].parent;
+            if ((p == PAR_LOCAL || (p >= 0 && ptr_elems(x, p))) && x->al.data[a].poff < x->L->e->nodes.len && in[x->al.data[a].poff]) {
+                s->loc[i] = 0;
+                break;
+            }
+        }
+    }
+}
+
 static void run_block(Ctx *x, St *s, uint32_t b)
 {
     const CBlk *B = &x->L->b.data[b];
     size_t i;
-    x->blk = b;
     for (i = 0; i < B->st.len; i++)
         guard(x, do_stmt, s, B->st.data[i]);
     guard(x, do_term, s, b);
@@ -419,6 +463,8 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
         x->cur = (unsigned)r;
         x->base.len = 0;
         s = st_init(x, (unsigned)r);
+        if (r > 0)
+            stale_carried(x, s, x->regs.data[r].blk);
         if (r == 0) {
             for (k = 0; k < x->req.len; k++)
                 vec_push(&x->reqt, spec_term(x, s, x->req.data[k], x->inh));

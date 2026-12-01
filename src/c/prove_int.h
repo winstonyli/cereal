@@ -74,7 +74,6 @@ typedef struct Ctx {
     VEC(PsT) base;
     St **pend;              /* per block: the states that arrived and wait for the block to run */
     unsigned cur, nfresh;
-    uint32_t blk;           /* the block run_block is evaluating */
     bool inspec;
     const Contract *inh;    /* the prototype contract this function inherits: its specs are evaluated in its own pool (T6) */
     const Contract *pool;   /* set while one of them is: a local symbol of that pool means the parameter of the same position here */

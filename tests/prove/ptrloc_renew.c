@@ -1,5 +1,6 @@
-/* An offset entry may not hold an allocation its node makes anew in a loop (a call result, an element load): the entry could carry an
- * earlier instance round the back edge, and the instances share one length (docs/PROVE_POINTEE_PLAN.md, "Once per region"). */
+/* An offset entry over an allocation a loop makes anew (a call result, an element load, a field under either) may not be read in the
+ * loop before it is reassigned: it could carry an earlier instance round the back edge, and the instances share one length
+ * (docs/PROVE_POINTEE_PLAN.md, "Once per region"; decision p1, stale_carried in prove_run.c). */
 int *mk(void);
 int carry2(int n, int j)
 {
@@ -84,6 +85,62 @@ int param_field_loop(struct S *ps, int n)
         q = ps->d;
         q += 1;
         s += q[0];
+    }
+    return s;
+}
+/* p1: written before every read in each iteration, the entry carries nothing (cstmt.c label_attrs): an entry */
+const char *nmof(int i);
+int written_first(int n)
+{
+#pragma cereal requires n >= 0
+    const char *nm;
+    int a, s = 0;
+    for (a = 0; a < n; a++) {
+        nm = nmof(a);
+        nm += 1;
+        s += nm[0];
+    }
+    return s;
+}
+/* written on one path only: the join is stale, the read refuses */
+int cond_written(int n, int c)
+{
+#pragma cereal requires n >= 0
+    const char *nm;
+    int a, s = 0;
+    for (a = 0; a < n; a++) {
+        if (a == 0 || c)
+            nm = nmof(a);
+        s += nm[0];
+    }
+    return s;
+}
+/* made before the loop, never in it: carried, still an entry */
+int before_loop(int n, int j)
+{
+#pragma cereal requires n >= 0 && j >= 0 && j < 1000
+    int *p = mk();
+    int s = 0, i;
+    p += 1;
+    for (i = 0; i < n; i++)
+        s += p[j];
+    return s;
+}
+/* made in an inner loop, read at the outer loop's head before any write: stale */
+int nested_carry(int n, int j)
+{
+#pragma cereal requires n >= 1 && j >= 0 && j < 1000
+    int *p, *q;
+    int s = 0, i, k;
+    for (i = 0; i < n; i++) {
+        if (i > 0) {
+            q = p;
+            s += q[j];
+        }
+        for (k = 0; k < n; k++) {
+            p = mk();
+            p += 0;
+        }
     }
     return s;
 }
