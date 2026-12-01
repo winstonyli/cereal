@@ -284,6 +284,7 @@ static void run_block(Ctx *x, St *s, uint32_t b)
 {
     const CBlk *B = &x->L->b.data[b];
     size_t i;
+    x->blk = b;
     for (i = 0; i < B->st.len; i++)
         guard(x, do_stmt, s, B->st.data[i]);
     guard(x, do_term, s, b);

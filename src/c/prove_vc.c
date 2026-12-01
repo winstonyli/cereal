@@ -317,6 +317,23 @@ static Val ptr_entry(Ctx *x, St *s, int i)
     return p;
 }
 
+/* Allocation a is made anew each time its node runs (a call's result, an element load): may an offset entry hold it here?  Not when the
+ * node is in a loop body: the entry can carry an earlier instance round the back edge, and every instance shares the one length, so a
+ * read through the old instance would prove one through the new (docs/PROVE_POINTEE_PLAN.md, "Once per region"; PARKED.md, renewed
+ * instances). */
+static bool renewed_in_loop(Ctx *x, int a)
+{
+    size_t i, c;
+    for (i = 0; i < x->sl.len && !(x->sl.data[i].ptr && x->sl.data[i].al == a); i++)
+        ;
+    if (i == x->sl.len)
+        return false;
+    for (c = 0; c < x->nblk; c++)
+        if (x->cut[c] && x->body[c * x->nblk + x->blk])
+            return true;
+    return false;
+}
+
 static Val ev_load(Ctx *x, St *s, uint32_t n)
 {
     uint32_t lv = kid(x->L, n, 0);
@@ -365,6 +382,8 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
             return unsup(x, "a dereference or view of a struct allocation");
         if (is_ptr(x->c, nd(x->L, n)->ty) && (ea = path_find(x, p.al, lv)) >= 0) {      /* an element of an array of pointers: the path allocation of this load site (it reads no state) */
             Val r = mkv(V_PTR, zero64(x), 64, false);
+            if (renewed_in_loop(x, ea))
+                return unsup(x, "a pointer local or register that holds a pointer element loaded in a loop");
             access(x, s, p, nd(x->L, lv)->loc, false);
             r.al = ea;
             return r;
@@ -572,6 +591,8 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
     ral = is_ptr(x->c, t->ty) ? node_alloc(x, PAR_LOCAL, n) : -1;      /* a pointer result is the allocation scan_nodes made for this call node */
     if (!vd && is_ptr(x->c, t->ty) && ral < 0)
         return unsup(x, "a call with a pointer result");
+    if (ral >= 0 && renewed_in_loop(x, ral))
+        return unsup(x, "a pointer local or register that holds a call result made in a loop");
     if (!vd && ral < 0 && !int_ty(x, t->ty, &w, &sg))
         return unsup(x, "a call with a result outside the subset");
     name = cident(x->c, csym(x->c, t->sym)->name);
