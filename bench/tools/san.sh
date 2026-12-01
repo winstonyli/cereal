@@ -19,7 +19,7 @@ nice -n 10 make -j${SAN_JOBS:-8} CFLAGS="-O1 -g -fsanitize=address,undefined -fn
 LOGS=$(mktemp -d "${TMPDIR:-/tmp}/san-logs.XXXXXX")
 mkdir "$LOGS/seed"
 export ASAN_OPTIONS=detect_leaks=${LEAKS:-0}:handle_sigill=1:log_path=$LOGS/asan
-nice -n 10 sh tests/run.sh 2>&1 | tail -3
+nice -n 10 sh tests/run.sh 2>&1 | grep -E '^FAIL: |^[0-9]+ passed, [0-9]+ failed$' || true
 echo 'int main(int c, char **v) { int a = 2147483647; (void)v; return a + c; }' > "$LOGS/seed.c"
 cc -g -w -fsanitize=address,undefined -fsanitize-undefined-trap-on-error -o "$LOGS/seed.bin" "$LOGS/seed.c"
 ASAN_OPTIONS=detect_leaks=0:handle_sigill=1:log_path=$LOGS/seed/asan "$LOGS/seed.bin" 2>/dev/null || true
