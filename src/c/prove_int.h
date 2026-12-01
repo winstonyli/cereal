@@ -103,6 +103,7 @@ bool is_const0(Ctx *x, PsT t);
 uint32_t bound_sym(Ctx *x, uint32_t sym);
 int ptr_root(Ctx *x, uint32_t n);
 int ptr_alloc(Ctx *x, uint32_t n);
+bool ptr_elems(Ctx *x, int al);
 int slot_of(Ctx *x, uint32_t sym, bool reg);
 int pslot_of(Ctx *x, uint32_t sym, bool reg);
 int alloc_of_sym(Ctx *x, uint32_t sym);

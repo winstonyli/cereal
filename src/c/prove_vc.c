@@ -276,6 +276,36 @@ static Val field_access(Ctx *x, St *s, uint32_t fld, int *f, bool write)
 
 /* The load ld of a pointer field: a static pointer to the path allocation of the field of the struct its parent pointer addresses
  * (it reads no state).  Only the first element of the parent's allocation has one: `s[1].d` and `(c+1)->p` refuse. */
+/* Is allocation a made anew each time its node runs: a call's result, an element of an array of pointers (one per load site), or a
+ * path under either (`mk()->d` is a new object with each `mk()`)? */
+static bool renewable(Ctx *x, int a)
+{
+    for (; a >= 0; a = x->al.data[a].parent) {
+        int p = x->al.data[a].parent;
+        if (p == PAR_LOCAL || (p >= 0 && ptr_elems(x, p)))
+            return true;
+    }
+    return false;
+}
+
+/* Allocation a is renewable: may an offset entry hold it here?  Not when the node that makes it is in a loop body: the entry can carry an earlier instance round the back edge, and every instance shares the one length, so a
+ * read through the old instance would prove one through the new (docs/PROVE_POINTEE_PLAN.md, "Once per region"; PARKED.md, renewed
+ * instances). */
+static bool renewed_in_loop(Ctx *x, int a)
+{
+    size_t i, c;
+    if (!renewable(x, a))
+        return false;
+    for (i = 0; i < x->sl.len && !(x->sl.data[i].ptr && x->sl.data[i].al == a); i++)
+        ;
+    if (i == x->sl.len)
+        return false;
+    for (c = 0; c < x->nblk; c++)
+        if (x->cut[c] && x->body[c * x->nblk + x->blk])
+            return true;
+    return false;
+}
+
 static Val path_load(Ctx *x, St *s, uint32_t ld)
 {
     uint32_t fld = kid(x->L, ld, 0), d, off;
@@ -296,6 +326,8 @@ static Val path_load(Ctx *x, St *s, uint32_t ld)
     a = path_find(x, p.al, off);
     if (a < 0)
         return unsup(x, "a pointer field that is not one of the pointer's allocations");
+    if (renewed_in_loop(x, a))
+        return unsup(x, "a pointer local or register that holds a pointer field of a call result or element loaded in a loop");
     if (!param_rec(x, p.al) && !in_object(x, p)) {      /* the parent is itself a path: its first element is not assumed to exist */
         if (x->inspec)
             return unsup(x, "a pointer field of a pointer field in a spec");
@@ -315,23 +347,6 @@ static Val ptr_entry(Ctx *x, St *s, int i)
         return unsup(x, "a spec that names a reassigned pointer whose allocation is a call result or a path");
     p.al = a;
     return p;
-}
-
-/* Allocation a is made anew each time its node runs (a call's result, an element load): may an offset entry hold it here?  Not when the
- * node is in a loop body: the entry can carry an earlier instance round the back edge, and every instance shares the one length, so a
- * read through the old instance would prove one through the new (docs/PROVE_POINTEE_PLAN.md, "Once per region"; PARKED.md, renewed
- * instances). */
-static bool renewed_in_loop(Ctx *x, int a)
-{
-    size_t i, c;
-    for (i = 0; i < x->sl.len && !(x->sl.data[i].ptr && x->sl.data[i].al == a); i++)
-        ;
-    if (i == x->sl.len)
-        return false;
-    for (c = 0; c < x->nblk; c++)
-        if (x->cut[c] && x->body[c * x->nblk + x->blk])
-            return true;
-    return false;
 }
 
 static Val ev_load(Ctx *x, St *s, uint32_t n)

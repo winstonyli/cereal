@@ -270,7 +270,7 @@ bool path_under(Ctx *x, int al, int anc)
 
 
 /* Is allocation al an array of pointers: neither a record nor an integer array (make_alloc gives every other allocation one)? */
-static bool ptr_elems(Ctx *x, int al)
+bool ptr_elems(Ctx *x, int al)
 {
     size_t i;
     if (x->al.data[al].rec)
