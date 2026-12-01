@@ -313,7 +313,7 @@ static Val ptr_entry(Ctx *x, St *s, int i)
     Val p = mkv(V_PTR, s->loc[i], 64, false);
     int a = x->sl.data[i].al;
     if (!s->loc[i])
-        return unsup(x, "a pointer local or register read before its reassignment in a loop that makes its allocation anew");
+        return unsup(x, "a pointer local or register read in a loop before its reassignment, over an allocation a loop makes anew");
     if (x->inspec && (x->al.data[a].parent >= 0 || x->al.data[a].parent == PAR_LOCAL))
         return unsup(x, "a spec that names a reassigned pointer whose allocation is a call result or a path");
     p.al = a;

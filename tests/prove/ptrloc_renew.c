@@ -158,6 +158,21 @@ int outer_after(int n, int j)
     }
     return s;
 }
+/* p1 probe round 2: entries carried out of one loop into a later, unrelated loop may hold different instances (q the first, p the
+ * last), and an allocation has one nullness, so `q && !p` looked infeasible and a[4] was proved: stale at every later loop head */
+int sibling_null(int *a, int n)
+{
+#pragma cereal requires n >= 2 && $len(a) >= 4
+    int *p; int *q; int s = 0; int i, k;
+    for (i = 0; i < n; i++) {
+        p = mk(); p += 0;
+        if (i == 0) q = p;
+    }
+    for (k = 0; k < n; k++) {
+        if (q && !p) s += a[4];
+    }
+    return s;
+}
 int outer_before(int n, int j)
 {
 #pragma cereal requires n >= 1 && j >= 0 && j < 1000

@@ -293,12 +293,13 @@ static void mark_tree(Ctx *x, uint8_t *in, uint32_t n)
 /* A loop region starts at its head with a fresh offset per pointer entry, under the same allocation.  An allocation that a node in the
  * loop's body makes anew each time it runs (a call result keyed by its call node, an element of an array of pointers keyed by its load,
  * or a path under either) has one length across its instances, so an entry carried round the back edge may hold an earlier instance
- * that the region's hypotheses would confuse with the new one.  Such an entry starts stale (no term): a read refuses (ptr_entry), a
- * write clears it, a join keeps it (merge).  A region runs each node at most once, so an entry written in it holds the one instance.
- * Between two entries of a region the nodes that run are those of every loop whose body holds its head: its own loop's, and each
- * enclosing loop's (an inner head is entered again on every outer iteration; p1 probe, `outer_after` in tests/prove/ptrloc_renew.c);
- * loops have one entry (find_loops), so nothing else reaches the head (docs/PROVE_POINTEE_PLAN.md, "Once per region"). */
-static void stale_carried(Ctx *x, St *s, uint32_t cut)
+ * that the region's hypotheses would confuse with the new one, and two entries carried in may hold two instances (one length, one
+ * nullness).  Such an entry starts stale (no term): a read refuses (ptr_entry), a write clears it, a join keeps it (merge).  The nodes
+ * that can have run more than once before a head, or run again between two of its entries, are those of loop bodies: its own loop's,
+ * each enclosing loop's (an inner head is entered again on every outer iteration; `outer_after`), and an earlier loop's (q the first
+ * instance, p the last; `sibling_null`, tests/prove/ptrloc_renew.c).  A node outside every loop runs at most once, so every entry over
+ * its allocation holds the one instance (docs/PROVE_POINTEE_PLAN.md, "Once per region"). */
+static void stale_carried(Ctx *x, St *s)
 {
     uint8_t *in = NULL;
     size_t i, b, k;
@@ -306,11 +307,11 @@ static void stale_carried(Ctx *x, St *s, uint32_t cut)
         int a;
         if (!x->sl.data[i].ptr)
             continue;
-        if (!in) {          /* the nodes of every loop body that holds the head */
+        if (!in) {          /* the nodes of every loop body */
             size_t c;
             in = xa(x, x->L->e->nodes.len);
             for (c = 0; c < x->nblk; c++) {
-                if (!x->cut[c] || !x->body[c * x->nblk + cut])
+                if (!x->cut[c])
                     continue;
                 for (b = 0; b < x->nblk; b++) {
                     const CBlk *B = &x->L->b.data[b];
@@ -472,7 +473,7 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
         x->base.len = 0;
         s = st_init(x, (unsigned)r);
         if (r > 0)
-            stale_carried(x, s, x->regs.data[r].blk);
+            stale_carried(x, s);
         if (r == 0) {
             for (k = 0; k < x->req.len; k++)
                 vec_push(&x->reqt, spec_term(x, s, x->req.data[k], x->inh));
