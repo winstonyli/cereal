@@ -25,5 +25,6 @@ before_loop: 0 proved, 1 not proved, 0 unsupported
 nested_carry: unsupported: a pointer local or register read in a loop before its reassignment, over an allocation a loop makes anew
 outer_after: unsupported: a pointer local or register read in a loop before its reassignment, over an allocation a loop makes anew
 sibling_null: unsupported: a pointer local or register read in a loop before its reassignment, over an allocation a loop makes anew
+obj_carry: unsupported: a pointer local or register read in a loop before its reassignment, over an allocation a loop makes anew
 outer_before: unsupported: a pointer local or register read in a loop before its reassignment, over an allocation a loop makes anew
 exit 1

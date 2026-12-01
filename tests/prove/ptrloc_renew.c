@@ -173,6 +173,20 @@ int sibling_null(int *a, int n)
     }
     return s;
 }
+/* p1 probe round 3: a local object declared in a loop body is made anew by its declaration, and the object its pointer field holds
+ * with it: an entry over that field carried round the back edge proved p[j] from q's reads */
+int obj_carry(int *a, int n, int j)
+{
+#pragma cereal requires n == 2 && j >= 1 && j < 1000 && $len(a) >= 1000
+    int s = 0, i; int *q;
+    for (i = 0; i < n; i++) {
+        struct S loc = { a + i * 999 };
+        int *p = loc.d;
+        if (i > 0) { s += q[0]; s += q[j]; s += p[j]; }
+        q = p;
+    }
+    return s;
+}
 int outer_before(int n, int j)
 {
 #pragma cereal requires n >= 1 && j >= 0 && j < 1000

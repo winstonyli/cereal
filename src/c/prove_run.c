@@ -290,9 +290,19 @@ static void mark_tree(Ctx *x, uint8_t *in, uint32_t n)
         mark_tree(x, in, kid(x->L, n, j));
 }
 
-/* A loop region starts at its head with a fresh offset per pointer entry, under the same allocation.  An allocation that a node in the
- * loop's body makes anew each time it runs (a call result keyed by its call node, an element of an array of pointers keyed by its load,
- * or a path under either) has one length across its instances, so an entry carried round the back edge may hold an earlier instance
+/* The declaration of local object a (its `T x = ...;`), TN when it has none. */
+static uint32_t obj_decl(Ctx *x, int a)
+{
+    uint32_t n;
+    for (n = 0; n < x->L->e->nodes.len; n++)
+        if (nd(x->L, n)->op == TO_LOCAL && nd(x->L, n)->sym == x->al.data[a].sym)
+            return n;
+    return TN;
+}
+
+/* A loop region starts at its head with a fresh offset per pointer entry, under the same allocation.  An allocation that a node makes
+ * anew each time it runs (a call result keyed by its call node, an element of an array of pointers keyed by its load, a local object by
+ * its declaration, or a path under any of them: p1 probe round 3, `obj_carry`) has one length across its instances, so an entry carried round the back edge may hold an earlier instance
  * that the region's hypotheses would confuse with the new one, and two entries carried in may hold two instances (one length, one
  * nullness).  Such an entry starts stale (no term): a read refuses (ptr_entry), a write clears it, a join keeps it (merge).  The nodes
  * that can have run more than once before a head, or run again between two of its entries, are those of loop bodies: its own loop's,
@@ -326,7 +336,8 @@ static void stale_carried(Ctx *x, St *s)
         }
         for (a = x->sl.data[i].al; a >= 0; a = x->al.data[a].parent) {
             int p = x->al.data[a].parent;
-            if ((p == PAR_LOCAL || (p >= 0 && ptr_elems(x, p))) && x->al.data[a].poff < x->L->e->nodes.len && in[x->al.data[a].poff]) {
+            uint32_t mk = p == PAR_LOCAL || (p >= 0 && ptr_elems(x, p)) ? x->al.data[a].poff : p == PAR_OBJ && x->al.data[a].sym != SYM_NONE ? obj_decl(x, a) : TN;
+            if (mk < x->L->e->nodes.len && in[mk]) {
                 s->loc[i] = 0;
                 break;
             }
