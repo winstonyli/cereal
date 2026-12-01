@@ -2,6 +2,7 @@ typedefs: assuming pointer parameters are distinct allocations; proved provided 
 typedefs: 0 proved, 0 not proved, 0 unsupported
 consts: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
 consts: 0 proved, 0 not proved, 0 unsupported
-goto_alias: unsupported: the pointer local q
+goto_alias: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+goto_alias: 0 proved, 0 not proved, 0 unsupported
 cond_call: unsupported: a call in a function with a conditional expression value (?:, && or ||) and memory
 exit 1

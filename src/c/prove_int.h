@@ -100,6 +100,7 @@ int farr_of(Ctx *x, int al, uint32_t off);
 bool field_chain(Ctx *x, uint32_t fld, uint32_t *deref, uint32_t *off, const char **why);
 bool is_const0(Ctx *x, PsT t);
 int slot_of(Ctx *x, uint32_t sym, bool reg);
+int pslot_of(Ctx *x, uint32_t sym, bool reg);
 int alloc_of_sym(Ctx *x, uint32_t sym);
 int obj_base(Ctx *x, uint32_t n);
 int node_alloc(Ctx *x, int parent, uint32_t sn);

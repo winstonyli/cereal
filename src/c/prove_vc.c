@@ -306,12 +306,25 @@ static Val path_load(Ctx *x, St *s, uint32_t ld)
     return r;
 }
 
+/* The value of the pointer entry (offset slot) i: its allocation and its current offset.  An invariant or spec may not name an entry whose allocation a call or a path makes: the site's length is one symbol across the instances a loop reassigns. */
+static Val ptr_entry(Ctx *x, St *s, int i)
+{
+    Val p = mkv(V_PTR, s->loc[i], 64, false);
+    int a = x->sl.data[i].al;
+    if (x->inspec && (x->al.data[a].parent >= 0 || x->al.data[a].parent == PAR_LOCAL))
+        return unsup(x, "a spec that names a reassigned pointer whose allocation is a call result or a path");
+    p.al = a;
+    return p;
+}
+
 static Val ev_load(Ctx *x, St *s, uint32_t n)
 {
     uint32_t lv = kid(x->L, n, 0);
     const TNode *t = nd(x->L, lv);
     if (t->op == TO_REG) {
         int i = slot_of(x, (uint32_t)t->val, true);
+        if (i < 0)
+            return ptr_entry(x, s, pslot_of(x, (uint32_t)t->val, true));
         return mkv(V_BV, s->loc[i], x->sl.data[i].w, x->sl.data[i].sgn);
     }
     if (t->op == TO_SYM && x->args) {           /* a callee's spec at a call: its parameter is the argument at that position */
@@ -325,6 +338,8 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
         int i = slot_of(x, t->sym, false), a;
         if (i >= 0)
             return mkv(V_BV, s->loc[i], x->sl.data[i].w, x->sl.data[i].sgn);
+        if ((a = pslot_of(x, t->sym, false)) >= 0)
+            return ptr_entry(x, s, a);
         a = alloc_of_sym(x, t->sym);
         if (a >= 0 && !is_ptr(x->c, nd(x->L, n)->ty))
             return unsup(x, "a struct or array by value");
@@ -372,9 +387,19 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
 {
     uint32_t lv = kid(x->L, n, 0);
     const TNode *t = nd(x->L, lv);
-    Val v = bv(x, ev(x, s, kid(x->L, n, 1)));
+    Val v = ev(x, s, kid(x->L, n, 1));
+    int pi;
     if (x->inspec)
         return unsup(x, "an assignment in a spec");
+    if ((t->op == TO_REG || t->op == TO_SYM) && (pi = pslot_of(x, t->op == TO_REG ? (uint32_t)t->val : t->sym, t->op == TO_REG)) >= 0) {      /* a pointer entry: the value must be a pointer into its allocation */
+        if (v.k != V_PTR)
+            return unsup(x, "a pointer assigned a non-pointer (NULL or an integer)");
+        if (v.al != x->sl.data[pi].al)
+            return unsup(x, "a pointer that is assigned two allocations");
+        s->loc[pi] = v.t;
+        return v;
+    }
+    v = bv(x, v);
     if (t->op == TO_REG) {
         int i = slot_of(x, (uint32_t)t->val, true);
         if (v.w != x->sl.data[i].w)
@@ -703,8 +728,15 @@ Val ev(Ctx *x, St *s, uint32_t n)
     case TO_POST: {
         const TNode *st = nd(L, kid(L, n, 0)), *lv;
         int i;
-        if (st->op != TO_STORE || (lv = nd(L, kid_at(L, kid(L, n, 0), 0)))->op != TO_SYM || (i = slot_of(x, lv->sym, false)) < 0)
+        if (st->op != TO_STORE || (lv = nd(L, kid_at(L, kid(L, n, 0), 0)))->op != TO_SYM || (i = slot_of(x, lv->sym, false)) < 0) {
+            int pi;
+            if (st->op == TO_STORE && lv->op == TO_SYM && (pi = pslot_of(x, lv->sym, false)) >= 0) {      /* a pointer entry: the old value, then the store */
+                Val old = ptr_entry(x, s, pi);
+                ev(x, s, kid(L, n, 0));
+                return old;
+            }
             return unsup(x, "a post-increment of something but a local");
+        }
         {
             Val old = mkv(V_BV, s->loc[i], x->sl.data[i].w, x->sl.data[i].sgn);
             ev(x, s, kid(L, n, 0));

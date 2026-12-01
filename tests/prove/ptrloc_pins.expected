@@ -3,11 +3,14 @@ alias_in_loop: assuming pointer parameters are distinct allocations; proved prov
   ptrloc_pins.c:9:15  proved                 bounds read a
   ptrloc_pins.c:8:1  proved                 invariant preserved
 alias_in_loop: 3 proved, 0 not proved, 0 unsupported
-two_alloc: unsupported: a register of a type outside the subset; the pointer local p
-reassigned_source: unsupported: a comparison or pointer used as a value
-copy_after_move: unsupported: a comparison or pointer used as a value
-null_write: unsupported: an assignment to a parameter or a pointer
+two_alloc: unsupported: a pointer that is assigned two allocations
+reassigned_source: unsupported: a pointer that is assigned two allocations
+copy_after_move: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrloc_pins.c:34:13  not proved (sat)       bounds read a
+      with $len(a) = 4
+copy_after_move: 0 proved, 1 not proved, 0 unsupported
+null_write: unsupported: a pointer assigned a non-pointer (NULL or an integer)
 addr_of: unsupported: the pointer local pp
 param_reassign: unsupported: a comparison or pointer used as a value
-stale_invariant: unsupported: a comparison or pointer used as a value
+stale_invariant: unsupported: a spec that names a reassigned pointer whose allocation is a call result or a path
 exit 1

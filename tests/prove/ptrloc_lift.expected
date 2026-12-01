@@ -1,9 +1,30 @@
-off_init: unsupported: the pointer local p
-off_init_bad: unsupported: the pointer local p
-cond_one_root: unsupported: a register of a type outside the subset; the pointer local p
-reassign: unsupported: a comparison or pointer used as a value
-reassign_bad: unsupported: a comparison or pointer used as a value
-pre_inc: unsupported: a post-increment of something but a local; a comparison or pointer used as a value
-post_inc: unsupported: a post-increment of something but a local
-post_inc_bad: unsupported: a post-increment of something but a local
+off_init: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrloc_lift.c:6:13  proved                 bounds read a
+off_init: 1 proved, 0 not proved, 0 unsupported
+off_init_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrloc_lift.c:12:13  not proved (sat)       bounds read a
+      with $len(a) = 5
+off_init_bad: 0 proved, 1 not proved, 0 unsupported
+cond_one_root: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrloc_lift.c:18:13  proved                 bounds read a
+cond_one_root: 1 proved, 0 not proved, 0 unsupported
+reassign: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrloc_lift.c:25:12  proved                 bounds read a
+reassign: 1 proved, 0 not proved, 0 unsupported
+reassign_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrloc_lift.c:32:12  not proved (sat)       bounds read a
+      with $len(a) = 4
+reassign_bad: 0 proved, 1 not proved, 0 unsupported
+pre_inc: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrloc_lift.c:40:12  proved                 bounds read a
+pre_inc: 1 proved, 0 not proved, 0 unsupported
+post_inc: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrloc_lift.c:46:13  proved                 bounds read a
+  ptrloc_lift.c:47:16  proved                 bounds read a
+post_inc: 2 proved, 0 not proved, 0 unsupported
+post_inc_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ptrloc_lift.c:53:13  proved                 bounds read a
+  ptrloc_lift.c:54:17  not proved (sat)       bounds read a
+      with $len(a) = 2
+post_inc_bad: 1 proved, 1 not proved, 0 unsupported
 exit 1

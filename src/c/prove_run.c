@@ -194,7 +194,7 @@ static void do_stmt(Ctx *x, St *s, uint32_t n)
     switch (nd(L, n)->op) {
     case TO_EXPRSTMT: ev(x, s, kid(L, n, 0)); break;
     case TO_LOCAL: {            /* `T x = e;` stores e; a declaration alone leaves x free */
-        int sl, al;
+        int sl, al, pi;
         unsigned iw;
         bool isg;
         if (type_is_record(&x->c->tt, nd(L, n)->ty) || tkind(x->c, nd(L, n)->ty) == TY_ARRAY) {
@@ -202,10 +202,17 @@ static void do_stmt(Ctx *x, St *s, uint32_t n)
             break;
         }
         sl = slot_of(x, nd(L, n)->sym, false);
-        al = alloc_of_sym(x, nd(L, n)->sym);
-        if (nd(L, n)->nkids == 1 && (sl >= 0 || al >= 0 || int_ty(x, nd(L, kid(L, n, 0))->ty, &iw, &isg) || (effects(x, kid(L, n, 0)) & (EF_CALL | EF_STORE)))) {   /* evaluated for its goals, calls and stores even when nothing reads x (an integer initialiser owes its goals); a bound pointer local's initialiser owes its goals here */
+        pi = pslot_of(x, nd(L, n)->sym, false);
+        al = pi >= 0 ? -1 : alloc_of_sym(x, nd(L, n)->sym);
+        if (nd(L, n)->nkids == 1 && (sl >= 0 || al >= 0 || pi >= 0 || int_ty(x, nd(L, kid(L, n, 0))->ty, &iw, &isg) || (effects(x, kid(L, n, 0)) & (EF_CALL | EF_STORE)))) {   /* evaluated for its goals, calls and stores even when nothing reads x (an integer initialiser owes its goals); a bound pointer local's initialiser owes its goals here */
             Val v;
             v = ev(x, s, kid(L, n, 0));
+            if (pi >= 0) {                  /* a pointer entry: the initialiser is a pointer into its allocation, at any offset */
+                if (v.k != V_PTR || v.al != x->sl.data[pi].al)
+                    unsup(x, "a pointer local whose initializer is not its allocation");
+                s->loc[pi] = v.t;
+                break;
+            }
             if (al >= 0 && (v.k != V_PTR || v.al != al || !is_const0(x, v.t)))        /* the initialiser evaluates to the local's allocation at offset 0 (checked, not trusted) */
                 unsup(x, "a pointer local whose initializer is not its allocation");
             if (sl >= 0) {

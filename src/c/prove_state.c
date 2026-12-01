@@ -149,12 +149,29 @@ int slot_of(Ctx *x, uint32_t sym, bool reg)
     return -1;
 }
 
+/* The pointer entry (offset slot) of local sym or register sym; -1 when there is none. */
+int pslot_of(Ctx *x, uint32_t sym, bool reg)
+{
+    size_t i;
+    if (!reg)
+        sym = bound_sym(x, sym);
+    if (sym == SYM_NONE)
+        return -1;
+    for (i = 0; i < x->sl.len; i++)
+        if (x->sl.data[i].ptr && x->sl.data[i].reg == reg && x->sl.data[i].sym == sym)
+            return (int)i;
+    return -1;
+}
+
 int alloc_of_sym(Ctx *x, uint32_t sym)
 {
     size_t i;
     sym = bound_sym(x, sym);
     if (sym == SYM_NONE)
         return -1;
+    for (i = 0; i < x->sl.len; i++)             /* a pointer entry holds its slot's allocation (its offset is the slot's) */
+        if (x->sl.data[i].ptr && !x->sl.data[i].reg && x->sl.data[i].sym == sym)
+            return x->sl.data[i].al;
     for (i = 0; i < x->al.len; i++)
         if (x->al.data[i].sym == sym)
             return (int)i;
@@ -322,6 +339,8 @@ static int ptr_root(Ctx *x, uint32_t n)
         t = nd(x->L, n);
         if (t->op == TO_SYM && (a = alloc_of_sym(x, t->sym)) >= 0)
             return a;
+        if (t->op == TO_REG && (a = pslot_of(x, (uint32_t)t->val, true)) >= 0)      /* a pointer register: its entry's allocation */
+            return x->sl.data[a].al;
         if ((t->op == TO_FIELD || t->op == TO_DEREF) && path_key(x, n, &parent, &poff, &why))
             return path_find(x, parent, poff);
         break;
@@ -530,13 +549,17 @@ static void make_path(Ctx *x, uint32_t ld)
  * call's result (its node's own allocation, made by scan_nodes before this declaration), all an LBind.  Anything else (an offset,
  * NULL, a conditional) binds nothing, and a use of p is refused after the scan (noted as "the pointer local p").  The first declaration of a symbol
  * wins (lowering leaves dead clones in the node array), and a later one is the same local. */
-static void bind_local(Ctx *x, uint32_t n)
+static void bind_local(Ctx *x, uint32_t n, const U32Vec *stored)
 {
     const TNode *t = nd(x->L, n);
     uint32_t i = kid(x->L, n, 0);
     int a;
+    size_t j;
     if (alloc_of_sym(x, t->sym) >= 0)
         return;
+    for (j = 0; j < stored->len; j++)           /* a local that is stored to after its initialiser holds an offset: an entry, not a bind */
+        if (stored->data[j] == bound_sym(x, t->sym))
+            return;
     while (nd(x->L, i)->op == TO_CAST)
         i = kid(x->L, i, 0);
     if ((nd(x->L, i)->op == TO_LOAD || nd(x->L, i)->op == TO_ADDR || nd(x->L, i)->op == TO_CALL) && (a = ptr_root(x, i)) >= 0) {
@@ -581,6 +604,53 @@ static void call_result(Ctx *x, uint32_t i)
     make_alloc(x, SYM_NONE, pt, PAR_LOCAL, cn, 0, nm);
 }
 
+/* The offset entries: a pointer local used but not bound (`unbound`) and a pointer register each get one allocation, the first that ptr_root
+ * names among its initialiser and assignments (a worklist: `p = q` waits for q), and one 64-bit offset slot.  ptr_root is a hint, not the
+ * argument: ev_store and do_stmt compare every value an entry is given with its allocation, so a wrong or missing one refuses, never proves.
+ * An entry with no allocation is refused after the scan. */
+static void resolve_ptrs(Ctx *x, const U32Vec *unbound, const U32Vec *pregs)
+{
+    El *e = x->L->e;
+    size_t i, k, n = unbound->len + pregs->len;
+    bool progress;
+    if (x->pool)
+        return;
+    do {
+        progress = false;
+        for (k = 0; k < n; k++) {
+            bool reg = k >= unbound->len;
+            uint32_t sym = reg ? pregs->data[k - unbound->len] : unbound->data[k];
+            int a = -1;
+            if (pslot_of(x, sym, reg) >= 0 || (!reg && alloc_of_sym(x, sym) >= 0))
+                continue;
+            for (i = 0; i < e->nodes.len && a < 0; i++) {
+                const TNode *t = &e->nodes.data[i];
+                uint32_t rhs = TN;
+                if (t->op == TO_LOCAL && !reg && t->nkids == 1 && bound_sym(x, t->sym) == sym) {
+                    rhs = kid(x->L, (uint32_t)i, 0);
+                } else if (t->op == TO_STORE) {
+                    const TNode *lv = nd(x->L, kid(x->L, (uint32_t)i, 0));
+                    if (reg ? lv->op == TO_REG && (uint32_t)lv->val == sym : lv->op == TO_SYM && bound_sym(x, lv->sym) == sym)
+                        rhs = kid(x->L, (uint32_t)i, 1);
+                }
+                if (rhs != TN)
+                    a = ptr_root(x, rhs);
+            }
+            if (a >= 0) {
+                Slot sl;
+                sl.sym = sym; sl.w = 64; sl.sgn = false; sl.param = false; sl.reg = reg; sl.ptr = true; sl.al = a;
+                vec_push(&x->sl, sl);
+                progress = true;
+            }
+        }
+    } while (progress);
+    for (k = 0; k < pregs->len; k++)
+        if (pslot_of(x, pregs->data[k], true) < 0) {
+            note(x, "a register of a type outside the subset");
+            break;
+        }
+}
+
 /* The parameters and locals the nodes of x->L name (a retained spec's, when x->pool is set: its parameters are this function's). */
 static void scan_nodes(Ctx *x, const U32Vec *decl)
 {
@@ -588,6 +658,16 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
     Checker *c = x->c;
     size_t i, j;
     U32Vec unbound = {0};           /* the pointer locals declared or used (a use may precede its declaration in node order): a reason only if still unbound after the scan */
+    U32Vec stored = {0};            /* the pointer locals stored to (assigned, incremented) */
+    U32Vec pregs = {0};             /* the pointer-typed registers the lowering made */
+    if (!x->pool)
+        for (i = 0; i < e->nodes.len; i++) {
+            const TNode *st = &e->nodes.data[i];
+            const TNode *lv;
+            if (st->op != TO_STORE || (lv = &e->nodes.data[e->kids.data[st->kid0]])->op != TO_SYM || !is_ptr(c, lv->ty))
+                continue;
+            vec_push(&stored, bound_sym(x, lv->sym));
+        }
     for (i = 0; i < e->nodes.len; i++) {
         const TNode *t = &e->nodes.data[i];
         const CSym *s;
@@ -621,11 +701,19 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
             continue;
         }
         if (t->op == TO_LOCAL && !x->pool && !x->nobind && t->nkids == 1 && is_ptr(c, t->ty)) {
-            bind_local(x, (uint32_t)i);
+            bind_local(x, (uint32_t)i, &stored);
             continue;
         }
         if (x->pool && t->op == TO_REG)
             continue;
+        if (t->op == TO_REG && is_ptr(c, t->ty)) {      /* a pointer register: an offset entry, if an assignment names its allocation (resolve_ptrs) */
+            size_t k;
+            for (k = 0; k < pregs.len && pregs.data[k] != (uint32_t)t->val; k++)
+                ;
+            if (k == pregs.len)
+                vec_push(&pregs, (uint32_t)t->val);
+            continue;
+        }
         if (t->op == TO_REG && slot_of(x, (uint32_t)t->val, true) < 0) {      /* a register the lowering made: an integer slot */
             Slot sl;
             if (!int_ty(x, t->ty, &w, &sg)) {
@@ -665,10 +753,13 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
             note(x, "the object %s of a type outside the subset", cident(c, s->name));
         }
     }
+    resolve_ptrs(x, &unbound, &pregs);
     for (j = 0; j < unbound.len; j++)
         if (alloc_of_sym(x, unbound.data[j]) < 0)
             note(x, "the pointer local %s", cident(c, csym(c, unbound.data[j])->name));
     vec_free(&unbound);
+    vec_free(&stored);
+    vec_free(&pregs);
 }
 
 /* The integer arrays of the struct allocations: one per field read or written in the nodes of x->L. */
