@@ -187,6 +187,20 @@ int obj_carry(int *a, int n, int j)
     }
     return s;
 }
+/* p1 probe round 4: an initializer with control flow makes the lowering clone the declaration, leaving the first one dead outside
+ * the loop: every declaration of the object counts */
+int obj_clone(int *a, int n, int j)
+{
+#pragma cereal requires n == 2 && j >= 1 && j < 1000 && $len(a) >= 1000
+    int s = 0, i; int *q;
+    for (i = 0; i < n; i++) {
+        struct S loc = { i > 0 ? a + 999 : a };
+        int *p = loc.d;
+        if (i > 0) { s += q[0]; s += q[j]; s += p[j]; }
+        q = p;
+    }
+    return s;
+}
 int outer_before(int n, int j)
 {
 #pragma cereal requires n >= 1 && j >= 0 && j < 1000

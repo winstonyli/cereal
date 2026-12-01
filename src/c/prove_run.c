@@ -290,14 +290,15 @@ static void mark_tree(Ctx *x, uint8_t *in, uint32_t n)
         mark_tree(x, in, kid(x->L, n, j));
 }
 
-/* The declaration of local object a (its `T x = ...;`), TN when it has none. */
-static uint32_t obj_decl(Ctx *x, int a)
+/* Whether a declaration of local object a (its `T x = ...;`) is among the nodes in: any of them, since an initializer with control
+ * flow makes the lowering clone the declaration and leave the first one dead (p1 probe round 4, `obj_clone`). */
+static bool obj_in(Ctx *x, const uint8_t *in, int a)
 {
     uint32_t n;
     for (n = 0; n < x->L->e->nodes.len; n++)
-        if (nd(x->L, n)->op == TO_LOCAL && nd(x->L, n)->sym == x->al.data[a].sym)
-            return n;
-    return TN;
+        if (in[n] && nd(x->L, n)->op == TO_LOCAL && nd(x->L, n)->sym == x->al.data[a].sym)
+            return true;
+    return false;
 }
 
 /* A loop region starts at its head with a fresh offset per pointer entry, under the same allocation.  An allocation that a node makes
@@ -336,8 +337,8 @@ static void stale_carried(Ctx *x, St *s)
         }
         for (a = x->sl.data[i].al; a >= 0; a = x->al.data[a].parent) {
             int p = x->al.data[a].parent;
-            uint32_t mk = p == PAR_LOCAL || (p >= 0 && ptr_elems(x, p)) ? x->al.data[a].poff : p == PAR_OBJ && x->al.data[a].sym != SYM_NONE ? obj_decl(x, a) : TN;
-            if (mk < x->L->e->nodes.len && in[mk]) {
+            uint32_t mk = x->al.data[a].poff;
+            if (p == PAR_LOCAL || (p >= 0 && ptr_elems(x, p)) ? mk < x->L->e->nodes.len && in[mk] : p == PAR_OBJ && x->al.data[a].sym != SYM_NONE && obj_in(x, in, a)) {
                 s->loc[i] = 0;
                 break;
             }
