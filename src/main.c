@@ -1680,24 +1680,19 @@ int main(int argc, char **argv)
     }
     if (!strcmp(argv[1], "index-summary"))
         return indexsum_main(argc - 2, argv + 2);
-    if (argc == 3 && !strcmp(argv[1], "selftest") && !strcmp(argv[2], "bdd"))
-        return bdd_selftest();   /* hidden: run by tests/run.sh */
-    if (argc == 3 && !strcmp(argv[1], "selftest") && !strcmp(argv[2], "prove"))
-        return prove_selftest();
     if (argc == 5 && !strcmp(argv[1], "selftest") && !strcmp(argv[2], "prove-fuzz"))
         return prove_fuzz_main((unsigned)strtoul(argv[3], NULL, 10), strtoull(argv[4], NULL, 10));
-    if (argc == 3 && !strcmp(argv[1], "selftest") && !strcmp(argv[2], "pcq"))
-        return pcq_selftest();
-    if (argc == 3 && !strcmp(argv[1], "selftest") && !strcmp(argv[2], "diag"))
-        return diag_selftest();
-    if (argc == 3 && !strcmp(argv[1], "selftest") && !strcmp(argv[2], "punct"))
-        return punct_selftest();
-    if (argc == 3 && !strcmp(argv[1], "selftest") && !strcmp(argv[2], "intarith"))
-        return intarith_selftest();
-    if (argc == 3 && !strcmp(argv[1], "selftest") && !strcmp(argv[2], "fparith"))
-        return fparith_selftest();
-    if (argc == 3 && !strcmp(argv[1], "selftest") && !strcmp(argv[2], "idxset"))
-        return idxset_selftest();
+    if (argc == 3 && !strcmp(argv[1], "selftest")) {   /* hidden: run by tests/run.sh */
+        static const struct { const char *name; int (*run)(void); } tests[] = {
+            {"bdd", bdd_selftest},           {"prove", prove_selftest},
+            {"pcq", pcq_selftest},           {"diag", diag_selftest},
+            {"punct", punct_selftest},       {"intarith", intarith_selftest},
+            {"fparith", fparith_selftest},   {"idxset", idxset_selftest},
+        };
+        for (i = 0; i < (int)(sizeof tests / sizeof tests[0]); i++)
+            if (!strcmp(argv[2], tests[i].name))
+                return tests[i].run();
+    }
     for (i = 1; i < argc; i++)
         ccdb_given |= !strncmp(argv[i], "--compile-commands", 18);
     for (i = 1; i < argc; i++) {

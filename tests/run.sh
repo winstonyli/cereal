@@ -1065,13 +1065,9 @@ for sc in $proj_scs; do
     case $got in *"ok $sc"*) ok;; *) bad "proj_test $sc: $(echo "$got" | grep "$sc" | head -1)";; esac
 done
 # 23. unit self-tests (hidden `selftest` subcommand)
-if "$CEREAL" selftest bdd </dev/null; then ok; else bad "selftest bdd"; fi
-if "$CEREAL" selftest pcq </dev/null; then ok; else bad "selftest pcq"; fi
-if "$CEREAL" selftest diag </dev/null; then ok; else bad "selftest diag"; fi
-if "$CEREAL" selftest punct </dev/null; then ok; else bad "selftest punct"; fi
-if "$CEREAL" selftest intarith </dev/null; then ok; else bad "selftest intarith"; fi
-if "$CEREAL" selftest fparith </dev/null; then ok; else bad "selftest fparith"; fi
-if "$CEREAL" selftest idxset </dev/null; then ok; else bad "selftest idxset"; fi
+for t in bdd pcq diag punct intarith fparith idxset; do   # the table in src/main.c, less prove (needs z3, below)
+    if "$CEREAL" selftest $t </dev/null; then ok; else bad "selftest $t"; fi
+done
 # size guard: no src/c/prove_*.c over 1000 lines; the allowlist (prove_smt.c, 1085 lines) may only shrink
 for f in "$ROOT"/src/c/prove_*.c; do
     case "$f" in */prove_smt.c) lim=1085 ;; *) lim=1000 ;; esac
