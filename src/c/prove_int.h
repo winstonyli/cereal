@@ -79,6 +79,7 @@ typedef struct Ctx {
     const Contract *pool;   /* set while one of them is: a local symbol of that pool means the parameter of the same position here */
     const Val *args;        /* set with pool while a callee's contract is evaluated at a call (T7): its parameters are these values, by position */
     bool hascall;           /* the body has a call: every field array is stored, and unsequenced operands are refused */
+    uint8_t *eff;           /* per node of the body: the EF_ bits of its subtree (scan_syms, one forward pass) */
     U32Vec psym;            /* this function's parameter symbols by position (SYM_NONE: unnamed) */
     Val ret;
     unsigned proved, bad;       /* the report's counts (in Ctx: prove_func's locals would be clobbered by longjmp) */
@@ -131,7 +132,7 @@ PsT spec_term(Ctx *x, St *s, uint32_t spec, const Contract *k);   /* prove_run.c
 PsT cnd(Ctx *x, Val v);
 PsT ptr_isnull(Ctx *x, Val v);   /* prove_state.c */
 Val bv(Ctx *x, Val v);
-enum { EF_CALL = 1, EF_STORE = 2, EF_MEM = 4 };
+enum { EF_CALL = 1, EF_STORE = 2, EF_MEM = 4, EF_SX = 8 };   /* EF_SX: a statement expression (not an effect; effects() masks it) */
 unsigned effects(Ctx *x, uint32_t n);   /* the EF_ bits of a subtree: a call, a store, a load through a pointer */
 void unseq(Ctx *x, uint32_t n);          /* refuses a node whose operands include a call and another effect */
 void unseq_node(Ctx *x, uint32_t n);     /* ... when n is an operation with unsequenced operands */

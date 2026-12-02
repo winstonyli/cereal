@@ -456,16 +456,11 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
 
 /* ---- calls (T7) ---- */
 
-/* What evaluating the subtree of n may do to memory or read from it: a call, a store (a post-increment holds one), a load through a pointer. */
+/* What evaluating the subtree of n may do to memory or read from it: a call, a store (a post-increment holds one), a load through a
+ * pointer.  Read from the table scan_syms fills, so a chain of n operations costs n, not n squared. */
 unsigned effects(Ctx *x, uint32_t n)
 {
-    const TNode *t = nd(x->L, n);
-    unsigned f = t->op == TO_CALL ? EF_CALL : t->op == TO_STORE ? EF_STORE : 0, j;
-    if (t->op == TO_LOAD && (nd(x->L, kid(x->L, n, 0))->op == TO_DEREF || nd(x->L, kid(x->L, n, 0))->op == TO_FIELD))
-        f |= EF_MEM;
-    for (j = 0; j < t->nkids; j++)
-        f |= effects(x, kid(x->L, n, j));
-    return f;
+    return x->eff[n] & (EF_CALL | EF_STORE | EF_MEM);
 }
 
 /* C leaves the order of a node's operands open.  A node whose operands include a call and, in another operand, a call, a store or a

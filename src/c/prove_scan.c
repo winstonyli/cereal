@@ -467,22 +467,6 @@ static void scan_fields(Ctx *x)
     }
 }
 
-/* Does the subtree of n hold a statement expression (which the lowering splits into statements ahead of the node holding it)? */
-static bool has_stmtexpr(const Ctx *x, uint32_t n)
-{
-    const TNode *t;
-    uint32_t j;
-    if (n == TN)                    /* an absent kid */
-        return false;
-    t = &x->L->e->nodes.data[n];
-    if (t->op == TO_STMTEXPR)
-        return true;
-    for (j = 0; j < t->nkids; j++)
-        if (has_stmtexpr(x, x->L->e->kids.data[t->kid0 + j]))
-            return true;
-    return false;
-}
-
 /* Finds the parameters and locals, and which allocations are stored to.  A symbol outside the subset is noted and skipped, so
  * the refusal lists every one; the run ends after the scan.  A contract inherited from a prototype is scanned too: a parameter
  * only it names still gets its slot or allocation. */
@@ -516,10 +500,23 @@ void scan_syms(Ctx *x)
         snprintf(x->why, sizeof x->why, "%s", x->refs);
         longjmp(x->jb, 1);
     }
+    x->eff = xa(x, e->nodes.len);
     for (i = 0; i < e->nodes.len; i++) {
         const TNode *t = &e->nodes.data[i];
-        uint32_t tg, d, off;
+        uint32_t tg, d, off, j;
         const char *why;
+        unsigned f = t->op == TO_CALL ? EF_CALL : t->op == TO_STORE ? EF_STORE : t->op == TO_STMTEXPR ? EF_SX : 0;
+        if (t->op == TO_LOAD && (e->nodes.data[e->kids.data[t->kid0]].op == TO_DEREF || e->nodes.data[e->kids.data[t->kid0]].op == TO_FIELD))
+            f |= EF_MEM;
+        for (j = 0; j < t->nkids; j++) {    /* kids precede parents in the node array, so each kid's bits are final */
+            uint32_t k = e->kids.data[t->kid0 + j];
+            if (k == TN)
+                continue;
+            if (k >= i)
+                unsup(x, "a lowered tree whose operand follows its operation");
+            f |= x->eff[k];
+        }
+        x->eff[i] = (uint8_t)f;
         if (t->op == TO_CALL)
             x->hascall = true;
         if (t->op == TO_REG)
@@ -540,7 +537,7 @@ void scan_syms(Ctx *x)
         for (i = 0; i < x->fa.len; i++)
             x->fa.data[i].stored = true;
         for (i = 0; i < e->nodes.len; i++)      /* the lowering runs a statement expression's statements ahead of the operation holding it: check the order on the tree as written too */
-            if (has_stmtexpr(x, (uint32_t)i))
+            if (x->eff[i] & EF_SX)
                 unseq_node(x, (uint32_t)i);
     }
     if (x->hascall && hasreg && x->fa.len)   /* a ?:, && or || splits its operands over blocks, where no operand order can be checked */
