@@ -32,26 +32,32 @@ What exists (verified 2026-12-01 against commit 7368029):
 
 The mechanism, in four parts:
 
-1. **`Slot.stored`** (`prove_int.h`): set by `scan_syms` for an integer parameter slot that a `TO_STORE` targets (`n = e`, `n op= e`, `++n`, `n++` all lower to `TO_STORE`, `tast.c:incdec`). Same meaning as `FArr.stored`.
-2. **`param_entry(x, i)`** (`prove_state.c`): the variable `p<i>_<name>`; the one home of that name format besides its parser `put_model`. `st_init` gives a parameter cell `param_entry` when `rg == 0 || !stored`, else the local naming `v<i>_<name>_r<rg>`. A region start therefore over-approximates: the fresh cell is constrained only by the head's invariants, the entry variable only by `x->reqt` (a hypothesis in every region, speaking only of entry variables), and every execution at the head satisfies both. A stored parameter is havoced at every loop head, even one whose loop does not store it: storing before the loop makes the cell differ from the entry value (pin `param_region`), and "stored anywhere" is the rule `FArr.stored` uses.
-3. **Ensures at an own return** (`do_term` TK_RET): evaluate on `St *e = st_copy(x, s)` with `e->loc[i] = param_entry(x, i)` for every slot with `param` (an unstored cell already is its entry variable, so no `stored` test; pointer parameters are never stored, they stay refused); the goal is added from `s` as today. Memory, hypotheses and `x->ret` stay post-state. No `Ctx` field, no change to `ev_load` or `spec_term`. (`n--` in a condition, `while (n--)`: TK_BR evaluates the condition on the state, then copies it for both arms, so the store is on both paths; pin `param_ops`.)
+1. **The cell's `stored` bit** (the cell table, T0): set by `scan_syms` for an integer parameter slot that a `TO_STORE` targets (`n = e`, `n op= e`, `++n`, `n++` all lower to `TO_STORE`, `tast.c:incdec`). Same meaning as a field array's.
+2. **The cell's `entry`**: a parameter slot's is the variable `p<i>_<name>`, built once where the table is filled; the one home of that name format besides its parser `put_model`. `param_entry(x, i)` reads it. `st_init` (T0's one loop) gives the cell its entry when `rg == 0 || !stored`, else the local naming `v<i>_<name>_r<rg>`. A region start therefore over-approximates: the fresh cell is constrained only by the head's invariants, the entry variable only by `x->reqt` (a hypothesis in every region, speaking only of entry variables), and every execution at the head satisfies both. A stored parameter is havoced at every loop head, even one whose loop does not store it: storing before the loop makes the cell differ from the entry value (pin `param_region`), and "stored anywhere" is the rule `FArr.stored` uses.
+3. **Ensures at an own return** (`do_term` TK_RET): set `s->loc[i] = param_entry(x, i)` in place for every slot with `param`, then evaluate the ensures (an unstored cell already is its entry variable, so no `stored` test; pointer parameters are never stored, they stay refused). In place is safe because the state is dead after TK_RET: `merge` returns a sole pending state itself, `arrive` at a cut only adds goals, TK_BR copies for the second arm, and `add_goal` reads only `s->hy` (survey u, 2026-12-02: byte-identical to a `st_copy` on all pins and 17 extra cases). Memory, hypotheses and `x->ret` (taken before the reset) stay post-state; specs cannot load memory today (`ev_load`: "a load through a pointer in a spec"), so "memory stays post-state" is vacuous until they can. No `Ctx` field, no copy, no change to `ev_load` or `spec_term`. (`n--` in a condition, `while (n--)`: TK_BR evaluates the condition on the state, then copies it for both arms, so the store is on both paths; pin `param_ops`.)
 4. **`ev_store`** drops the `|| x->sl.data[i].param` test; the `i < 0` refusal and its text stay.
 
 ### Decide (A: how an own ensures reads a parameter's entry value)
 
 Searched: removed a `Slot.v0` entry-term field mirroring `FArr.mem0` (the name is region-independent, so `param_entry` rebuilds the term); removed the `inspec` mode (`IN_ENTRY`/`IN_NOW`, a mode argument on `spec_expr_term`, node-kind derivation, an `ens_goals` change, an `ev_load` branch): requires are evaluated once on the entry state, invariants want the cell, a callee's contract goes through `x->args` before any mode test, so one reader is left; tried removing `Slot.stored` by havocing every parameter at each loop head: fails, an unstored parameter loses cell == entry and loop functions that read it under a `requires` regress.
 
-- a1 **Entry view at the return** (recommended; Frama-C's `Pre` label narrowed to integer cells; not taken from a surveyed project in this form): parts 1-4. About 4 lines in one place.
-    - Pro: `ev_load`, `spec_term` and `Ctx` are untouched; `x->reqt`, `x->args` and the witness need no change. Con: the parameter cells of the copy differ from the live state for one evaluation (no other cell does).
+**Decided 2026-12-02 (user, y1): a1 with the reset in place** (Design part 3).
+
+- a1 **Entry view at the return** (chosen; Frama-C's `Pre` label narrowed to integer cells; not taken from a surveyed project in this form): parts 1-4. About 3 lines in one place.
+    - Pro: `ev_load`, `spec_term` and `Ctx` are untouched; `x->reqt`, `x->args` and the witness need no change. Con: the dead state's parameter cells hold entry values for its one last evaluation.
 - a2 **Mode on `inspec`**: `bool inspec` becomes a three-valued enum, `spec_term` derives it from the node kind, `ev_load` reads `param_entry` under it.
-    - Con: 15+ truth tests of `x->inspec` retyped, a mode plumbed to four sites, for the one reader a1 reaches directly.
+    - Con: a mode plumbed to the 7 `spec_term`/`spec_expr_term` callers plus an `ev_load` branch, for the one reader a1 reaches directly; it still needs `Slot.stored` and `param_entry`, so it is a1 plus plumbing. (The 18 truth tests of `x->inspec` need no retyping with a zero default.)
 - a3 **Copy-in local** (the compiler's lowering): the stored parameter is never stored; reads and writes of `n` go to a second, local slot initialised at entry.
     - Con: two slots per stored parameter and a redirect at every code read and write.
 - a4 **Ghost `old` copy in the spec tree** (Why3/VCC). Rejected: a retained prototype spec is another function's tree (`x->pool`), shared and not rewritable.
 
 ### Scope note (unsequenced access)
 
-Lifting the refusal exposes every newly translated function to the false proofs of unsequenced slot access (`a[n-- + n]`); T1's closing report says so in its Result. The fix is parked (T2 Step 1 row, the one home of the fix shape); pin `param_unseq` records the wrong answer so it flips when that lands.
+Lifting the refusal exposes every newly translated function to the false proofs of unsequenced access (`a[n-- + n]`, C11 6.5p2: undefined behaviour), which already exist at HEAD for locals (`a[i-- + i]`) and memory (`b[a[0] + (a[0]=1)]`). Decided 2026-12-02 (user, x1): non-interference goals, where the evaluator records each unsequenced operand's accesses (slot, or array plus index term, with its path condition) and emits the goal "not (pc_a and pc_b and same cell)"; spike first. Its home is the `PARKED.md` row "unsequenced access" (T2 Step 1) until it has its own plan. Pin `param_unseq` records the wrong answer so it flips when x1 lands; T1's closing report says so in its Result.
+
+### Cell table (z1, decided 2026-12-02)
+
+`Slot.stored` would be the third field of one shape: `FArr.stored` and `FArr.mem0` already say "a state cell with an entry term and a stored bit". T0 replaces both with one table `Cell { PsT entry; bool stored; }` over the state block (`x->cell`, `st_cells` entries: slots, then field arrays), before T1 adds parameters to it. `entry` 0 means "fresh in every region" (locals and temporaries, as today). `st_init` becomes one loop: `c->entry && (rg == 0 || !c->stored)` takes `c->entry`, else a fresh name from the cell's kind (`v`/`t` for slots, `M<i>_r<rg>` for field arrays). `scan_syms`'s three `FArr.stored` sites become one `mark(x, cell)`. T1 then sets `entry` for a parameter slot (`p<i>_<name>`) and marks stored parameter slots; `param_entry(x, i)` is `x->cell[i].entry`.
 
 ---
 
@@ -59,12 +65,13 @@ Lifting the refusal exposes every newly translated function to the false proofs 
 
 | Change | Target | Replaces | Deletes |
 |---|---|---|---|
-| `Slot.stored` | `prove_int.h` `Slot` | the refusal of a stored parameter | the `|| param` test in `ev_store` |
+| cell table (T0) | `prove_int.h` `Cell`, `x->cell`; filled in `analyse` where `mem0` is today | `FArr.stored`, `FArr.mem0`, `st_init`'s two loops | those two fields, one loop, `scan_syms`'s three marking sites |
+| stored parameter (T1) | the cell table | the refusal of a stored parameter | the `|| param` test in `ev_store` |
 | `param_entry` | `prove_state.c`, beside `st_init` | the inline `p%zu_%.14s` format in `st_init` | nothing |
-| entry view at return | `prove_run.c` TK_RET | nothing | nothing |
+| entry view at return | `prove_run.c` TK_RET, in place | nothing | nothing |
 | docs and open items | T2 Files (spec meaning at its existing home, 8b becomes a link, new `PARKED.md` rows) | "A parameter is never assigned", 8b's text | those sentences |
 
-Guard: no class of drift is removed, so no new check; existing guards (`tests/run.sh` size and self-proof) cover the touched files.
+Guard: T0 removes one duplicated shape (three per-kind cell fields); its guard is the type itself (no per-kind entry or stored field is left to add to), so no new check; existing guards (`tests/run.sh` size and self-proof) cover the touched files.
 
 ## Pins
 
@@ -79,30 +86,45 @@ Golden files (`tests/prove/<name>.c` + `.expected`); each names the false proof 
 - `param_unseq` (T1), `requires n == 1 && $len(a) == 2`: `unseq_bad` (`return a[n-- + n];`) prints **proved** (bounds read), though the other operand order indexes 2: a KNOWN false proof (comment in the `.c`; Scope note).
 - `call_arg_order` (T1, existing): `arg_order` (`h(i++, i)`) is removed, `ok_args` stays (its refusal was the parameter store).
 - `unsup_multi_eval` (T1, existing): `int x = 3;`-style store becomes `p = 0;` on a new pointer parameter (`int h(int x, int *p)`), keeping the golden's point (a later refusal is reported on its own); `.expected` keeps the same refusal text (prototype-checked: `p = 0;` prints "an assignment to a parameter or a pointer"; the old `x = 3;` source translates after the change, so the rewrite is needed).
-- `src/hash.h` (T1, not a golden): `m61_pow` gains the loop invariant `b < 0x1FFFFFFFFFFFFFFF && r < 0x1FFFFFFFFFFFFFFF` (it assigns `b` and `e`, so it is translated for the first time); all its goals must prove.
+- `src/hash.h` (T1, not a golden): `m61_pow` gains the loop invariant `b < 0x1FFFFFFFFFFFFFFF && r < 0x1FFFFFFFFFFFFFFF` (it assigns `b` and `e`, so it is translated for the first time); all its goals must prove. `h64_round` (1 proved), `h64_merge` and `h64_avalanche` (0 goals) also translate for the first time (survey u fact-check, 2026-12-02), so the `prove/self` allowlist counts for `hash.h` are re-derived from the run, not assumed unchanged.
 
 ---
+
+## Task 0: one cell table (z1)
+
+A refactor: no output changes.
+
+**Files:**
+- Modify: `src/c/prove_int.h` (`Cell`, `Ctx.cell`; delete `FArr.stored`, `FArr.mem0`)
+- Modify: `src/c/prove_run.c` (`analyse`: allocate `x->cell` and fill field-array entries where `mem0` is set today)
+- Modify: `src/c/prove_state.c` (`st_init`: one loop over `st_cells`)
+- Modify: `src/c/prove_scan.c` (`scan_syms`: the three `.stored = true` sites become `mark`; `x->cell` must exist before them, so allocation moves ahead of `scan_syms` or marking moves after it: the implementer picks and reports which)
+
+- [ ] **Step 1: Implement** the Cell table (Design, "Cell table").
+- [ ] **Step 2: Run** `~/gold.sh`-equivalent: every `tests/prove` golden and `tests/prove_sum` byte-identical; `tests/run.sh` green.
+- [ ] **Step 3: Commit** `prove: one cell table for entry terms and stored bits (k3 T0)`.
 
 ## Task 1: assigned integer parameters
 
 **Files:**
-- Modify: `src/c/prove_int.h` (`Slot.stored`; prototype of `param_entry`)
-- Modify: `src/c/prove_state.c` (`param_entry`; `st_init`)
-- Modify: `src/c/prove_scan.c` (the three `Slot` initialisers zero `stored`; `scan_syms` marks stored parameter slots)
+- Modify: `src/c/prove_int.h` (prototype of `param_entry`)
+- Modify: `src/c/prove_state.c` (`param_entry`; parameter entries in the table)
+- Modify: `src/c/prove_scan.c` (`scan_syms` marks stored parameter slots)
 - Modify: `src/c/prove_vc.c` (`ev_store` TO_SYM: drop `|| param`)
 - Modify: `src/c/prove_run.c` (TK_RET: ensures on the entry view)
 - Modify: `src/hash.h` (`m61_pow` invariant)
 - Test: `tests/prove/param_ens_entry.c`, `param_inv_current.c`, `param_region.c`, `param_call.c`, `param_proto.c`, `param_ops.c`, `param_unseq.c`, each + `.expected`; `tests/prove/call_arg_order.c` + `.expected`; `tests/prove/unsup_multi_eval.c` (+ `.expected` if its output changes)
 
 **Interfaces:**
-- Produces: `PsT param_entry(Ctx *x, int i)`; `Slot.stored`.
+- Consumes: T0's `Cell` table.
+- Produces: `PsT param_entry(Ctx *x, int i)`.
 
 - [ ] **Step 1: Write the seven new goldens' `.c` files** from Pins, remove `arg_order` from `call_arg_order.c` and change `unsup_multi_eval.c`.
 - [ ] **Step 1a: Build.** `bash .sync.sh` (rsyncs the Windows tree to `~/cereal-s1` in WSL and runs `make`; `docs/S1_PLAN.md` "Closing a slice"); z3 on PATH: `export PATH=$PATH:/home/winstonyli/tools/z3/usr/bin`. Rerun `.sync.sh` after each source edit; run every command below in `~/cereal-s1`.
 - [ ] **Step 2: Run** each with `../../cereal check --target=x86_64-linux-gnu --prove <f>.c; echo "exit $?"` from `tests/prove` (before Step 3's edits: the base binary). Expected: every function that stores an integer parameter is "unsupported: an assignment to a parameter or a pointer".
-- [ ] **Step 3: Implement Design parts 1-4.** `scan_syms`: in its `TO_STORE` loop, a `TO_SYM` target whose `slot_of(x, sym, false)` is a `param` slot sets `stored`. `st_init`: `sl->param && (rg == 0 || !sl->stored)` takes `param_entry(x, i)`, else the local naming. TK_RET: the entry view of Design part 3.
+- [ ] **Step 3: Implement Design parts 1-4.** `scan_syms`: in its `TO_STORE` loop, a `TO_SYM` target whose `slot_of(x, sym, false)` is a `param` slot sets `stored`. The table gives a parameter slot its entry `p<i>_<name>`; T0's `st_init` loop then needs no change. TK_RET: the in-place reset of Design part 3.
 - [ ] **Step 4: Run** the seven files. Expected: exactly the Pins outcomes. Write `.expected` from the output and check each line against its pin.
-- [ ] **Step 5: Give `m61_pow` its invariant** (Pins), run `cereal check --target=x86_64-linux-gnu --prove -Isrc src/hash.h` and expect `m61_pow` all proved, then launch the gate alone through the wrapper (its `run` stage is `tests/run.sh`, its `san` stage reruns the goldens under sanitizers): `powershell -NoProfile -File "$env:USERPROFILE\.claude\runs\run.ps1" -Kind gate -Name k3-t1 -Command "wsl -e bash -c 'cd ~/cereal-s1 && export PATH=\$PATH:/home/winstonyli/tools/z3/usr/bin && taskset -c 0-11 sh bench/tools/gate.sh'"`. Expected: the gate's `1run` section `N passed, 0 failed`, the rest as `docs/S1_PLAN.md` "Closing a slice" lists it. Expected suite change: only `call_arg_order` and possibly `unsup_multi_eval` changed, plus the new goldens; update both; any other golden that moves: stop and report. `prove/self src/hash.h` and `src/c/prove_fuzz.c` pass with the allowlist unchanged (without the invariant, `prove/self src/hash.h` failed: 3 `m61_pow` goals not proved).
+- [ ] **Step 5: Give `m61_pow` its invariant** (Pins), run `cereal check --target=x86_64-linux-gnu --prove -Isrc src/hash.h` and expect `m61_pow` all proved, then launch the gate alone through the wrapper (its `run` stage is `tests/run.sh`, its `san` stage reruns the goldens under sanitizers): `powershell -NoProfile -File "$env:USERPROFILE\.claude\runs\run.ps1" -Kind gate -Name k3-t1 -Command "wsl -e bash -c 'cd ~/cereal-s1 && export PATH=\$PATH:/home/winstonyli/tools/z3/usr/bin && taskset -c 0-11 sh bench/tools/gate.sh'"`. Expected: the gate's `1run` section `N passed, 0 failed`, the rest as `docs/S1_PLAN.md` "Closing a slice" lists it. Expected suite change: only `call_arg_order` and possibly `unsup_multi_eval` changed, plus the new goldens; update both; any other golden that moves: stop and report. `prove/self src/hash.h` and `src/c/prove_fuzz.c` pass; `hash.h`'s allowlist counts are re-derived (Pins), any other allowlist change is a stop-and-report (without the invariant, `prove/self src/hash.h` failed: 3 `m61_pow` goals not proved).
 - [ ] **Step 6: Commit** `prove: assigned integer parameters (k3 T1)` (`git diff --stat` first).
 
 ## Task 2: docs and parked rows
@@ -110,7 +132,7 @@ Golden files (`tests/prove/<name>.c` + `.expected`); each names the false proof 
 **Files:**
 - Modify: `docs/PROVE_OBLIGATIONS_DESIGN.md:23` (in place: "A parameter is never assigned" becomes the Spec meaning; link this plan), `docs/PROVE_CALLS_FIELDS_PLAN.md:72` (8b: "superseded by docs/PROVE_PARAM_STORE_PLAN.md"), `docs/PROVE_POINTEE_PLAN.md:53` ("the old-value meaning is undecided" becomes "integer parameters: decided by q1 (this plan); pointer parameters stay refused"), `PARKED.md`, this plan's front matter (`done`).
 
-- [ ] **Step 1: PARKED rows** (what, why parked, trigger, evidence, status): "an invariant that names a parameter's entry value, or an ensures that names its final value" (no `$old`/`\at` form; trigger: a function whose ensures needs it); "havoc only the cells a loop stores" (a stored parameter, every local and every stored field array is havoced at every loop head; trigger: a not-proved goal a per-loop set would prove); "unsequenced slot access, all slots (parameters now included)" (the evaluator reads left to right, so a proof holds for one order of two C allows; evidence at T1: `a[n-- + n]` with `requires n == 1 && $len(a) == 2`, `h(i++, i)`, and at 7368029 `int i = m; return a[i-- + i];` for a local; fix shape: one check over every slot, whose collector must follow a `?:`/`&&`/`||` value through its `store(TO_REG r, e)` definitions and the `TK_BR` conditions with visited sets, not a depth cap (an 8-deep nest slipped past a cap of 6), and must also cover `init_kids` and statement expressions; `a[n++ + (c ? n : 0) - 1]` proves without it; it over-refuses call-free code that translates today (`unbind_to`), so count first; oracle for the pins: `~/k3plan/fix/cereal`; trigger: a corpus or user report; `parked`).
+- [ ] **Step 1: PARKED rows** (what, why parked, trigger, evidence, status): "an invariant that names a parameter's entry value, or an ensures that names its final value" (no `$old`/`\at` form; trigger: a function whose ensures needs it); "havoc only the cells a loop stores" (a stored parameter, every local and every stored field array is havoced at every loop head; trigger: a not-proved goal a per-loop set would prove); the unsequenced-access row (added with the `unseq_mem` pins, 2026-12-02) updated to name the parameter case `a[n-- + n]` (`requires n == 1 && $len(a) == 2`) beside the local and memory cases; its fix shape is x1 (Scope note). The earlier fix shape (an all-slot collector on the lowered tree, oracle `~/k3plan/fix/cereal`) lost to x1: it misses the local `a[i-- + i]` and call-free memory, and its "over-refuses `unbind_to`" remark was not reproduced with the oracle (`unbind_to` gives 2 proved, 3 not proved at HEAD and under the oracle alike).
 - [ ] **Step 2: Docs check**: the three lines in Files are the only hits for "never assigned" / "assignment to a parameter" (checked 2026-12-01); `PROVE_CORPUS.md` survey counts are dated history and stay.
 - [ ] **Step 3: Commit** `docs: k3 assigned parameters (spec meaning, parked rows)`.
 
@@ -121,3 +143,4 @@ Golden files (`tests/prove/<name>.c` + `.expected`); each names the false proof 
 - Rounds 1-5: history is in the Decide A Searched line and Design.
 - Round 6 (6 findings): applied in full after re-checking each against the code (guards at `tests/run.sh:1075,1099`, `prove_run.c:424` filter, doc hits); nothing rejected.
 - Round 7 (4 findings): applied all. Pin return type (`char` return proves, `int` gives `c = 28`) and pragma placement (above the definition is a hard error; `caller_bad` goal lines) re-run on `~/k3plan/fix/cereal`; `k3suite.sh` cut (`bench/tools/gate.sh:16` runs `tests/run.sh` as its `run` stage); the memory-unsequenced PARKED row dropped (no pin or task depends on it; belongs in `PARKED.md` on its own if wanted). Rejected: none.
+- Survey u and t (2026-12-02, fact-checked): prototype of a1 matched every pin; decisions y1 (in-place reset), z1 (T0 cell table) and x1 (unsequenced access as goals) applied; a2's Con corrected; `hash.h` counts marked for re-derivation; the `unbind_to` remark marked not reproduced.
