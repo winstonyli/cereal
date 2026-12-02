@@ -1068,6 +1068,21 @@ done
 for t in bdd pcq diag punct intarith fparith idxset srcmgr; do   # the table in src/main.c, less prove (needs z3, below)
     if "$CEREAL" selftest $t </dev/null; then ok; else bad "selftest $t"; fi
 done
+# long chains (a4): plain check is linear in a chain's length.  Quadratic walks made a one-line 16000-term else-if
+# chain take 149 s and a 16000-term && 3.8 s (2026-12-02); these take about 0.1 s.  (An else-if chain of 40000
+# overflows the parser's recursion: PARKED.md "Recursion depth outside the unit-height limit".)
+chain() {                   # chain <and|elif> <terms>: one function, one line
+    local i
+    case $1 in
+    and) printf 'int f(int j){ return j'; for ((i = 1; i < $2; i++)); do printf ' && j'; done; printf ';}\n' ;;
+    elif) printf 'int f(int j){ if (j == 0) return 0;'; for ((i = 1; i < $2; i++)); do printf ' else if (j == %d) return %d;' $i $i; done; printf ' return -1;}\n' ;;
+    esac
+}
+for ch in "and 40000" "elif 20000"; do
+    # shellcheck disable=SC2086
+    chain $ch >"$TMP/chain.c"
+    if timeout 5 "$CEREAL" check --target=x86_64-linux-gnu "$TMP/chain.c" >/dev/null 2>&1 </dev/null; then ok; else bad "long chain $ch: over 5 s or failed"; fi
+done
 # size guard: no src/c/prove_*.c over 1000 lines; the allowlist (prove_smt.c, 1085 lines) may only shrink
 for f in "$ROOT"/src/c/prove_*.c; do
     case "$f" in */prove_smt.c) lim=1085 ;; *) lim=1000 ;; esac

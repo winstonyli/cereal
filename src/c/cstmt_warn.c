@@ -541,8 +541,9 @@ static void misleading(Checker *c, uint32_t g, uint32_t body, uint32_t last,
     default:
         break;
     }
-    for (l = g; l > 0 && !(c->u->toks[l].t.flags & TF_BOL); l--)
-        ;
+    l = cbol_tok(c, g);                 /* the guard line's first token (+ 1; 0: token 0) */
+    if (l)
+        l--;
     if (!tok_pos(c, l, &lp, spell))
         return;
     if (np.line == bp.line) {
