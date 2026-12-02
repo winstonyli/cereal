@@ -124,6 +124,7 @@ const char *sym_name(Ctx *x, uint32_t sym);
 void scan_syms(Ctx *x);
 void push_hy(St *s, PsT t);
 size_t st_cells(const Ctx *x);
+void st_entries(Ctx *x);
 St *st_init(Ctx *x, unsigned rg);
 St *st_copy(Ctx *x, const St *s);
 void add_goal(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g);

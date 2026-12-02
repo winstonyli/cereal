@@ -1,0 +1,8 @@
+ens_entry: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  param_ens_entry.c:6:1  proved                 ensures
+ens_entry: 1 proved, 0 not proved, 0 unsupported
+ens_final_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  param_ens_entry.c:14:1  not proved (sat)       ensures
+      with n = 99
+ens_final_bad: 0 proved, 1 not proved, 0 unsupported
+exit 1

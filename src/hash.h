@@ -151,6 +151,7 @@ static inline uint64_t m61_pow(uint64_t b, uint64_t e)
 #pragma cereal ensures return < 0x1FFFFFFFFFFFFFFF
     uint64_t r = 1;
     while (e) {
+#pragma cereal invariant b < 0x1FFFFFFFFFFFFFFF && r < 0x1FFFFFFFFFFFFFFF
         if (e & 1)
             r = m61_mul(r, b);
         b = m61_mul(b, b);

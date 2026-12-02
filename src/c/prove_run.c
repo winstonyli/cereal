@@ -252,6 +252,9 @@ static void do_term(Ctx *x, St *s, uint32_t b)
             x->ret = ev(x, s, B->val);
         if (x->ret.k == V_PTR && under_obj(x, x->ret.al))
             unsup(x, "the address of a local");
+        for (k = 0; k < x->sl.len; k++)     /* an ensures reads a parameter's entry value; the state is dead after the return */
+            if (x->sl.data[k].param)
+                s->loc[k] = x->cell[k].entry;
         for (k = 0; k < x->ens.len; k++)
             add_goal(x, s, spec_loc(x, x->ens.data[k], x->inh), "ensures", spec_term(x, s, x->ens.data[k], x->inh));
         break;
@@ -465,10 +468,7 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
         snprintf(nm, sizeof nm, "len%zu", i);
         a->len = a->nelem ? ps_bvc(&x->ps, 64, a->nelem) : ps_var(&x->ps, nm, PS_BV, 64);
     }
-    for (i = 0; i < x->fa.len; i++) {
-        snprintf(nm, sizeof nm, "M%zu", i);
-        x->cell[x->sl.len + i].entry = ps_var(&x->ps, nm, PS_ARR, x->fa.data[i].w);
-    }
+    st_entries(x);
     find_loops(x);
     x->pend = xa(x, (size_t)x->nblk * sizeof *x->pend);
     collect_specs(x);

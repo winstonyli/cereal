@@ -1,0 +1,12 @@
+inv_current: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  param_inv_current.c:7:1  proved                 invariant holds on entry
+  param_inv_current.c:8:10  proved                 bounds write a
+  param_inv_current.c:7:1  proved                 invariant preserved
+inv_current: 3 proved, 0 not proved, 0 unsupported
+inv_current_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  param_inv_current.c:18:1  proved                 invariant holds on entry
+  param_inv_current.c:19:10  proved                 bounds write a
+  param_inv_current.c:18:1  not proved (sat)       invariant preserved
+      with $len(a) = 2147483647, n = 0
+inv_current_bad: 2 proved, 1 not proved, 0 unsupported
+exit 1

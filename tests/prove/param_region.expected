@@ -1,0 +1,8 @@
+before_loop_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  param_region.c:9:1  not proved (sat)       invariant holds on entry
+      with $len(a) = 1073741824, n = 1073741824
+  param_region.c:10:10  not proved (sat)       bounds write a
+      with $len(a) = 2147483646, n = 0
+  param_region.c:9:1  proved                 invariant preserved
+before_loop_bad: 1 proved, 2 not proved, 0 unsupported
+exit 1

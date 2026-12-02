@@ -1,0 +1,14 @@
+cond_dec: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  param_ops.c:8:1  proved                 invariant holds on entry
+  param_ops.c:9:15  proved                 bounds read a
+  param_ops.c:8:1  proved                 invariant preserved
+cond_dec: 3 proved, 0 not proved, 0 unsupported
+compound: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  param_ops.c:17:7  proved                 divisor
+  param_ops.c:21:22  proved                 bounds read a
+compound: 2 proved, 0 not proved, 0 unsupported
+narrow: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  param_ops.c:26:1  not proved (sat)       ensures
+      with c = 28
+narrow: 0 proved, 1 not proved, 0 unsupported
+exit 1

@@ -369,6 +369,25 @@ void push_hy(St *s, PsT t) { vec_push(&s->hy, t); }
 /* A state's cells are one block (slots, then field arrays), so a copy and a join are one loop each; a region added after the field arrays is counted here. */
 size_t st_cells(const Ctx *x) { return x->sl.len + x->fa.len; }
 
+/* The entry terms: a parameter's value as the caller passed it (p<slot>_<name>, the name put_model parses back) and a field array's
+ * contents at entry (M<i>).  Other cells start fresh in every region. */
+void st_entries(Ctx *x)
+{
+    size_t i;
+    char nm[48];
+    for (i = 0; i < x->fa.len; i++) {
+        snprintf(nm, sizeof nm, "M%zu", i);
+        x->cell[x->sl.len + i].entry = ps_var(&x->ps, nm, PS_ARR, x->fa.data[i].w);
+    }
+    for (i = 0; i < x->sl.len; i++) {
+        const Slot *sl = &x->sl.data[i];
+        if (!sl->param)
+            continue;
+        snprintf(nm, sizeof nm, "p%zu_%.14s", i, sym_name(x, sl->sym));
+        x->cell[i].entry = ps_var(&x->ps, nm, PS_BV, sl->w);
+    }
+}
+
 St *st_init(Ctx *x, unsigned rg)
 {
     size_t i;
@@ -386,8 +405,6 @@ St *st_init(Ctx *x, unsigned rg)
         }
         if (!sl)
             snprintf(nm, sizeof nm, "M%zu_r%u", i - x->sl.len, rg);
-        else if (sl->param)     /* T1 moves this into the table */
-            snprintf(nm, sizeof nm, "p%zu_%.14s", i, sym_name(x, sl->sym));
         else if (sl->reg)
             snprintf(nm, sizeof nm, "t%zu_r%u", i, rg);
         else

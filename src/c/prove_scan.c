@@ -528,7 +528,11 @@ void scan_syms(Ctx *x)
         if (t->op != TO_STORE)
             continue;
         tg = e->kids.data[t->kid0];
-        if (e->nodes.data[tg].op == TO_DEREF)
+        if (e->nodes.data[tg].op == TO_SYM) {       /* a slot: only a parameter's (the one slot with an entry term) is read */
+            int k = slot_of(x, e->nodes.data[tg].sym, false);
+            if (k >= 0)
+                mark(x, (size_t)k);
+        } else if (e->nodes.data[tg].op == TO_DEREF)
             mark(x, x->sl.len + (size_t)farr_of(x, ptr_alloc(x, tg), 0));
         else if (e->nodes.data[tg].op == TO_FIELD && field_chain(x, tg, &d, &off, &why)) {
             int al = chain_alloc(x, d);

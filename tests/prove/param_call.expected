@@ -1,0 +1,13 @@
+callee: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  param_call.c:5:1  proved                 ensures
+callee: 1 proved, 0 not proved, 0 unsupported
+caller: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  param_call.c:13:20  proved                 requires of callee
+  param_call.c:13:13  proved                 bounds read a
+caller: 2 proved, 0 not proved, 0 unsupported
+caller_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  param_call.c:19:20  proved                 requires of callee
+  param_call.c:19:13  not proved (sat)       bounds read a
+      with $len(a) = 5
+caller_bad: 1 proved, 1 not proved, 0 unsupported
+exit 1

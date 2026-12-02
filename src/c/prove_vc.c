@@ -419,7 +419,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
     }
     if (t->op == TO_SYM) {
         int i = slot_of(x, t->sym, false);
-        if (i < 0 || x->sl.data[i].param)
+        if (i < 0)
             return unsup(x, "an assignment to a parameter or a pointer");
         if (v.w != x->sl.data[i].w)
             return unsup(x, "a store of another width");

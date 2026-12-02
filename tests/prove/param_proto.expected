@@ -1,0 +1,8 @@
+dec: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  param_proto.c:4:1  proved                 ensures
+dec: 1 proved, 0 not proved, 0 unsupported
+dec_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  param_proto.c:15:1  not proved (sat)       ensures
+      with n = -2147483646
+dec_bad: 0 proved, 1 not proved, 0 unsupported
+exit 1
