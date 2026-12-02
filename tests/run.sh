@@ -1110,7 +1110,8 @@ if command -v z3 >/dev/null 2>&1; then   # the prover's term DAG and solver pipe
     # deep trees (w1): one height per unit bounds every pass that recurses over the lowered tree (lowering, CFG, prover,
     # back end); a unit past it refuses and none crashes.  5000 levels stay inside the parser's own recursion (about 10000).
     # asg (alternating widths, so each level adds an implicit cast) is the deepest per level: it crashed --dump-asm at
-    # height ~660 without the limit (2026-12-02); block counts two levels per nesting (if, compound).
+    # height ~660 without the limit (2026-12-02); block counts one level per nesting (the if; the compound statement is
+    # not counted, d1), so 200 nested blocks, past the standard's 127, must not refuse.
     deep() {                # deep <shape> <levels>: one function whose tree is about <levels> deep
         local i
         printf 'int f(int j)\n{\n'
@@ -1124,13 +1125,14 @@ if command -v z3 >/dev/null 2>&1; then   # the prover's term DAG and solver pipe
         printf '}\n'
     }
     for sh in left right cond block asg; do
-        for lv in 120 5000; do
+        low=120; [ $sh = block ] && low=200
+        for lv in $low 5000; do
             deep $sh $lv >"$TMP/deep.c"
             for m in --prove --dump-asm --dump-cfg; do
                 "$CEREAL" check --target=x86_64-linux-gnu $m "$TMP/deep.c" >"$TMP/deep.out" 2>&1 </dev/null
                 st=$?
                 if [ $st -ge 128 ]; then bad "deep/$sh/$lv$m: exit $st"
-                elif [ $lv = 120 ] && grep -q 'nested deeper' "$TMP/deep.out"; then bad "deep/$sh/$lv$m: refused"
+                elif [ $lv = $low ] && grep -q 'nested deeper' "$TMP/deep.out"; then bad "deep/$sh/$lv$m: refused"
                 elif [ $lv = 5000 ] && ! grep -q 'nested deeper' "$TMP/deep.out"; then bad "deep/$sh/$lv$m: not refused"
                 else ok; fi
             done

@@ -2757,7 +2757,7 @@ static FILE *discard(void)
  * deepest unit is 62.  tests/run.sh "deep trees" pins both sides. */
 enum { UNIT_HEIGHT_MAX = 256 };
 
-/* The height of the unit's tree, parentheses not counted, in one forward pass: the nodes are in post-order, each with its
+/* The height of the unit's tree, parentheses and compound statements not counted, in one forward pass: the nodes are in post-order, each with its
  * subtree size. */
 static uint32_t unit_height(const Checker *c, uint32_t root)
 {
@@ -2770,7 +2770,9 @@ static uint32_t unit_height(const Checker *c, uint32_t root)
                 m = h[k - f];
             k = cfirst(c, k);
         }
-        h[i - f] = m + (ntag(c, i) != N_PAREN);     /* lowering strips parentheses: no pass recurses through one */
+        /* lowering strips parentheses, and a block's braces are not a level of nesting of their own (C11 5.2.4.1: 127
+         * nested blocks); a compound statement costs a frame, but nested blocks crash only near 10500 */
+        h[i - f] = m + (ntag(c, i) != N_PAREN && ntag(c, i) != N_COMPOUND);
     }
     r = h[root - f];
     free(h);
