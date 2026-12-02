@@ -1,5 +1,5 @@
 ---
-status: draft
+status: done
 ---
 
 # `--prove`: assigned integer parameters (k3) Implementation Plan

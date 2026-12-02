@@ -69,7 +69,7 @@ Guard against corrupted state: the call evaluator and `guard` (`prove_vc.c:976-9
 
 **T8 Call-support mechanisms (stage 2: only those the histogram names; one commit each, each with passing, `_bad` and edge-refusal tests).**
 - 8a string literal as a constant allocation (length and bytes from `El.bytes`; sign from the pointee type; never havoced).
-- 8b assigned integer parameter: a fresh variable per region; `requires` and `ensures` both read the entry value (the final value cannot be stated: parked).
+- 8b assigned integer parameter: superseded by `docs/PROVE_PARAM_STORE_PLAN.md` (built 2026-12-02).
 - 8c assigned pointer parameter as an offset slot.
 - 8d address-taken integer local or parameter as a one-element allocation (stored, havoced by calls).
 - 8e (built 2026-11-28 for every direct call, inline or in a local: `docs/PROVE_CALLRES_PLAN.md`; decision a1 gave it no `len` fact, so each dereference of a returned pointer owes a bounds goal that reports "not proved", where this item said none) opaque pointer result as a fresh allocation of unknown length, no `len` fact, no bounds goal; a comparison of it with NULL is built (`docs/PROVE_NULL_PLAN.md`); any other pointer comparison stays refused; assumptions-table entry "reads through returned pointers are unchecked"; tests: two reads are distinct fresh values; a callee returning its argument does not prove equality. (Nullness is planned, not built: `docs/PROVE_NULL_PLAN.md`, draft 2026-11-29; this line holds until it lands.)
