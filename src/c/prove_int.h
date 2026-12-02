@@ -33,7 +33,10 @@ enum { PAR_PARAM = -1, PAR_LOCAL = -2, PAR_OBJ = -3 };
 /* A pointer local bound once to an allocation (an alias of a parameter, a path, a call's result or another alias): it holds that allocation at offset 0 and has no state. */
 typedef struct LBind { uint32_t sym; int al; } LBind;
 /* One integer array of an allocation: the field at byte offset off of each element (its width and sign), the state a store changes. */
-typedef struct FArr { int al; uint32_t off; uint8_t w; bool sgn, stored; PsT mem0; } FArr;
+typedef struct FArr { int al; uint32_t off; uint8_t w; bool sgn; } FArr;
+/* One state cell (Ctx.cell, in st_cells order: slots, then field arrays): its entry term (0: fresh in every region) and whether the body
+ * stores it (a loop region then starts it fresh too). */
+typedef struct Cell { PsT entry; bool stored; } Cell;
 
 typedef struct St {
     PsT *loc, *mem;         /* one block of cells: loc is its start, per slot; mem follows it, per FArr (a later region goes after mem: st_cells counts them all) */
@@ -56,6 +59,7 @@ typedef struct Ctx {
     VEC(Slot) sl;
     VEC(Alloc) al;
     VEC(FArr) fa;
+    Cell *cell;             /* st_cells entries, made by scan_syms once the slots and field arrays are known */
     VEC(LBind) lb;
     bool nobind;            /* the body has a label, case or default: a declaration may be skipped, so no pointer local is bound */
     uint32_t assume;       /* the report banner's assumptions table: bit i set = entry i of assume_txt is stated */

@@ -377,24 +377,22 @@ St *st_init(Ctx *x, unsigned rg)
     vec_push(&x->sts, s);
     s->loc = xa(x, st_cells(x) * sizeof(PsT));
     s->mem = s->loc + x->sl.len;
-    for (i = 0; i < x->sl.len; i++) {
-        const Slot *sl = &x->sl.data[i];
-        if (sl->param)
+    for (i = 0; i < st_cells(x); i++) {
+        const Cell *c = &x->cell[i];
+        const Slot *sl = i < x->sl.len ? &x->sl.data[i] : NULL;
+        if (c->entry && (rg == 0 || !c->stored)) {
+            s->loc[i] = c->entry;
+            continue;
+        }
+        if (!sl)
+            snprintf(nm, sizeof nm, "M%zu_r%u", i - x->sl.len, rg);
+        else if (sl->param)     /* T1 moves this into the table */
             snprintf(nm, sizeof nm, "p%zu_%.14s", i, sym_name(x, sl->sym));
         else if (sl->reg)
             snprintf(nm, sizeof nm, "t%zu_r%u", i, rg);
         else
             snprintf(nm, sizeof nm, "v%zu_%.14s_r%u", i, sym_name(x, sl->sym), rg);
-        s->loc[i] = ps_var(&x->ps, nm, PS_BV, sl->w);
-    }
-    for (i = 0; i < x->fa.len; i++) {
-        const FArr *a = &x->fa.data[i];
-        if (rg == 0 || !a->stored)
-            s->mem[i] = a->mem0;
-        else {
-            snprintf(nm, sizeof nm, "M%zu_r%u", i, rg);
-            s->mem[i] = ps_var(&x->ps, nm, PS_ARR, a->w);
-        }
+        s->loc[i] = ps_var(&x->ps, nm, sl ? PS_BV : PS_ARR, sl ? sl->w : x->fa.data[i - x->sl.len].w);
     }
     return s;
 }

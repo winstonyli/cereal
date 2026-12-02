@@ -467,6 +467,9 @@ static void scan_fields(Ctx *x)
     }
 }
 
+/* The body stores cell i (st_cells order): a loop region starts it fresh. */
+static void mark(Ctx *x, size_t i) { x->cell[i].stored = true; }
+
 /* Finds the parameters and locals, and which allocations are stored to.  A symbol outside the subset is noted and skipped, so
  * the refusal lists every one; the run ends after the scan.  A contract inherited from a prototype is scanned too: a parameter
  * only it names still gets its slot or allocation. */
@@ -500,6 +503,7 @@ void scan_syms(Ctx *x)
         snprintf(x->why, sizeof x->why, "%s", x->refs);
         longjmp(x->jb, 1);
     }
+    x->cell = xa(x, st_cells(x) * sizeof *x->cell);
     x->eff = xa(x, e->nodes.len);
     for (i = 0; i < e->nodes.len; i++) {
         const TNode *t = &e->nodes.data[i];
@@ -525,17 +529,17 @@ void scan_syms(Ctx *x)
             continue;
         tg = e->kids.data[t->kid0];
         if (e->nodes.data[tg].op == TO_DEREF)
-            x->fa.data[farr_of(x, ptr_alloc(x, tg), 0)].stored = true;
+            mark(x, x->sl.len + (size_t)farr_of(x, ptr_alloc(x, tg), 0));
         else if (e->nodes.data[tg].op == TO_FIELD && field_chain(x, tg, &d, &off, &why)) {
             int al = chain_alloc(x, d);
             if (al < 0)
                 unsup(x, "a pointer that is not a parameter plus an index");
-            x->fa.data[farr_of(x, al, off)].stored = true;
+            mark(x, x->sl.len + (size_t)farr_of(x, al, off));
         }
     }
     if (x->hascall) {               /* a call may store to any of them: a loop region starts them havoced */
         for (i = 0; i < x->fa.len; i++)
-            x->fa.data[i].stored = true;
+            mark(x, x->sl.len + i);
         for (i = 0; i < e->nodes.len; i++)      /* the lowering runs a statement expression's statements ahead of the operation holding it: check the order on the tree as written too */
             if (x->eff[i] & EF_SX)
                 unseq_node(x, (uint32_t)i);

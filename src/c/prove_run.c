@@ -466,9 +466,8 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
         a->len = a->nelem ? ps_bvc(&x->ps, 64, a->nelem) : ps_var(&x->ps, nm, PS_BV, 64);
     }
     for (i = 0; i < x->fa.len; i++) {
-        FArr *f = &x->fa.data[i];
         snprintf(nm, sizeof nm, "M%zu", i);
-        f->mem0 = ps_var(&x->ps, nm, PS_ARR, f->w);
+        x->cell[x->sl.len + i].entry = ps_var(&x->ps, nm, PS_ARR, x->fa.data[i].w);
     }
     find_loops(x);
     x->pend = xa(x, (size_t)x->nblk * sizeof *x->pend);
