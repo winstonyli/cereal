@@ -389,7 +389,9 @@ struct Checker {
     uint8_t *ck;
     uint32_t *ef;
     uint32_t *par;
-    uint32_t *sym;           /* --dump-tast: e_ident: symbol ref (SYM_NONE: none) */
+    uint32_t *ftok, *ltok;   /* per node: the least and greatest token its subtree names (compute_parents) */
+    uint32_t *inh;           /* per node: the nearest node on its path up whose parent may inhibit evaluation (cexpr_inh_init) */
+    uint32_t *sym;          /* --dump-tast: e_ident: symbol ref (SYM_NONE: none) */
     bool unit_err;           /* the unit has syntax or semantic errors (set at its end) */
     int unit_nerr0;          /* diag->nerrors on entry */
     uint32_t cap;            /* capacity of the per-node arrays */
@@ -610,15 +612,7 @@ static inline int tpunct(const Checker *c, uint32_t tok)
  * its nodes names). */
 static inline uint32_t last_tok(const Checker *c, uint32_t i)
 {
-    uint32_t k, m = 0;
-    for (k = cfirst(c, i); k <= i; k++) {
-        uint32_t t = c->nodes[k].tok;
-        if (c->nodes[k].tag == N_STRING)
-            t += node_pieces(c, k) - 1u;
-        if (t > m)
-            m = t;
-    }
-    return m;
+    return c->ltok[i];
 }
 
 /* gcc issues some diagnostics while it parses, so a unit with a syntax error
@@ -663,13 +657,9 @@ static inline bool tfrom_macro(const Checker *c, uint32_t tok)
 /* The first token of i's subtree. */
 static inline uint32_t first_tok(const Checker *c, uint32_t i)
 {
-    uint32_t k, m = c->nodes[i].tok;
     if (c->nodes[i].tag == N_ADDR_LABEL)
-        return m - 1;   /* the && before the label name */
-    for (k = cfirst(c, i); k < i; k++)
-        if (c->nodes[k].tok < m)
-            m = c->nodes[k].tok;
-    return m;
+        return c->nodes[i].tok - 1;     /* the && before the label name */
+    return c->ftok[i];
 }
 
 static inline SrcLoc first_loc(const Checker *c, uint32_t i)
@@ -844,6 +834,7 @@ unsigned cdecl_quals_of(Checker *c, uint32_t node);
 
 /* Expressions (cexpr.c). */
 void cexpr_node(Checker *c, uint32_t i);
+void cexpr_inh_init(Checker *c);   /* c->inh, after c->par */
 void cexpr_asm(Checker *c, uint32_t i);
 /* A use of a deprecated/unavailable declaration, at loc. */
 void cdep_use(Checker *c, SrcLoc loc, const CSym *s, const SrcLoc *note);

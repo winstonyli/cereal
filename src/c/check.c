@@ -532,6 +532,9 @@ static void grow_nodes(Checker *c, uint32_t n)
     c->ck = xrealloc(c->ck, c->cap * sizeof *c->ck);
     c->ef = xrealloc(c->ef, c->cap * sizeof *c->ef);
     c->par = xrealloc(c->par, c->cap * sizeof *c->par);
+    c->ftok = xrealloc(c->ftok, c->cap * sizeof *c->ftok);
+    c->ltok = xrealloc(c->ltok, c->cap * sizeof *c->ltok);
+    c->inh = xrealloc(c->inh, c->cap * sizeof *c->inh);
     c->sym = xrealloc(c->sym, c->cap * sizeof *c->sym);
     c->dm = xrealloc(c->dm, c->cap * sizeof *c->dm);
 }
@@ -557,18 +560,27 @@ void choist(Checker *c, uint32_t i, size_t n0)
     }
 }
 
+/* Each node's parent and the token span of its subtree (the nodes popped are
+ * its children), then the inhibition jumps. */
 static void compute_parents(Checker *c)
 {
     uint32_t i;
     c->stack.len = 0;
     for (i = 0; i < c->nn; i++) {
-        uint32_t f = cfirst(c, i);
-        while (c->stack.len && vec_last(&c->stack) >= f)
-            c->par[vec_pop(&c->stack)] = i;
+        uint32_t f = cfirst(c, i), t = c->nodes[i].tok;
+        c->ftok[i] = t;
+        c->ltok[i] = c->nodes[i].tag == N_STRING ? t + node_pieces(c, i) - 1u : t;
+        while (c->stack.len && vec_last(&c->stack) >= f) {
+            uint32_t k = vec_pop(&c->stack);
+            c->par[k] = i;
+            c->ftok[i] = MIN(c->ftok[i], c->ftok[k]);
+            c->ltok[i] = MAX(c->ltok[i], c->ltok[k]);
+        }
         vec_push(&c->stack, i);
     }
     while (c->stack.len)
         c->par[vec_pop(&c->stack)] = NO_NODE;
+    cexpr_inh_init(c);
 }
 
 /* SCOPE: a block, a prototype, or a function body with its parameters
@@ -825,6 +837,9 @@ void checker_free(Checker *c)
     free(c->ck);
     free(c->ef);
     free(c->par);
+    free(c->ftok);
+    free(c->ltok);
+    free(c->inh);
     free(c->sym);
     free(c->dm);
     vec_free(&c->fv);

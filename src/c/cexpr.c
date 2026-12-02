@@ -32,9 +32,10 @@
  * constant condition. */
 bool inhibited(Checker *c, uint32_t i, bool fold)
 {
-    uint32_t ch = i, p;
-    for (p = c->par[i]; p != NO_NODE; ch = p, p = c->par[p]) {
+    uint32_t ch, p;
+    for (ch = c->inh[i]; ch != NO_NODE; ch = c->inh[p]) {
         uint32_t f;
+        p = c->par[ch];
         switch (c->nodes[p].tag) {
         case N_SIZEOF_EXPR: case N_SIZEOF_TYPE: case N_ALIGNOF_EXPR:
         case N_ALIGNOF_TYPE: case N_TYPEOF:
@@ -71,6 +72,34 @@ bool inhibited(Checker *c, uint32_t i, bool fold)
         }
     }
     return false;
+}
+
+/* Can parent p inhibit evaluation in its child ch?  A superset of the cases
+ * inhibited's switch acts on, from the tree alone: the operands' values are
+ * not known yet. */
+static bool inh_edge(const Checker *c, uint32_t p, uint32_t ch)
+{
+    switch (c->nodes[p].tag) {
+    case N_SIZEOF_EXPR: case N_SIZEOF_TYPE: case N_ALIGNOF_EXPR:
+    case N_ALIGNOF_TYPE: case N_TYPEOF: case N_GENERIC: case N_COND:
+        return true;
+    case N_BINARY:
+        return ch == p - 1 && (npunct(c, p) == P_ANDAND || npunct(c, p) == P_OROR);
+    default:
+        return false;
+    }
+}
+
+/* c->inh[x]: the nearest of x and its ancestors y with inh_edge(par[y], y),
+ * NO_NODE if none; inhibited visits only those edges.  Parents come after
+ * their children, so a pass from the last node fills a parent's entry first. */
+void cexpr_inh_init(Checker *c)
+{
+    uint32_t i = c->nn;
+    while (i-- > 0) {
+        uint32_t p = c->par[i];
+        c->inh[i] = p == NO_NODE ? NO_NODE : inh_edge(c, p, i) ? i : c->inh[p];
+    }
 }
 
 bool cexpr_cxx_compat(Checker *c, uint32_t node)
