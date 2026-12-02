@@ -1073,11 +1073,13 @@ done
 # long chains (a4): plain check is linear in a chain's length.  Quadratic walks made a one-line 16000-term else-if
 # chain take 149 s and a 16000-term && 3.8 s (2026-12-02); these take about 0.1 s.  (An else-if chain of 40000
 # overflows the parser's recursion: PARKED.md "Recursion depth outside the unit-height limit".)
+rep() {                     # rep <n> <awk format>: printf the format for i = 1 .. n-1 (i passed twice); POSIX sh has no for ((;;))
+    awk -v n="$1" -v f="$2" 'BEGIN { for (i = 1; i < n; i++) printf f, i, i }'
+}
 chain() {                   # chain <and|elif> <terms>: one function, one line
-    local i
     case $1 in
-    and) printf 'int f(int j){ return j'; for ((i = 1; i < $2; i++)); do printf ' && j'; done; printf ';}\n' ;;
-    elif) printf 'int f(int j){ if (j == 0) return 0;'; for ((i = 1; i < $2; i++)); do printf ' else if (j == %d) return %d;' $i $i; done; printf ' return -1;}\n' ;;
+    and) printf 'int f(int j){ return j'; rep $2 ' && j'; printf ';}\n' ;;
+    elif) printf 'int f(int j){ if (j == 0) return 0;'; rep $2 ' else if (j == %d) return %d;'; printf ' return -1;}\n' ;;
     esac
 }
 for ch in "and 40000" "elif 20000"; do
@@ -1085,6 +1087,10 @@ for ch in "and 40000" "elif 20000"; do
     chain $ch >"$TMP/chain.c"
     if timeout 5 "$CEREAL" check --target=x86_64-linux-gnu "$TMP/chain.c" >/dev/null 2>&1 </dev/null; then ok; else bad "long chain $ch: over 5 s or failed"; fi
 done
+# POSIX guard: the gate runs `sh tests/run.sh` (dash), where a bashism aborts the script before its count; under bash it would pass unseen
+if command -v dash >/dev/null 2>&1; then
+    if dash -n "$ROOT/tests/run.sh"; then ok; else bad "run.sh: not POSIX sh (dash -n)"; fi
+fi
 # size guard: no src/c/prove_*.c over 1000 lines; the allowlist (prove_smt.c, 1085 lines) may only shrink
 for f in "$ROOT"/src/c/prove_*.c; do
     case "$f" in */prove_smt.c) lim=1085 ;; *) lim=1000 ;; esac
@@ -1115,14 +1121,13 @@ if command -v z3 >/dev/null 2>&1; then   # the prover's term DAG and solver pipe
     # height ~660 without the limit (2026-12-02); block counts one level per nesting (the if; the compound statement is
     # not counted, d1), so 200 nested blocks, past the standard's 127, must not refuse.
     deep() {                # deep <shape> <levels>: one function whose tree is about <levels> deep
-        local i
         printf 'int f(int j)\n{\n'
         case $1 in
-        asg) printf '    long a; char b;\n    '; for ((i = 1; i < $2; i++)); do if ((i % 2)); then printf 'a = '; else printf 'b = '; fi; done; printf 'j;\n    return j;\n' ;;
-        left) printf '    return j'; for ((i = 1; i < $2; i++)); do printf ' + j'; done; printf ';\n' ;;
-        right) printf '    return '; for ((i = 1; i < $2; i++)); do printf '(j + '; done; printf 'j'; for ((i = 1; i < $2; i++)); do printf ')'; done; printf ';\n' ;;
-        cond) printf '    return '; for ((i = 1; i < $2; i++)); do printf 'j ? j : '; done; printf 'j;\n' ;;
-        block) for ((i = 1; i < $2; i++)); do printf 'if (j) {\n'; done; printf 'j++;\n'; for ((i = 1; i < $2; i++)); do printf '}\n'; done; printf '    return j;\n' ;;
+        asg) printf '    long a; char b;\n    '; rep $((($2 - 1) / 2 + 1)) 'a = b = '; [ $(($2 % 2)) = 0 ] && printf 'a = '; printf 'j;\n    return j;\n' ;;
+        left) printf '    return j'; rep $2 ' + j'; printf ';\n' ;;
+        right) printf '    return '; rep $2 '(j + '; printf 'j'; rep $2 ')'; printf ';\n' ;;
+        cond) printf '    return '; rep $2 'j ? j : '; printf 'j;\n' ;;
+        block) rep $2 'if (j) {\n'; printf 'j++;\n'; rep $2 '}\n'; printf '    return j;\n' ;;
         esac
         printf '}\n'
     }
