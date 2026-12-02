@@ -1688,6 +1688,7 @@ int main(int argc, char **argv)
             {"pcq", pcq_selftest},           {"diag", diag_selftest},
             {"punct", punct_selftest},       {"intarith", intarith_selftest},
             {"fparith", fparith_selftest},   {"idxset", idxset_selftest},
+            {"srcmgr", srcmgr_selftest},
         };
         for (i = 0; i < (int)(sizeof tests / sizeof tests[0]); i++)
             if (!strcmp(argv[2], tests[i].name))

@@ -1065,7 +1065,7 @@ for sc in $proj_scs; do
     case $got in *"ok $sc"*) ok;; *) bad "proj_test $sc: $(echo "$got" | grep "$sc" | head -1)";; esac
 done
 # 23. unit self-tests (hidden `selftest` subcommand)
-for t in bdd pcq diag punct intarith fparith idxset; do   # the table in src/main.c, less prove (needs z3, below)
+for t in bdd pcq diag punct intarith fparith idxset srcmgr; do   # the table in src/main.c, less prove (needs z3, below)
     if "$CEREAL" selftest $t </dev/null; then ok; else bad "selftest $t"; fi
 done
 # size guard: no src/c/prove_*.c over 1000 lines; the allowlist (prove_smt.c, 1085 lines) may only shrink

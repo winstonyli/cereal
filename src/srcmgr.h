@@ -153,6 +153,7 @@ uint32_t srcmgr_presumed(const SrcFile *f, uint32_t phys, const char **name);
 bool srcmgr_is_system(SrcFile *f, SrcLoc loc);
 SrcLoc srcmgr_loc_of(SrcFile *f, uint32_t line, uint32_t col);
 const char *srcmgr_line_text(SrcFile *f, uint32_t line, uint32_t *len);
+int srcmgr_selftest(void);   /* `cereal selftest srcmgr`: line_text against a scan */
 
 /* Incremental line lookup for monotone (mostly forward) queries; owned
  * by one thread.  Remembers positions in a few recent files so that

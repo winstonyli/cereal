@@ -447,11 +447,49 @@ const char *srcmgr_line_text(SrcFile *f, uint32_t line, uint32_t *len)
         return "";
     }
     b = f->lines[line - 1];
-    e = b;
-    while (e < f->size && f->buf[e] != '\n' && f->buf[e] != '\r')
-        e++;
+    e = f->size;                /* the last line has no break: a final \n or \r starts an empty line (compute_lines) */
+    if (line < f->nlines) {     /* else the next line's start, less its break (\n, \r or \r\n): no line holds a \r */
+        e = f->lines[line];
+        if (f->buf[e - 1] == '\n')
+            e--;
+        if (e > b && f->buf[e - 1] == '\r')
+            e--;
+    }
     *len = e - b;
     return f->buf + b;
+}
+
+/* `cereal selftest srcmgr`: srcmgr_line_text against a scan from the line's
+ * start to the first \n or \r, on every line of buffers with each break kind
+ * and with and without a final break. */
+int srcmgr_selftest(void)
+{
+    static const char *const bufs[] = {
+        "", "a", "a\n", "a\r", "a\r\n", "\n", "\r", "\r\n", "\n\r", "\r\r\n\n",
+        "ab\ncd", "ab\rcd", "ab\r\ncd\r\n", "a\n\nb\r\rc\r\n\r\nd", "x\ry\nz\r\n\n",
+    };
+    Arena a = {0};
+    SrcMgr sm;
+    uint32_t i, line, len, e, bad = 0;
+    srcmgr_init(&sm, &a);
+    for (i = 0; i < sizeof bufs / sizeof bufs[0]; i++) {
+        SrcFile *f = srcmgr_add_virtual(&sm, "<selftest>", bufs[i], strlen(bufs[i]));
+        const char *t;
+        srcmgr_line_text(f, 1, &len);   /* computes f->lines */
+        for (line = 1; line <= f->nlines; line++) {
+            t = srcmgr_line_text(f, line, &len);
+            for (e = f->lines[line - 1]; e < f->size && f->buf[e] != '\n' && f->buf[e] != '\r'; e++)
+                ;
+            if (t != f->buf + f->lines[line - 1] || len != e - f->lines[line - 1]) {
+                fprintf(stderr, "srcmgr selftest: buffer %u line %u: length %u, want %u\n",
+                        i, line, len, e - f->lines[line - 1]);
+                bad++;
+            }
+        }
+    }
+    srcmgr_free(&sm);
+    arena_free(&a);
+    return bad != 0;
 }
 
 static bool file_has_cr(SrcFile *f)
