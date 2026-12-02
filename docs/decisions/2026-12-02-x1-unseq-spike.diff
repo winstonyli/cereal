@@ -1,0 +1,200 @@
+diff --git a/src/c/prove_int.h b/src/c/prove_int.h
+index 84870eb..da61bad 100644
+--- a/src/c/prove_int.h
++++ b/src/c/prove_int.h
+@@ -80,6 +80,8 @@ typedef struct Ctx {
+     const Val *args;        /* set with pool while a callee's contract is evaluated at a call (T7): its parameters are these values, by position */
+     bool hascall;           /* the body has a call: every field array is stored, and unsequenced operands are refused */
+     uint8_t *eff;           /* per node of the body: the EF_ bits of its subtree (scan_syms, one forward pass) */
++    struct XAcc { int cell; PsT idx; bool w; } *acc;     /* x1 spike: the cell accesses of the code evaluated so far (cell: slot i, or sl.len + field array) */
++    uint32_t nacc, cacc, evd, *ra, *rb;                      /* ra/rb: per node, the range of acc its last evaluation added */
+     U32Vec psym;            /* this function's parameter symbols by position (SYM_NONE: unnamed) */
+     Val ret;
+     unsigned proved, bad;       /* the report's counts (in Ctx: prove_func's locals would be clobbered by longjmp) */
+diff --git a/src/c/prove_scan.c b/src/c/prove_scan.c
+index f8c1fb4..87d3a71 100644
+--- a/src/c/prove_scan.c
++++ b/src/c/prove_scan.c
+@@ -501,6 +501,11 @@ void scan_syms(Ctx *x)
+         longjmp(x->jb, 1);
+     }
+     x->eff = xa(x, e->nodes.len);
++    x->ra = xa(x, e->nodes.len * sizeof *x->ra);
++    x->rb = xa(x, e->nodes.len * sizeof *x->rb);
++    x->cacc = 4 * (uint32_t)e->nodes.len + 16;
++    x->acc = xa(x, x->cacc * sizeof *x->acc);
++    x->nacc = x->evd = 0;
+     for (i = 0; i < e->nodes.len; i++) {
+         const TNode *t = &e->nodes.data[i];
+         uint32_t tg, d, off, j;
+diff --git a/src/c/prove_vc.c b/src/c/prove_vc.c
+index 089a06f..1f1decb 100644
+--- a/src/c/prove_vc.c
++++ b/src/c/prove_vc.c
+@@ -95,6 +95,17 @@ static Val chain_base(Ctx *x, St *s, uint32_t d)
+     return p;
+ }
+ 
++/* x1 spike: log one access of a cell (a slot i, or field array f as sl.len + f with its index term) by code (never a spec) */
++static void logacc(Ctx *x, int cell, PsT idx, bool w)
++{
++    if (x->inspec || x->args || x->nacc >= x->cacc)
++        return;
++    x->acc[x->nacc].cell = cell;
++    x->acc[x->nacc].idx = idx;
++    x->acc[x->nacc].w = w;
++    x->nacc++;
++}
++
+ static void access(Ctx *x, St *s, Val p, SrcLoc loc, bool write)
+ {
+     const Alloc *a = &x->al.data[p.al];
+@@ -343,8 +354,10 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
+     }
+     if (t->op == TO_SYM) {
+         int i = slot_of(x, t->sym, false), a;
+-        if (i >= 0)
++        if (i >= 0) {
++            logacc(x, i, 0, false);
+             return mkv(V_BV, s->loc[i], x->sl.data[i].w, x->sl.data[i].sgn);
++        }
+         if ((a = pslot_of(x, t->sym, false)) >= 0)
+             return ptr_entry(x, s, a);
+         a = alloc_of_sym(x, t->sym);
+@@ -381,6 +394,7 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
+         if (nd(x->L, n)->ty && !ptr_compatible(x, p.al, nd(x->L, n)->ty, &sg))
+             return unsup(x, "an access of another element type");
+         access(x, s, p, nd(x->L, lv)->loc, false);
++        logacc(x, (int)x->sl.len + f, p.t, false);
+         return mkv(V_BV, op2(x, PS_SEL, s->mem[f], p.t), a->w, sg);
+     } else if (t->op == TO_FIELD) {
+         int f;
+@@ -388,6 +402,7 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
+         if (is_ptr(x->c, nd(x->L, n)->ty))
+             return path_load(x, s, n);
+         p = field_access(x, s, lv, &f, false);
++        logacc(x, (int)x->sl.len + f, p.t, false);
+         return mkv(V_BV, op2(x, PS_SEL, s->mem[f], p.t), x->fa.data[f].w, x->fa.data[f].sgn);
+     }
+     return unsup(x, "a load of a %s", opn[t->op]);
+@@ -423,6 +438,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
+             return unsup(x, "an assignment to a parameter or a pointer");
+         if (v.w != x->sl.data[i].w)
+             return unsup(x, "a store of another width");
++        logacc(x, i, 0, true);
+         s->loc[i] = v.t;
+         return v;
+     }
+@@ -440,6 +456,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
+         if (v.w != x->fa.data[f].w || (nd(x->L, lv)->ty && !ptr_compatible(x, p.al, nd(x->L, lv)->ty, NULL)))
+             return unsup(x, "a store of another element width");
+         access(x, s, p, nd(x->L, lv)->loc, true);
++        logacc(x, (int)x->sl.len + f, p.t, true);
+         s->mem[f] = ps_store(&x->ps, s->mem[f], p.t, v.t);
+         return v;
+     }
+@@ -448,6 +465,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
+         Val p = field_access(x, s, lv, &f, true);
+         if (v.w != x->fa.data[f].w)
+             return unsup(x, "a store of another element width");
++        logacc(x, (int)x->sl.len + f, p.t, true);
+         s->mem[f] = ps_store(&x->ps, s->mem[f], p.t, v.t);
+         return v;
+     }
+@@ -694,7 +712,88 @@ static Val ev_call(Ctx *x, St *s, uint32_t n)
+     return r;
+ }
+ 
++/* x1 spike: do accesses a and b (cells of unsequenced operands) touch one cell?  The goal that they don't, or 0 when they can't. */
++static PsT apart(Ctx *x, const struct XAcc *a, const struct XAcc *b)
++{
++    if (a->cell != b->cell)
++        return 0;
++    if (a->cell < (int)x->sl.len)
++        return notq(x, ps_true(&x->ps));
++    return notq(x, op2(x, PS_EQ, a->idx, b->idx));
++}
++
++/* x1 spike: C11 6.5p2.  The operands of n are unsequenced: no access of one may touch a cell another writes.  A store's own write is
++ * sequenced after its operands' value computations (6.5.16p3), so against its value operand only a write conflicts. */
++static void nonint(Ctx *x, St *s, uint32_t n, uint32_t a0)
++{
++    Cfg *L = x->L;
++    const TNode *t = nd(L, n);
++    uint32_t j, k, p, q, nk = t->nkids;
++    for (j = 0; j < nk; j++) {
++        uint32_t kj = kid(L, n, j);
++        if (kj == TN || x->ra[kj] == UINT32_MAX)
++            continue;
++        for (k = j + 1; k <= nk; k++) {        /* k == nk: the node's own accesses outside every operand (a store's lvalue and write) */
++            uint32_t kb, ke;
++            if (k < nk) {
++                uint32_t kk = kid(L, n, k);
++                if (kk == TN || x->ra[kk] == UINT32_MAX)
++                    continue;
++                kb = x->ra[kk], ke = x->rb[kk];
++            } else
++                kb = a0, ke = x->nacc;
++            for (p = x->ra[kj]; p < x->rb[kj]; p++)
++                for (q = kb; q < ke; q++) {
++                    PsT g;
++                    if (k == nk) {
++                        bool inkid = false;
++                        uint32_t m;
++                        for (m = 0; m < nk; m++) {
++                            uint32_t km = kid(L, n, m);
++                            if (km != TN && x->ra[km] != UINT32_MAX && q >= x->ra[km] && q < x->rb[km])
++                                inkid = true;
++                        }
++                        if (inkid)
++                            continue;
++                        if (t->op != TO_STORE || (q == ke - 1 && !x->acc[p].w))
++                            continue;
++                    }
++                    if (!x->acc[p].w && !x->acc[q].w)
++                        continue;
++                    if ((g = apart(x, &x->acc[p], &x->acc[q])))
++                        check(x, s, t->loc, "unsequenced access", g);
++                }
++        }
++    }
++}
++
++static Val ev_node(Ctx *x, St *s, uint32_t n);
++
+ Val ev(Ctx *x, St *s, uint32_t n)
++{
++    uint32_t a0, j;
++    const TNode *t;
++    Val v;
++    if (n == TN || x->inspec || x->args)       /* a spec's tree may be another function's: its nodes are not this body's */
++        return ev_node(x, s, n);
++    t = nd(x->L, n);
++    if (!x->evd)
++        x->nacc = 0;
++    a0 = x->nacc;
++    for (j = 0; j < t->nkids; j++)
++        if (kid(x->L, n, j) != TN)
++            x->ra[kid(x->L, n, j)] = UINT32_MAX;
++    x->evd++;
++    v = ev_node(x, s, n);
++    x->evd--;
++    x->ra[n] = a0;
++    x->rb[n] = x->nacc;
++    if (!x->inspec && !x->args && t->nkids > 1 && (t->op == TO_CALL || t->op == TO_BINOP || t->op == TO_CMP || t->op == TO_PTRADD || t->op == TO_STORE))
++        nonint(x, s, n, a0);
++    return v;
++}
++
++static Val ev_node(Ctx *x, St *s, uint32_t n)
+ {
+     Cfg *L = x->L;
+     const TNode *t = nd(L, n);
+@@ -765,6 +864,7 @@ Val ev(Ctx *x, St *s, uint32_t n)
+         }
+         {
+             Val old = mkv(V_BV, s->loc[i], x->sl.data[i].w, x->sl.data[i].sgn);
++            logacc(x, i, 0, false);
+             ev(x, s, kid(L, n, 0));
+             return old;
+         }
