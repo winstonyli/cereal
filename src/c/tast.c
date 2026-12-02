@@ -2750,6 +2750,33 @@ static FILE *discard(void)
 #endif
 }
 
+/* The deepest unit every pass after the checker accepts (lowering, CFG, prover, evaluator and x86 back end all recurse over
+ * the tree).  Measured at the default 8 MB stack without the limit (2026-12-02): the back end crashed first, at height ~660
+ * for a chain of assignments of alternating widths (an implicit cast per level), ~1230 for + chains and ~1300 for casts
+ * and unary minus; the other passes and the other shapes passed 6000.  256 keeps 2.5 times that margin; cereal's own
+ * deepest unit is 62.  tests/run.sh "deep trees" pins both sides. */
+enum { UNIT_HEIGHT_MAX = 256 };
+
+/* The height of the unit's tree, parentheses not counted, in one forward pass: the nodes are in post-order, each with its
+ * subtree size. */
+static uint32_t unit_height(const Checker *c, uint32_t root)
+{
+    uint32_t f = cfirst(c, root), i, r, *h = xcalloc(root - f + 1, sizeof *h);
+    for (i = f; i <= root; i++) {
+        uint32_t k = i, m = 0;
+        while (k > cfirst(c, i)) {          /* i's kids, last first */
+            k--;
+            if (h[k - f] > m)
+                m = h[k - f];
+            k = cfirst(c, k);
+        }
+        h[i - f] = m + (ntag(c, i) != N_PAREN);     /* lowering strips parentheses: no pass recurses through one */
+    }
+    r = h[root - f];
+    free(h);
+    return r;
+}
+
 static void unit_run(Checker *c, FILE *out)
 {
     El e;
@@ -2773,8 +2800,11 @@ static void unit_run(Checker *c, FILE *out)
         return;
     memset(&e, 0, sizeof e);
     e.c = c;
+    if (unit_height(c, root) > UNIT_HEIGHT_MAX)
+        tunsup(&e, "an expression or statement nested deeper than %d levels", UNIT_HEIGHT_MAX);
     if (tag == N_DECL) {
-        print_decls(c, &e, root, out);
+        if (!e.why[0])
+            print_decls(c, &e, root, out);
         if (e.why[0]) {
             fputs(pf, out);
             fputs("unit ", out);
@@ -2784,7 +2814,7 @@ static void unit_run(Checker *c, FILE *out)
     } else {
         if (tag == N_TOP_ASM)
             tunsup(&e, "top-level asm");
-        else
+        else if (!e.why[0])
             func_def(&e, root);
         if (c->opt.prove && tag == N_FUNC_DEF && !sys)
             sum_retain(c, root);                /* before the proof, so a recursive call sees the function's own contract */

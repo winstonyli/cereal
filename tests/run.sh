@@ -1096,6 +1096,35 @@ if command -v z3 >/dev/null 2>&1; then   # the prover's term DAG and solver pipe
         if diff -u "$n.expected" "$TMP/prove.out" >"$TMP/prove.diff"; then ok; else bad "prove_sum/$n"; sed 's/^/    /' "$TMP/prove.diff" | head -20; fi
     done
     cd "$ROOT"
+    # deep trees (w1): one height per unit bounds every pass that recurses over the lowered tree (lowering, CFG, prover,
+    # back end); a unit past it refuses and none crashes.  5000 levels stay inside the parser's own recursion (about 10000).
+    # asg (alternating widths, so each level adds an implicit cast) is the deepest per level: it crashed --dump-asm at
+    # height ~660 without the limit (2026-12-02); block counts two levels per nesting (if, compound).
+    deep() {                # deep <shape> <levels>: one function whose tree is about <levels> deep
+        local i
+        printf 'int f(int j)\n{\n'
+        case $1 in
+        asg) printf '    long a; char b;\n    '; for ((i = 1; i < $2; i++)); do if ((i % 2)); then printf 'a = '; else printf 'b = '; fi; done; printf 'j;\n    return j;\n' ;;
+        left) printf '    return j'; for ((i = 1; i < $2; i++)); do printf ' + j'; done; printf ';\n' ;;
+        right) printf '    return '; for ((i = 1; i < $2; i++)); do printf '(j + '; done; printf 'j'; for ((i = 1; i < $2; i++)); do printf ')'; done; printf ';\n' ;;
+        cond) printf '    return '; for ((i = 1; i < $2; i++)); do printf 'j ? j : '; done; printf 'j;\n' ;;
+        block) for ((i = 1; i < $2; i++)); do printf 'if (j) {\n'; done; printf 'j++;\n'; for ((i = 1; i < $2; i++)); do printf '}\n'; done; printf '    return j;\n' ;;
+        esac
+        printf '}\n'
+    }
+    for sh in left right cond block asg; do
+        for lv in 120 5000; do
+            deep $sh $lv >"$TMP/deep.c"
+            for m in --prove --dump-asm --dump-cfg; do
+                "$CEREAL" check --target=x86_64-linux-gnu $m "$TMP/deep.c" >"$TMP/deep.out" 2>&1 </dev/null
+                st=$?
+                if [ $st -ge 128 ]; then bad "deep/$sh/$lv$m: exit $st"
+                elif [ $lv = 120 ] && grep -q 'nested deeper' "$TMP/deep.out"; then bad "deep/$sh/$lv$m: refused"
+                elif [ $lv = 5000 ] && ! grep -q 'nested deeper' "$TMP/deep.out"; then bad "deep/$sh/$lv$m: not refused"
+                else ok; fi
+            done
+        done
+    done
     # cereal's own contracted helpers (g1): every goal the prover owes in these files is proved; the one allowlisted
     # exception (it may only shrink) is m61_mul's ensures, trusted at its calls and parked as k1 in PARKED.md
     for f in src/hash.h src/c/prove_fuzz.c; do
