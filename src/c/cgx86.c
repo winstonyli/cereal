@@ -974,6 +974,173 @@ static void ret_agg(Gx *g, const AggCls *rc, int32_t retptr)
     }
 }
 
+/* A cast of the value gen left in %rax / %xmm0.  Kept out of gen: gen recurses once per operand level, and every emit here would
+ * otherwise grow the frame of each level. */
+static void gen_cast(Gx *g, uint32_t n)
+{
+    const TNode *t = nd(g->L, n);
+    TI ti, from;
+    if (type_ckind(&g->c->tt, t->ty) == TY_VOID || type_ckind(&g->c->tt, t->ty) == TY_VECTOR)   /* a vector cast names the same bytes */
+        return;
+    if (!tinfo(g, t->ty, &ti) || !tinfo(g, nd(g->L, kid(g->L, n, 0))->ty, &from))
+        return;
+    if (from.flt && ti.flt) {
+        if (from.bytes != ti.bytes)
+            em(g, M_CVTF2F, from.bytes, R(R_X0), R(R_X0));
+    } else if (ti.flt) {
+        if (!from.sg && from.bytes == 8) {  /* at 2^63 and up: halve, keep the low bit, convert, double */
+            int big = g->nlab++, done = g->nlab++;
+            em(g, M_CMP, 8, I(0), R(R_AX));
+            em_cc(g, M_JCC, CC_L, LB(big));
+            em(g, M_CVTI2F, ti.bytes, R(R_AX), R(R_X0));
+            em(g, M_JMP, 8, LB(done), NONE());
+            em(g, M_LABEL, 8, LB(big), NONE());
+            em(g, M_MOV, 8, R(R_AX), R(R_DX));
+            em(g, M_AND, 8, I(1), R(R_DX));
+            em(g, M_MOV, 8, I(1), R(R_CX));
+            em(g, M_SHR, 8, NONE(), R(R_AX));
+            em(g, M_OR, 8, R(R_DX), R(R_AX));
+            em(g, M_CVTI2F, ti.bytes, R(R_AX), R(R_X0));
+            em(g, M_FADD, ti.bytes, R(R_X0), R(R_X0));
+            em(g, M_LABEL, 8, LB(done), NONE());
+        } else {
+            em(g, M_CVTI2F, ti.bytes, R(R_AX), R(R_X0));
+        }
+    } else if (from.flt) {
+        if (ti.boolean) {
+            flt_truth(g, &from);
+        } else if (!ti.sg && ti.bytes == 8) {       /* at 2^63 and up: subtract it, convert, set the top bit */
+            int big = g->nlab++, done = g->nlab++;
+            em(g, M_MOVABS, 8, I(from.bytes == 4 ? 0x5f000000LL : 0x43e0000000000000LL), R(R_AX));
+            em(g, M_MOVQX, from.bytes, R(R_AX), R(R_X0 + 1));
+            em(g, M_FCMP, from.bytes, R(R_X0 + 1), R(R_X0));
+            em_cc(g, M_JCC, CC_AE, LB(big));
+            em(g, M_CVTF2I, from.bytes, R(R_X0), R(R_AX));
+            em(g, M_JMP, 8, LB(done), NONE());
+            em(g, M_LABEL, 8, LB(big), NONE());
+            em(g, M_FSUB, from.bytes, R(R_X0 + 1), R(R_X0));
+            em(g, M_CVTF2I, from.bytes, R(R_X0), R(R_AX));
+            em(g, M_MOVABS, 8, I(INT64_MIN), R(R_CX));
+            em(g, M_XOR, 8, R(R_CX), R(R_AX));
+            em(g, M_LABEL, 8, LB(done), NONE());
+        } else {
+            em(g, M_CVTF2I, from.bytes, R(R_X0), R(R_AX));
+            canon(g, &ti);
+        }
+    } else {
+        canon(g, &ti);
+    }
+}
+
+/* A unary operator on the value gen left in %rax / %xmm0. */
+static void gen_unop(Gx *g, uint32_t n)
+{
+    const TNode *t = nd(g->L, n);
+    TI ti;
+    if (!tinfo(g, t->ty, &ti))
+        return;
+    if (t->pun == P_BANG) {
+        TI ot;              /* the operand's own class decides how to test it */
+        if (!tinfo(g, nd(g->L, kid(g->L, n, 0))->ty, &ot))
+            return;
+        if (ot.flt) {
+            flt_truth(g, &ot);
+            em(g, M_XOR, 8, I(1), R(R_AX));
+            return;
+        }
+    }
+    if (ti.flt) {
+        if (t->pun == P_MINUS) {    /* flip the sign bit through %rax */
+            em(g, M_MOVQX, ti.bytes, R(R_X0), R(R_AX));
+            em(g, M_MOVABS, 8, I(ti.bytes == 4 ? 0x80000000LL : INT64_MIN), R(R_CX));
+            em(g, M_XOR, 8, R(R_CX), R(R_AX));
+            em(g, M_MOVQX, ti.bytes, R(R_AX), R(R_X0));
+        } else if (t->pun != P_PLUS) {
+            unsup(g, "unary operator on a float");
+        }
+        return;
+    }
+    if (t->pun == P_MINUS)
+        em(g, M_NEG, 8, R(R_AX), NONE());
+    else if (t->pun == P_TILDE)
+        em(g, M_NOT, 8, R(R_AX), NONE());
+    else if (t->pun == P_BANG) {
+        em(g, M_TEST, 8, R(R_AX), R(R_AX));
+        em_cc(g, M_SETCC, CC_E, R(R_AX));
+        em(g, M_MOVZX, 1, R(R_AX), R(R_AX));
+    } else if (t->pun != P_PLUS) {
+        unsup(g, "unary operator");
+        return;
+    }
+    canon(g, &ti);
+}
+
+/* An arithmetic operator on the operands gen_binary left: left in %rax / %xmm0, right in %rcx / %xmm1. */
+static void gen_arith(Gx *g, uint32_t n)
+{
+    const TNode *t = nd(g->L, n);
+    TI ti;
+    if (!tinfo(g, t->ty, &ti))
+        return;
+    if (ti.flt) {
+        int op = t->pun == P_PLUS ? M_FADD : t->pun == P_MINUS ? M_FSUB :
+                 t->pun == P_STAR ? M_FMUL : t->pun == P_SLASH ? M_FDIV : -1;
+        if (op < 0)
+            unsup(g, "binary operator on floats");
+        else
+            em(g, op, ti.bytes, R(R_X0 + 1), R(R_X0));
+        return;
+    }
+    switch (t->pun) {
+    case P_PLUS: em(g, M_ADD, 8, R(R_CX), R(R_AX)); break;
+    case P_MINUS: em(g, M_SUB, 8, R(R_CX), R(R_AX)); break;
+    case P_STAR: em(g, M_IMUL, 8, R(R_CX), R(R_AX)); break;
+    case P_AMP: em(g, M_AND, 8, R(R_CX), R(R_AX)); break;
+    case P_PIPE: em(g, M_OR, 8, R(R_CX), R(R_AX)); break;
+    case P_CARET: em(g, M_XOR, 8, R(R_CX), R(R_AX)); break;
+    case P_SHL: em(g, M_SHL, 8, NONE(), R(R_AX)); break;
+    case P_SHR: em(g, ti.sg ? M_SAR : M_SHR, 8, NONE(), R(R_AX)); break;
+    case P_SLASH: case P_PERCENT:
+        if (ti.sg) {
+            em(g, M_CQO, 8, NONE(), NONE());
+            em(g, M_IDIV, 8, R(R_CX), NONE());
+        } else {
+            em(g, M_XOR, 4, R(R_DX), R(R_DX));
+            em(g, M_DIV, 8, R(R_CX), NONE());
+        }
+        if (t->pun == P_PERCENT)
+            em(g, M_MOV, 8, R(R_DX), R(R_AX));
+        break;
+    default:
+        unsup(g, "binary operator");
+        return;
+    }
+    canon(g, &ti);
+}
+
+/* A comparison of the operands gen_binary left, whose own class is ot. */
+static void gen_cmp(Gx *g, uint32_t n, const TI *ot)
+{
+    int p = nd(g->L, n)->pun;
+    if (ot->flt) {          /* left in %xmm0, right in %xmm1 */
+        if (p == P_LT || p == P_LE)     /* x < y is y > x: compare the other way */
+            em(g, M_FCMP, ot->bytes, R(R_X0), R(R_X0 + 1));
+        else
+            em(g, M_FCMP, ot->bytes, R(R_X0 + 1), R(R_X0));
+        if (p == P_EQEQ || p == P_NE) {     /* unordered sets ZF too: test PF */
+            em_cc(g, M_SETCC, p == P_EQEQ ? CC_E : CC_NE, R(R_AX));
+            em_cc(g, M_SETCC, p == P_EQEQ ? CC_NP : CC_P, R(R_CX));
+            em(g, p == P_EQEQ ? M_AND : M_OR, 1, R(R_CX), R(R_AX));
+        } else {
+            em_cc(g, M_SETCC, p == P_LT || p == P_GT ? CC_A : CC_AE, R(R_AX));
+        }
+    } else {
+        em(g, M_CMP, 8, R(R_CX), R(R_AX));
+        em_cc(g, M_SETCC, cc_of(p, ot->sg), R(R_AX));
+    }
+    em(g, M_MOVZX, 1, R(R_AX), R(R_AX));
+}
+
 static void gen(Gx *g, uint32_t n)
 {
     const TNode *t = nd(g->L, n);
@@ -1048,163 +1215,24 @@ static void gen(Gx *g, uint32_t n)
         popv(g, &ti);
         break;
     }
-    case TO_CAST: {
-        TI from;
+    case TO_CAST:
         gen(g, kid(g->L, n, 0));
-        if (type_ckind(&g->c->tt, t->ty) == TY_VOID || type_ckind(&g->c->tt, t->ty) == TY_VECTOR)   /* a vector cast names the same bytes */
-            break;
-        if (!tinfo(g, t->ty, &ti) || !tinfo(g, nd(g->L, kid(g->L, n, 0))->ty, &from))
-            return;
-        if (from.flt && ti.flt) {
-            if (from.bytes != ti.bytes)
-                em(g, M_CVTF2F, from.bytes, R(R_X0), R(R_X0));
-        } else if (ti.flt) {
-            if (!from.sg && from.bytes == 8) {  /* at 2^63 and up: halve, keep the low bit, convert, double */
-                int big = g->nlab++, done = g->nlab++;
-                em(g, M_CMP, 8, I(0), R(R_AX));
-                em_cc(g, M_JCC, CC_L, LB(big));
-                em(g, M_CVTI2F, ti.bytes, R(R_AX), R(R_X0));
-                em(g, M_JMP, 8, LB(done), NONE());
-                em(g, M_LABEL, 8, LB(big), NONE());
-                em(g, M_MOV, 8, R(R_AX), R(R_DX));
-                em(g, M_AND, 8, I(1), R(R_DX));
-                em(g, M_MOV, 8, I(1), R(R_CX));
-                em(g, M_SHR, 8, NONE(), R(R_AX));
-                em(g, M_OR, 8, R(R_DX), R(R_AX));
-                em(g, M_CVTI2F, ti.bytes, R(R_AX), R(R_X0));
-                em(g, M_FADD, ti.bytes, R(R_X0), R(R_X0));
-                em(g, M_LABEL, 8, LB(done), NONE());
-            } else {
-                em(g, M_CVTI2F, ti.bytes, R(R_AX), R(R_X0));
-            }
-        } else if (from.flt) {
-            if (ti.boolean) {
-                flt_truth(g, &from);
-            } else if (!ti.sg && ti.bytes == 8) {       /* at 2^63 and up: subtract it, convert, set the top bit */
-                int big = g->nlab++, done = g->nlab++;
-                em(g, M_MOVABS, 8, I(from.bytes == 4 ? 0x5f000000LL : 0x43e0000000000000LL), R(R_AX));
-                em(g, M_MOVQX, from.bytes, R(R_AX), R(R_X0 + 1));
-                em(g, M_FCMP, from.bytes, R(R_X0 + 1), R(R_X0));
-                em_cc(g, M_JCC, CC_AE, LB(big));
-                em(g, M_CVTF2I, from.bytes, R(R_X0), R(R_AX));
-                em(g, M_JMP, 8, LB(done), NONE());
-                em(g, M_LABEL, 8, LB(big), NONE());
-                em(g, M_FSUB, from.bytes, R(R_X0 + 1), R(R_X0));
-                em(g, M_CVTF2I, from.bytes, R(R_X0), R(R_AX));
-                em(g, M_MOVABS, 8, I(INT64_MIN), R(R_CX));
-                em(g, M_XOR, 8, R(R_CX), R(R_AX));
-                em(g, M_LABEL, 8, LB(done), NONE());
-            } else {
-                em(g, M_CVTF2I, from.bytes, R(R_X0), R(R_AX));
-                canon(g, &ti);
-            }
-        } else {
-            canon(g, &ti);
-        }
+        gen_cast(g, n);
         break;
-    }
     case TO_UNOP:
         gen(g, kid(g->L, n, 0));
-        if (!tinfo(g, t->ty, &ti))
-            return;
-        if (t->pun == P_BANG) {
-            TI ot;              /* the operand's own class decides how to test it */
-            if (!tinfo(g, nd(g->L, kid(g->L, n, 0))->ty, &ot))
-                return;
-            if (ot.flt) {
-                flt_truth(g, &ot);
-                em(g, M_XOR, 8, I(1), R(R_AX));
-                break;
-            }
-        }
-        if (ti.flt) {
-            if (t->pun == P_MINUS) {    /* flip the sign bit through %rax */
-                em(g, M_MOVQX, ti.bytes, R(R_X0), R(R_AX));
-                em(g, M_MOVABS, 8, I(ti.bytes == 4 ? 0x80000000LL : INT64_MIN), R(R_CX));
-                em(g, M_XOR, 8, R(R_CX), R(R_AX));
-                em(g, M_MOVQX, ti.bytes, R(R_AX), R(R_X0));
-            } else if (t->pun != P_PLUS) {
-                unsup(g, "unary operator on a float");
-            }
-            break;
-        }
-        if (t->pun == P_MINUS)
-            em(g, M_NEG, 8, R(R_AX), NONE());
-        else if (t->pun == P_TILDE)
-            em(g, M_NOT, 8, R(R_AX), NONE());
-        else if (t->pun == P_BANG) {
-            em(g, M_TEST, 8, R(R_AX), R(R_AX));
-            em_cc(g, M_SETCC, CC_E, R(R_AX));
-            em(g, M_MOVZX, 1, R(R_AX), R(R_AX));
-        } else if (t->pun != P_PLUS) {
-            unsup(g, "unary operator");
-            return;
-        }
-        canon(g, &ti);
+        gen_unop(g, n);
         break;
-    case TO_BINOP: {
+    case TO_BINOP:
         gen_binary(g, n);
-        if (!tinfo(g, t->ty, &ti))
-            return;
-        if (ti.flt) {
-            int op = t->pun == P_PLUS ? M_FADD : t->pun == P_MINUS ? M_FSUB :
-                     t->pun == P_STAR ? M_FMUL : t->pun == P_SLASH ? M_FDIV : -1;
-            if (op < 0)
-                unsup(g, "binary operator on floats");
-            else
-                em(g, op, ti.bytes, R(R_X0 + 1), R(R_X0));
-            break;
-        }
-        switch (t->pun) {
-        case P_PLUS: em(g, M_ADD, 8, R(R_CX), R(R_AX)); break;
-        case P_MINUS: em(g, M_SUB, 8, R(R_CX), R(R_AX)); break;
-        case P_STAR: em(g, M_IMUL, 8, R(R_CX), R(R_AX)); break;
-        case P_AMP: em(g, M_AND, 8, R(R_CX), R(R_AX)); break;
-        case P_PIPE: em(g, M_OR, 8, R(R_CX), R(R_AX)); break;
-        case P_CARET: em(g, M_XOR, 8, R(R_CX), R(R_AX)); break;
-        case P_SHL: em(g, M_SHL, 8, NONE(), R(R_AX)); break;
-        case P_SHR: em(g, ti.sg ? M_SAR : M_SHR, 8, NONE(), R(R_AX)); break;
-        case P_SLASH: case P_PERCENT:
-            if (ti.sg) {
-                em(g, M_CQO, 8, NONE(), NONE());
-                em(g, M_IDIV, 8, R(R_CX), NONE());
-            } else {
-                em(g, M_XOR, 4, R(R_DX), R(R_DX));
-                em(g, M_DIV, 8, R(R_CX), NONE());
-            }
-            if (t->pun == P_PERCENT)
-                em(g, M_MOV, 8, R(R_DX), R(R_AX));
-            break;
-        default:
-            unsup(g, "binary operator");
-            return;
-        }
-        canon(g, &ti);
+        gen_arith(g, n);
         break;
-    }
     case TO_CMP: {
         TI ot;
         if (!tinfo(g, nd(g->L, kid(g->L, n, 0))->ty, &ot))
             return;
         gen_binary(g, n);
-        if (ot.flt) {           /* left in %xmm0, right in %xmm1 */
-            int p = t->pun;
-            if (p == P_LT || p == P_LE)     /* x < y is y > x: compare the other way */
-                em(g, M_FCMP, ot.bytes, R(R_X0), R(R_X0 + 1));
-            else
-                em(g, M_FCMP, ot.bytes, R(R_X0 + 1), R(R_X0));
-            if (p == P_EQEQ || p == P_NE) {     /* unordered sets ZF too: test PF */
-                em_cc(g, M_SETCC, p == P_EQEQ ? CC_E : CC_NE, R(R_AX));
-                em_cc(g, M_SETCC, p == P_EQEQ ? CC_NP : CC_P, R(R_CX));
-                em(g, p == P_EQEQ ? M_AND : M_OR, 1, R(R_CX), R(R_AX));
-            } else {
-                em_cc(g, M_SETCC, p == P_LT || p == P_GT ? CC_A : CC_AE, R(R_AX));
-            }
-        } else {
-            em(g, M_CMP, 8, R(R_CX), R(R_AX));
-            em_cc(g, M_SETCC, cc_of(t->pun, ot.sg), R(R_AX));
-        }
-        em(g, M_MOVZX, 1, R(R_AX), R(R_AX));
+        gen_cmp(g, n, &ot);
         break;
     }
     case TO_COMMA:
