@@ -881,6 +881,8 @@ Val ev(Ctx *x, St *s, uint32_t n)
     case TO_RESULT:
         if (x->ret.k == V_PTR)
             return unsup(x, "return of a pointer in an ensures");
+        if (!x->ret.t)             /* falling off the end of a non-void function: no value (C11 6.9.1p12) */
+            return unsup(x, "an ensures naming return on a path that returns no value");
         return x->ret;
     case TO_LEN: {
         Val p = ev(x, s, kid(L, n, 0));
