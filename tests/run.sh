@@ -1015,9 +1015,11 @@ icheck rewritten "fresh src/a.c;fresh src/a.c;fresh src/b.c;"
 find "$IP/cache" -name '*.sys' -exec rm {} +
 icheck chunk-gone "fresh src/a.c;fresh src/a.c;lost src/b.c;"
 iwrite 1
-rm "$(find "$IP/cache" -name '*.tu' | head -1)"
-got=$(istale)
-case $got in *new*) ok;; *) bad "index/stale manifest removal: '$got'";; esac
+# b.c's manifest, named: the cache also holds the -DX=2 unit's, no longer listed (flags above), and the names are
+# hashes of the temporary path, so the first one find lists was that orphan about one run in 30 (e3, 2026-12-02)
+# shellcheck disable=SC2046
+rm $(grep -lF "$IP/src/b.c" $(find "$IP/cache" -name '*.tu'))
+icheck manifest-gone "fresh src/a.c;fresh src/a.c;new src/b.c;"
 iwrite 0 1 2
 rec=$(find "$IP/cache" -name '*.rec' | head -1)
 printf 'x' >>"$rec"
