@@ -107,3 +107,38 @@ int jump_only(int *a, struct jbt *env, int i)
         longjmp(env, 1);
     return a[i];
 }
+
+/* e4 probe (2026-12-02): the vol_local rule reaches every object whose address the prover never lets escape (& of a local or
+ * parameter refuses): a volatile or atomic parameter, a pointer that is itself volatile or atomic, an atomic local.  Each check-then-
+ * use is proved; they flip if the rule changes to a fresh value per read. */
+int vol_param(volatile int i, int *a)
+{
+#pragma cereal requires $len(a) == 10
+    if (i < 0 || i >= 10) return 0;
+    return a[i];
+}
+
+int vol_ptr_self(int *volatile p)
+{
+#pragma cereal requires $len(p) == 10
+    if (p[0] < 0 || p[0] >= 10) return 0;
+    return p[p[0]];
+}
+
+int atom_local(int *a, int n)
+{
+#pragma cereal requires $len(a) == 10
+    _Atomic int i = n;
+    if (i >= 0 && i < 10) return a[i];
+    return 0;
+}
+
+/* cast_drop: a read through a plain lvalue is plain: if the object is defined volatile, that read is undefined (C11 6.7.3p6), and if
+ * it is not, another thread's write is a data race (5.1.2.4p25) (proved) */
+int cast_drop(volatile int *a, int *b)
+{
+#pragma cereal requires $len(a) == 1 && $len(b) == 10
+    int *p = (int *)a;
+    if (p[0] < 0 || p[0] >= 10) return 0;
+    return b[p[0]];
+}

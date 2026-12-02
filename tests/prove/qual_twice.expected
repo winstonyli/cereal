@@ -14,4 +14,22 @@ jump_only: assuming pointer parameters are distinct allocations, struct-pointer 
   qual_twice.c:107:16  proved                 valid pointer for longjmp
   qual_twice.c:108:13  proved                 bounds read a
 jump_only: 2 proved, 0 not proved, 0 unsupported
+vol_param: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  qual_twice.c:118:13  proved                 bounds read a
+vol_param: 1 proved, 0 not proved, 0 unsupported
+vol_ptr_self: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  qual_twice.c:124:10  proved                 bounds read p
+  qual_twice.c:124:22  proved                 bounds read p
+  qual_twice.c:125:15  proved                 bounds read p
+  qual_twice.c:125:13  proved                 bounds read p
+vol_ptr_self: 4 proved, 0 not proved, 0 unsupported
+atom_local: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  qual_twice.c:132:35  proved                 bounds read a
+atom_local: 1 proved, 0 not proved, 0 unsupported
+cast_drop: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  qual_twice.c:142:10  proved                 bounds read a
+  qual_twice.c:142:22  proved                 bounds read a
+  qual_twice.c:143:15  proved                 bounds read a
+  qual_twice.c:143:13  proved                 bounds read b
+cast_drop: 4 proved, 0 not proved, 0 unsupported
 exit 1
