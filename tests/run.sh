@@ -1071,8 +1071,8 @@ for t in bdd pcq diag punct intarith fparith idxset srcmgr; do   # the table in 
     if "$CEREAL" selftest $t </dev/null; then ok; else bad "selftest $t"; fi
 done
 # long chains (a4): plain check is linear in a chain's length.  Quadratic walks made a one-line 16000-term else-if
-# chain take 149 s and a 16000-term && 3.8 s (2026-12-02); these take about 0.1 s.  (An else-if chain of 40000
-# overflows the parser's recursion: PARKED.md "Recursion depth outside the unit-height limit".)
+# chain take 149 s and a 16000-term && 3.8 s (2026-12-02); these take about 0.1 s.  (An else-if chain overflows the
+# parser's recursion near 14000 terms under ASan, 40000 plain: PARKED.md "Recursion depth outside the unit-height limit".)
 rep() {                     # rep <n> <awk format>: printf the format for i = 1 .. n-1 (i passed twice); POSIX sh has no for ((;;))
     awk -v n="$1" -v f="$2" 'BEGIN { for (i = 1; i < n; i++) printf f, i, i }'
 }
@@ -1082,7 +1082,7 @@ chain() {                   # chain <and|elif> <terms>: one function, one line
     elif) printf 'int f(int j){ if (j == 0) return 0;'; rep $2 ' else if (j == %d) return %d;'; printf ' return -1;}\n' ;;
     esac
 }
-for ch in "and 40000" "elif 20000"; do
+for ch in "and 40000" "elif 8000"; do
     # shellcheck disable=SC2086
     chain $ch >"$TMP/chain.c"
     if timeout 5 "$CEREAL" check --target=x86_64-linux-gnu "$TMP/chain.c" >/dev/null 2>&1 </dev/null; then ok; else bad "long chain $ch: over 5 s or failed"; fi
@@ -1116,7 +1116,8 @@ if command -v z3 >/dev/null 2>&1; then   # the prover's term DAG and solver pipe
     done
     cd "$ROOT"
     # deep trees (w1): one height per unit bounds every pass that recurses over the lowered tree (lowering, CFG, prover,
-    # back end); a unit past it refuses and none crashes.  5000 levels stay inside the parser's own recursion (about 10000).
+    # back end); a unit past it refuses and none crashes.  2000 levels stay inside the parser's own recursion (about 10000
+    # plain, 4000-5000 under ASan's larger frames, 2026-12-02).
     # asg (alternating widths, so each level adds an implicit cast) is the deepest per level: it crashed --dump-asm at
     # height ~660 without the limit (2026-12-02); block counts one level per nesting (the if; the compound statement is
     # not counted, d1), so 200 nested blocks, past the standard's 127, must not refuse.
@@ -1133,14 +1134,14 @@ if command -v z3 >/dev/null 2>&1; then   # the prover's term DAG and solver pipe
     }
     for sh in left right cond block asg; do
         low=120; [ $sh = block ] && low=200
-        for lv in $low 5000; do
+        for lv in $low 2000; do
             deep $sh $lv >"$TMP/deep.c"
             for m in --prove --dump-asm --dump-cfg; do
                 "$CEREAL" check --target=x86_64-linux-gnu $m "$TMP/deep.c" >"$TMP/deep.out" 2>&1 </dev/null
                 st=$?
                 if [ $st -ge 128 ]; then bad "deep/$sh/$lv$m: exit $st"
                 elif [ $lv = $low ] && grep -q 'nested deeper' "$TMP/deep.out"; then bad "deep/$sh/$lv$m: refused"
-                elif [ $lv = 5000 ] && ! grep -q 'nested deeper' "$TMP/deep.out"; then bad "deep/$sh/$lv$m: not refused"
+                elif [ $lv = 2000 ] && ! grep -q 'nested deeper' "$TMP/deep.out"; then bad "deep/$sh/$lv$m: not refused"
                 else ok; fi
             done
         done
