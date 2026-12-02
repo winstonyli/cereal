@@ -356,39 +356,50 @@ void cstmt_node(Checker *c, uint32_t i)
 
 /* ---- -Wmisleading-indentation --------------------------------------------------- */
 
+/* A token's place: its file, line and byte offset in the line (0-based).  The
+ * display column is computed only where columns are compared (vcol): a
+ * comparison of lines needs no scan of the line. */
 typedef struct {
     SrcFile *f;
-    uint32_t line, vcol;
+    uint32_t line, off;
 } TokPos;
 
-/* The file, line and display column (tabs to multiples of 8) of a token. */
+/* The file, line and offset of a token. */
 static bool tok_pos(Checker *c, uint32_t tok, TokPos *p, bool spell)
 {
     SrcLoc loc = ctok_loc(c, tok);
-    uint32_t col, len, i, dc = 0;
+    uint32_t col;
     if (!spell && tfrom_macro(c, tok) && c->u->toks[tok].exp)
         loc = c->u->toks[tok].exp;      /* the expansion point */
-    const char *text;
     p->f = srcmgr_file_of(c->sm, loc);
     if (!p->f)
         return false;
     srcmgr_linecol(p->f, loc, &p->line, &col);
-    text = srcmgr_line_text(p->f, p->line, &len);
-    if (!text) {
-        p->vcol = col;
-        return true;
-    }
-    for (i = 0; i + 1 < col && i < len; i++) {
+    p->off = col - 1;
+    return true;
+}
+
+/* The display column (tabs to multiples of 8) of byte col (0-based) of a line. */
+static uint32_t line_vcol(const char *text, uint32_t len, uint32_t col)
+{
+    uint32_t i, dc = 0;
+    for (i = 0; i < col && i < len; i++) {
         unsigned char ch = (unsigned char)text[i];
         if (ch == '\t')
             dc = (dc + 8) & ~7u;
         else if ((ch & 0xC0) != 0x80)
             dc++;
     }
-    p->vcol = dc + 1;
-    return true;
+    return dc + 1;
 }
 
+/* The display column of a place. */
+static uint32_t vcol(const TokPos *p)
+{
+    uint32_t len;
+    const char *text = srcmgr_line_text(p->f, p->line, &len);
+    return text ? line_vcol(text, len, p->off) : p->off + 1;
+}
 
 static bool tok_is_p(const Checker *c, uint32_t tok, Punct p)
 {
@@ -400,20 +411,6 @@ static bool tok_is_kw(const Checker *c, uint32_t tok, int kw)
 {
     const Tok *t = &c->u->toks[tok].t;
     return t->kind == TK_IDENT && (ident_by_id(c->in, t->aux)->ckw & 0xFF) == kw;
-}
-
-/* The display column (tabs to multiples of 8) of byte col (0-based) of a line. */
-static uint32_t line_vcol(const char *text, uint32_t len, uint32_t col)
-{
-    uint32_t i, dc = 0;
-    for (i = 0; i < col && i < len; i++) {
-        unsigned char ch = (unsigned char)text[i];
-        if (ch == '	')
-            dc = (dc + 8) & ~7u;
-        else if ((ch & 0xC0) != 0x80)
-            dc++;
-    }
-    return dc + 1;
 }
 
 /* What lies in the source between the end of token `last` and the start of
@@ -465,7 +462,7 @@ static int gap_scan(Checker *c, uint32_t last, uint32_t n, TokPos *at)
                 found = true;
                 at->f = f;
                 at->line = L;
-                at->vcol = line_vcol(text, len, i);
+                at->off = i;
             }
         }
     }
@@ -501,7 +498,7 @@ static void after_text(Checker *c, uint32_t last, TokPos *at)
             } else if (ch != ' ' && ch != 9 && ch != 13 && ch != 92) {
                 at->f = f;
                 at->line = l;
-                at->vcol = line_vcol(text, len, i);
+                at->off = i;
                 return;
             }
         }
@@ -554,7 +551,8 @@ static void misleading(Checker *c, uint32_t g, uint32_t body, uint32_t last,
     } else if (tok_is_p(c, b, P_SEMI)) {
         /* an empty body: the next statement indented past the guard line */
         /* a following block counts from the guard line's own column */
-        if (np.vcol < lp.vcol || (np.vcol == lp.vcol && !tok_is_p(c, n, P_LBRACE)))
+        uint32_t nv = vcol(&np), lv = vcol(&lp);
+        if (nv < lv || (nv == lv && !tok_is_p(c, n, P_LBRACE)))
             return;
         if (gp.line != bp.line) {
             /* a ';' alone on its line is the body, indented as one; text
@@ -563,12 +561,15 @@ static void misleading(Checker *c, uint32_t g, uint32_t body, uint32_t last,
             const char *tx2 = srcmgr_line_text(bp.f, bp.line, &tl2);
             for (k2 = 0; tx2 && k2 < tl2 && (tx2[k2] == ' ' || tx2[k2] == 9); k2++)
                 ;
-            if (!tx2 || line_vcol(tx2, tl2, k2) == bp.vcol)
+            if (!tx2 || line_vcol(tx2, tl2, k2) == vcol(&bp))
                 return;
         }
-    } else if (!(bp.vcol == np.vcol && bp.vcol > lp.vcol) ||
-               (bp.vcol == gp.vcol && strcmp(kw, "else")))  /* body under the guard itself */
-        return;
+    } else {
+        uint32_t bv = vcol(&bp);
+        if (!(bv == vcol(&np) && bv > vcol(&lp)) ||
+            (bv == vcol(&gp) && strcmp(kw, "else")))  /* body under the guard itself */
+            return;
+    }
     d = cwarn_d(c, DL_WARNING, ctok_loc(c, g), DW_MISLEADING_INDENTATION,
                 "this '%s' clause does not guard...", kw);
     cnote(c, d, ctok_loc(c, n), "...this statement, but the latter is "
