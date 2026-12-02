@@ -2764,15 +2764,17 @@ static uint32_t unit_height(const Checker *c, uint32_t root)
     uint32_t f = cfirst(c, root), i, r, *h = xcalloc(root - f + 1, sizeof *h);
     for (i = f; i <= root; i++) {
         uint32_t k = i, m = 0;
+        bool blk = ntag(c, i) == N_COMPOUND;
         while (k > cfirst(c, i)) {          /* i's kids, last first */
             k--;
-            if (h[k - f] > m)
-                m = h[k - f];
+            /* a block directly inside a block is a level: bare braces nest with nothing else counting them */
+            if (h[k - f] + (blk && ntag(c, k) == N_COMPOUND) > m)
+                m = h[k - f] + (blk && ntag(c, k) == N_COMPOUND);
             k = cfirst(c, k);
         }
-        /* lowering strips parentheses, and a block's braces are not a level of nesting of their own (C11 5.2.4.1: 127
-         * nested blocks); a compound statement costs a frame, but nested blocks crash only near 10500 */
-        h[i - f] = m + (ntag(c, i) != N_PAREN && ntag(c, i) != N_COMPOUND);
+        /* lowering strips parentheses, and the braces of an if's or a loop's block are not a level of their own (C11
+         * 5.2.4.1: 127 nested blocks): the statement holding them counts it */
+        h[i - f] = m + (ntag(c, i) != N_PAREN && !blk);
     }
     r = h[root - f];
     free(h);

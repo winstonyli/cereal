@@ -1120,7 +1120,8 @@ if command -v z3 >/dev/null 2>&1; then   # the prover's term DAG and solver pipe
     # plain, 4000-5000 under ASan's larger frames, 2026-12-02).
     # asg (alternating widths, so each level adds an implicit cast) is the deepest per level: it crashed --dump-asm at
     # height ~660 without the limit (2026-12-02); block counts one level per nesting (the if; the compound statement is
-    # not counted, d1), so 200 nested blocks, past the standard's 127, must not refuse.
+    # not counted, d1), so 200 nested blocks, past the standard's 127, must not refuse.  bare nests braces alone: a block
+    # directly in a block counts (without that, 11000 levels crashed every pass, 2026-12-02).
     deep() {                # deep <shape> <levels>: one function whose tree is about <levels> deep
         printf 'int f(int j)\n{\n'
         case $1 in
@@ -1129,11 +1130,12 @@ if command -v z3 >/dev/null 2>&1; then   # the prover's term DAG and solver pipe
         right) printf '    return '; rep $2 '(j + '; printf 'j'; rep $2 ')'; printf ';\n' ;;
         cond) printf '    return '; rep $2 'j ? j : '; printf 'j;\n' ;;
         block) rep $2 'if (j) {\n'; printf 'j++;\n'; rep $2 '}\n'; printf '    return j;\n' ;;
+        bare) rep $2 '{\n'; printf 'j++;\n'; rep $2 '}\n'; printf '    return j;\n' ;;
         esac
         printf '}\n'
     }
-    for sh in left right cond block asg; do
-        low=120; [ $sh = block ] && low=200
+    for sh in left right cond block bare asg; do
+        low=120; case $sh in block|bare) low=200 ;; esac
         for lv in $low 2000; do
             deep $sh $lv >"$TMP/deep.c"
             for m in --prove --dump-asm --dump-cfg; do
