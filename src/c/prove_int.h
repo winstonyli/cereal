@@ -1,5 +1,5 @@
 /* prove_int.h - the shared types and entry points of the --prove obligation generator (prove_state.c: state and
- * helpers; prove_vc.c: the evaluator; prove_run.c: the graph walk and the report). */
+ * helpers; prove_vc.c: the evaluator; prove_call.c: a call; prove_run.c: the graph walk and the report). */
 #ifndef CEREAL_PROVE_INT_H
 #define CEREAL_PROVE_INT_H
 
@@ -137,6 +137,11 @@ PsT spec_term(Ctx *x, St *s, uint32_t spec, const Contract *k);   /* prove_run.c
 PsT cnd(Ctx *x, Val v);
 PsT ptr_isnull(Ctx *x, Val v);   /* prove_state.c */
 Val bv(Ctx *x, Val v);
+PsT zero64(Ctx *x);
+void check(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g);   /* a goal owed at loc, then assumed on the path */
+bool in_object(Ctx *x, Val p);
+Val field_base(Ctx *x, St *s, uint32_t fld, uint32_t *d, uint32_t *off);
+Val prove_call(Ctx *x, St *s, uint32_t n);   /* prove_call.c */
 enum { EF_CALL = 1, EF_STORE = 2, EF_MEM = 4, EF_SX = 8 };   /* EF_SX: a statement expression (not an effect; effects() masks it) */
 unsigned effects(Ctx *x, uint32_t n);   /* the EF_ bits of a subtree: a call, a store, a load through a pointer */
 void unseq(Ctx *x, uint32_t n);          /* refuses a node whose operands include a call and another effect */
