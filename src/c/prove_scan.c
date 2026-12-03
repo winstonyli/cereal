@@ -470,6 +470,31 @@ static void scan_fields(Ctx *x)
 /* The body stores cell i (st_cells order): a loop region starts it fresh. */
 static void mark(Ctx *x, size_t i) { x->cell[i].stored = true; }
 
+static int fa_find(Ctx *x, int al, uint32_t off)
+{
+    size_t i;
+    for (i = 0; al >= 0 && i < x->fa.len; i++)
+        if (x->fa.data[i].al == al && x->fa.data[i].off == off)
+            return (int)(x->sl.len + i);
+    return -1;
+}
+
+/* The cell (st_cells order) a store to target tg writes, from lookups that never refuse; -1 when it is not known. */
+int store_cell(Ctx *x, uint32_t tg)
+{
+    const TNode *t = nd(x->L, tg);
+    uint32_t d, off;
+    const char *why;
+    int k;
+    switch (t->op) {
+    case TO_SYM: return (k = slot_of(x, t->sym, false)) >= 0 ? k : pslot_of(x, t->sym, false);
+    case TO_REG: return (k = slot_of(x, (uint32_t)t->val, true)) >= 0 ? k : pslot_of(x, (uint32_t)t->val, true);
+    case TO_DEREF: return fa_find(x, ptr_root(x, tg), 0);
+    case TO_FIELD: return field_chain(x, tg, &d, &off, &why) ? fa_find(x, chain_alloc(x, d), off) : -1;
+    default: return -1;
+    }
+}
+
 /* Finds the parameters and locals, and which allocations are stored to.  A symbol outside the subset is noted and skipped, so
  * the refusal lists every one; the run ends after the scan.  A contract inherited from a prototype is scanned too: a parameter
  * only it names still gets its slot or allocation. */
@@ -509,6 +534,7 @@ void scan_syms(Ctx *x)
         const TNode *t = &e->nodes.data[i];
         uint32_t tg, d, off, j;
         const char *why;
+        int op, c;
         unsigned f = t->op == TO_CALL ? EF_CALL : t->op == TO_STORE ? EF_STORE : t->op == TO_STMTEXPR ? EF_SX : 0;
         if (t->op == TO_LOAD && (e->nodes.data[e->kids.data[t->kid0]].op == TO_DEREF || e->nodes.data[e->kids.data[t->kid0]].op == TO_FIELD))
             f |= EF_MEM;
@@ -528,18 +554,16 @@ void scan_syms(Ctx *x)
         if (t->op != TO_STORE)
             continue;
         tg = e->kids.data[t->kid0];
-        if (e->nodes.data[tg].op == TO_SYM) {       /* a slot: only a parameter's (the one slot with an entry term) is read */
-            int k = slot_of(x, e->nodes.data[tg].sym, false);
-            if (k >= 0)
-                mark(x, (size_t)k);
-        } else if (e->nodes.data[tg].op == TO_DEREF)
-            mark(x, x->sl.len + (size_t)farr_of(x, ptr_alloc(x, tg), 0));
-        else if (e->nodes.data[tg].op == TO_FIELD && field_chain(x, tg, &d, &off, &why)) {
-            int al = chain_alloc(x, d);
-            if (al < 0)
+        op = e->nodes.data[tg].op;
+        c = store_cell(x, tg);
+        if (c < 0 && op == TO_DEREF)                /* an unknown target refuses, saying why */
+            farr_of(x, ptr_alloc(x, tg), 0);
+        else if (c < 0 && op == TO_FIELD && field_chain(x, tg, &d, &off, &why)) {
+            if (chain_alloc(x, d) < 0)
                 unsup(x, "a pointer that is not a parameter plus an index");
-            mark(x, x->sl.len + (size_t)farr_of(x, al, off));
-        }
+            farr_of(x, chain_alloc(x, d), off);
+        } else if (c >= 0 && (op == TO_DEREF || op == TO_FIELD || (op == TO_SYM && !x->sl.data[c].ptr)))      /* a slot: only a parameter's (the one slot with an entry term) is read */
+            mark(x, (size_t)c);
     }
     if (x->hascall) {               /* a call may store to any of them: a loop region starts them havoced */
         for (i = 0; i < x->fa.len; i++)

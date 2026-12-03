@@ -1,7 +1,15 @@
-two_calls: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
-call_and_field: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
-nested: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
-store_index: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
+two_calls: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+two_calls: 0 proved, 0 not proved, 0 unsupported
+call_and_field: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+call_and_field: 0 proved, 0 not proved, 0 unsupported
+nested: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+nested: 0 proved, 0 not proved, 0 unsupported
+store_index: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_unseq.c:11:18  proved                 bounds read a
+  call_unseq.c:11:8  proved                 bounds read a
+  call_unseq.c:11:6  not proved (sat)       bounds write a
+      with $len(a) = 1
+store_index: 2 proved, 1 not proved, 0 unsupported
 local_fine: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
 local_fine: 0 proved, 0 not proved, 0 unsupported
 one_effect_alone: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows

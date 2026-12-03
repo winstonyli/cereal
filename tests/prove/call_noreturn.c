@@ -76,3 +76,11 @@ int local_die(int n)
     int t = die4(n) + 10 / n;
     return t;
 }
+/* dief_pair: needpos may run before dief (6.5.2.2p10), so its requires is owed on the path before the kill (x1 T2). */
+_Noreturn int dief(int);
+#pragma cereal requires n > 0
+int needpos(int n);
+int dief_pair(int n)
+{
+    return dief(n) + needpos(n);
+}

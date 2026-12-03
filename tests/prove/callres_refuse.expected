@@ -1,7 +1,17 @@
 r_discard_void: unsupported: a call with a pointer result
 r_void_arg: unsupported: a call with a pointer result
-r_compare: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
-r_sum: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
+r_compare: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  callres_refuse.c:19:43  proved                 valid pointer for lookup
+  callres_refuse.c:19:57  proved                 valid pointer for lookup2
+r_compare: 2 proved, 0 not proved, 0 unsupported
+r_sum: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  callres_refuse.c:20:52  proved                 valid pointer for lookup
+  callres_refuse.c:20:57  not proved (sat)       bounds read lookup()@20:52
+      with $len(a) = 18446744073709551615, $len(lookup()@20:52) = 0, $len(b) = 18446744073709551615
+  callres_refuse.c:20:67  proved                 valid pointer for lookup
+  callres_refuse.c:20:72  not proved (sat)       bounds read lookup()@20:67
+      with $len(a) = 18446744073709551615, $len(lookup()@20:52) = 18446744073709551615, $len(b) = 18446744073709551615, $len(lookup()@20:67) = 0
+r_sum: 2 proved, 2 not proved, 0 unsupported
 r_compound: unsupported: a pointer that is not a parameter plus an index
 r_memcpy: unsupported: a call with a pointer result
 r_indirect: unsupported: the global, static or function gp

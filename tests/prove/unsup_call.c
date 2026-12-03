@@ -1,4 +1,4 @@
-/* Two calls in one expression are unsequenced: refused (a call is otherwise modelled by its contract). */
+/* Two calls in one expression: each result is fresh, so f(x) - f(x) == 0 does not prove (refused before x1 T2). */
 int f(int);
 int g(int x)
 {

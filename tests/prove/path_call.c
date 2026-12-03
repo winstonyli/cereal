@@ -1,4 +1,4 @@
-/* A path as a call argument: a path beside its own ancestor refuses (the callee assumed them distinct); a callee spec naming a path refuses. */
+/* A path as a call argument: a path beside its own ancestor refuses (the callee assumed them distinct); a callee spec naming a path: see below. */
 struct C { int nn; int *vals; struct C *self; };
 struct A { struct C *a; };
 #pragma cereal requires $len(c) >= 1
@@ -46,4 +46,29 @@ int callee_spec_refused(struct C *c)
 int element_arg(struct C *c)
 {
     return named(c + 1);
+}
+/* A callee requires naming a path is a goal over the caller's own path (looked up through the argument; p3, 2026-12-03); an
+ * ensures naming one still refuses (its function-wide length would be assumed, PARKED). */
+int req_proved(struct C *c)
+{
+#pragma cereal requires $len(c->vals) >= 3
+    return c->vals[0] + named(c);
+}
+int req_unproved(struct C *c)
+{
+#pragma cereal requires $len(c->vals) >= 1
+    return c->vals[0] + named(c);
+}
+int req_rec(struct C *c, int d)
+{
+#pragma cereal requires $len(c->vals) >= 1
+    if (d > 0)
+        return c->vals[0] + req_rec(c, d - 1);
+    return 0;
+}
+#pragma cereal ensures $len(p->vals) == 3
+int ens_named(struct C *p);
+int ens_refused(struct C *c)
+{
+    return c->vals[0] + ens_named(c);
 }

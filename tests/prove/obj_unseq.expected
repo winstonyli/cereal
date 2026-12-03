@@ -1,3 +1,5 @@
-call_then_read: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
-read_then_call: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
-exit 1
+call_then_read: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+call_then_read: 0 proved, 0 not proved, 0 unsupported
+read_then_call: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+read_then_call: 0 proved, 0 not proved, 0 unsupported
+exit 0

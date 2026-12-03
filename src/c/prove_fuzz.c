@@ -68,6 +68,7 @@ static PsT gen_bv(Fz *f, unsigned w, int depth)
 /* exact arithmetic over bit-vector readings, as a spec's: small enough (8- and 16-bit leaves) that no product leaves int64 */
 static PsT gen_int(Fz *f, int depth)
 {
+#pragma cereal requires $len(f->ps) >= 1
     Ps *ps = f->ps;
     unsigned r = (unsigned)(rnd(f) % 8);
     if (depth == 0 || r < 3) {

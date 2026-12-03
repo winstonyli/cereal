@@ -1,4 +1,4 @@
-/* Operands of one operation with a call in one and an effect in another are refused. */
+/* Operands of one operation with a call in one and an effect in another translate: a sibling a call may write is poisoned (x1 T2). */
 int f(int);
 int g(int);
 int h(int, int);

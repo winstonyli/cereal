@@ -90,9 +90,12 @@ typedef struct Ctx {
     const Contract *inh;    /* the prototype contract this function inherits: its specs are evaluated in its own pool (T6) */
     const Contract *pool;   /* set while one of them is: a local symbol of that pool means the parameter of the same position here */
     const Val *args;        /* set with pool while a callee's contract is evaluated at a call (T7): its parameters are these values, by position */
+    bool atens;             /* ... and it is the callee's ensures */
     bool hascall;           /* the body has a call: every field array is stored, and unsequenced operands are refused */
     uint8_t *eff;           /* per node of the body: the EF_ bits of its subtree (scan_syms, one forward pass) */
     VEC(Acc) acc;           /* every cell access the evaluator has logged in this function (prove_seq.c) */
+    uint64_t *pois;         /* per node, pnw words: the cells an indeterminately sequenced sibling may write (prove_pois.c); NULL: none */
+    size_t pnw;
     U32Vec psym;            /* this function's parameter symbols by position (SYM_NONE: unnamed) */
     Val ret;
     unsigned proved, bad;       /* the report's counts (in Ctx: prove_func's locals would be clobbered by longjmp) */
@@ -162,5 +165,10 @@ int logacc(Ctx *x, St *s, int cell, PsT idx, bool w);
 void seq_check(Ctx *x, St *s, SrcLoc loc, const uint32_t *lo, const uint32_t *hi, unsigned nops, int own);
 void seq_settle(Ctx *x, uint32_t lo);
 void seq_kill(Ctx *x, St *s, uint32_t lo);
+/* prove_pois.c */
+void seq_mark(Ctx *x);
+PsT seq_pois(Ctx *x, uint32_t n, int c, PsT cur);
+void seq_hide(Ctx *x, St *s, uint32_t n, PsT *keep);
+int store_cell(Ctx *x, uint32_t tg);     /* prove_scan.c */
 
 #endif

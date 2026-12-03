@@ -1,4 +1,4 @@
-/* A call and a read of the object in one expression: C leaves the order open, so it is refused (L1). */
+/* A call and a read of the object in one expression: C leaves the order open, so the read is poisoned (x1 T2; refused before). */
 struct S { int len; int cap; };
 int f(struct S *s);
 int call_then_read(void)

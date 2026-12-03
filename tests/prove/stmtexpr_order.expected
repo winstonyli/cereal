@@ -1,5 +1,9 @@
 read_in: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
 call_in: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
-plain: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
+plain: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  stmtexpr_order.c:32:27  proved                 valid pointer for clobber
+  stmtexpr_order.c:33:25  not proved (sat)       bounds read a
+      with $len(a) = 64, $len(s) = 18446744073709551615
+plain: 1 proved, 1 not proved, 0 unsupported
 no_effect: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
 exit 1

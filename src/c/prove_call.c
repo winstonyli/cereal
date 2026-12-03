@@ -90,6 +90,7 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
     uint32_t na = t->nkids, j;
     Val *a, *bp, r;
     TypeId *orec;
+    PsT *keep;
     uint32_t *lo, *hi, a0 = ACCN(x);
     bool vd, usable, noret, sg = false, opaque = false;
     int ral;
@@ -180,11 +181,14 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
         if (bp[j].k == V_PTR && x->al.data[bp[j].al].rec && !in_object(x, bp[j]))
             check(x, s, t->loc, fmt_a(x, "valid pointer for %s", name), op2(x, PS_BVULT, bp[j].t, x->al.data[bp[j].al].len));
     }
+    keep = xa(x, (x->fa.len ? x->fa.len : 1) * sizeof *keep);
+    seq_hide(x, s, n, keep);        /* the contract sees fresh arrays where a sibling may store before or after the body (prove_pois.c) */
     if (usable)
         for (i = 0; i < k->req.len; i++) {
             x->args = a;
             check(x, s, t->loc, fmt_a(x, "requires of %s", name), spec_term(x, s, k->req.data[i], k));
         }
+    seq_hide(x, s, n, keep);
     if (usable && !noret)       /* a noreturn callee's ensures never holds after it: nothing follows, and a sibling may run before it */
         for (i = 0; i < k->ens.len; i++)
             ens_goals(x, s, t->loc, name, k, k->ens.data[i], a);
@@ -206,10 +210,14 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
     if (usable && !noret) {
         Val save = x->ret;
         x->ret = r;
+        seq_hide(x, s, n, keep);        /* the havoced arrays stay free of what the ensures says of a poisoned one */
+        x->atens = true;
         for (i = 0; i < k->ens.len; i++) {
             x->args = a;
             push_hy(s, spec_term(x, s, k->ens.data[i], k));
         }
+        x->atens = false;
+        seq_hide(x, s, n, keep);
         x->ret = save;
     }
     if (noret && logacc(x, s, CELL_KILL, 0, false) < 0)      /* the path ends at the full expression's end (seq_kill): a sibling may run first */

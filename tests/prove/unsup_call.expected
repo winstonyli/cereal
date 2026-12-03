@@ -1,2 +1,4 @@
-g: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
+g: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  unsup_call.c:5:1  not proved (sat)       ensures
+g: 0 proved, 1 not proved, 0 unsupported
 exit 1

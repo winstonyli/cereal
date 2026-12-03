@@ -170,14 +170,14 @@ static SrcLoc spec_loc(Ctx *x, uint32_t spec, const Contract *k)
 
 /* The initialiser of a struct or array local: `elem +off value` kids (a `load` of another object or a `str` stand alone), whether or
  * not the local is read.  An integer value is evaluated, its goals owed, and discarded (the object's contents stay free); any other
- * value is skipped, or refused when it has a call, a store or a read through a pointer (a goal it would owe).  The kids are unsequenced, as the operands of one operation. */
+ * value is skipped, or refused when it has a call, a store or a read through a pointer (a goal it would owe).  The kids run in any
+ * order (6.7.9p23): what one may write is poisoned in the others (prove_pois.c). */
 static void init_kids(Ctx *x, St *s, uint32_t n)
 {
     Cfg *L = x->L;
     uint32_t j, a0 = ACCN(x);
     unsigned w;
     bool sg;
-    unseq(x, n);
     for (j = 0; j < nd(L, n)->nkids; j++) {
         uint32_t k = kid(L, n, j), v = nd(L, k)->op == TO_ELEM ? kid(L, k, 0) : k;
         if (int_ty(x, nd(L, v)->ty, &w, &sg))
@@ -286,6 +286,7 @@ static void guard(Ctx *x, void (*f)(Ctx *, St *, uint32_t), St *s, uint32_t n)
         x->L = L;                  /* a refusal inside a retained spec leaves its pool */
         x->pool = NULL;
         x->args = NULL;
+        x->atens = false;
         x->inspec = false;
         note(x, "%s", x->why);
     } else {
@@ -474,6 +475,7 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
     char nm[48];
     inherit(x);
     scan_syms(x);
+    seq_mark(x);
     for (i = 0; i < x->al.len; i++) {
         Alloc *a = &x->al.data[i];
         snprintf(nm, sizeof nm, "len%zu", i);

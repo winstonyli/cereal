@@ -24,7 +24,7 @@ int call_in(struct S *s, int *a)
     if (t != 0) return a[100];
     return u;
 }
-/* the same operands without a statement expression: refused by the existing check */
+/* the same operands without a statement expression: s->x is poisoned by clobber (x1 T2), so a[100] is not proved */
 int plain(struct S *s, int *a)
 {
 #pragma cereal requires $len(a) >= 4
@@ -33,7 +33,7 @@ int plain(struct S *s, int *a)
     if (t != 0) return a[100];
     return 0;
 }
-/* a callee that touches nothing is still a call: refused like the plain form */
+/* a callee that touches nothing is still a call: refused (the statement-expression check, until x1 T3) */
 int no_effect(struct S *s, int *a)
 {
 #pragma cereal requires $len(a) >= 4

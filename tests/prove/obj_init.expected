@@ -18,5 +18,8 @@ call_in_init: assuming pointer parameters are distinct allocations, calls are mo
 call_in_init: 2 proved, 1 not proved, 0 unsupported
 string_init: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
 string_init: 0 proved, 0 not proved, 0 unsupported
-call_and_read: unsupported: operands of one operation with a call in one and a call, store or load through a pointer in another
+call_and_read: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  obj_init.c:43:24  not proved (sat)       bounds read p
+      with $len(p) = 0
+call_and_read: 0 proved, 1 not proved, 0 unsupported
 exit 1

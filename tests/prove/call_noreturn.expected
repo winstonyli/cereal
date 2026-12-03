@@ -37,4 +37,8 @@ local_die: assuming pointer parameters are distinct allocations, calls are model
   call_noreturn.c:76:26  not proved (sat)       divisor
       with n = 0
 local_die: 0 proved, 1 not proved, 0 unsupported
+dief_pair: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_noreturn.c:85:29  not proved (sat)       requires of needpos
+      with n = 0
+dief_pair: 0 proved, 1 not proved, 0 unsupported
 exit 1

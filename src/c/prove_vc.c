@@ -282,8 +282,8 @@ static Val path_load(Ctx *x, St *s, uint32_t ld)
     const char *why;
     Val p, r;
     int a;
-    if (x->args)
-        return unsup(x, "a pointer field named by a callee's contract");
+    if (x->args && x->atens)        /* a requires is a goal over the caller's own path; an ensures would assume its function-wide length (PARKED) */
+        return unsup(x, "a pointer field named by a callee's ensures");
     if (!field_chain(x, fld, &d, &off, &why))
         return unsup(x, "%s", why);
     p = chain_base(x, s, d);
@@ -345,11 +345,13 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
         int i = slot_of(x, t->sym, false), a;
         if (i >= 0) {
             logacc(x, s, i, 0, false);
-            return mkv(V_BV, s->loc[i], x->sl.data[i].w, x->sl.data[i].sgn);
+            return mkv(V_BV, seq_pois(x, n, i, s->loc[i]), x->sl.data[i].w, x->sl.data[i].sgn);
         }
         if ((a = pslot_of(x, t->sym, false)) >= 0) {
+            Val p = ptr_entry(x, s, a);
             logacc(x, s, a, 0, false);
-            return ptr_entry(x, s, a);
+            p.t = seq_pois(x, n, a, p.t);       /* a poisoned entry: a fresh offset in the same allocation */
+            return p;
         }
         a = alloc_of_sym(x, t->sym);
         if (a >= 0 && !is_ptr(x->c, nd(x->L, n)->ty))
@@ -388,7 +390,7 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
             return unsup(x, "an access of another element type");
         access(x, s, p, nd(x->L, lv)->loc, false);
         seq_check(x, s, nd(x->L, lv)->loc, &lo, &hi, 1, logacc(x, s, (int)x->sl.len + f, p.t, false));
-        return mkv(V_BV, op2(x, PS_SEL, s->mem[f], p.t), a->w, sg);
+        return mkv(V_BV, op2(x, PS_SEL, seq_pois(x, n, (int)x->sl.len + f, s->mem[f]), p.t), a->w, sg);
     } else if (t->op == TO_FIELD) {
         int f;
         uint32_t lo = ACCN(x), hi;
@@ -398,7 +400,7 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
         p = field_access(x, s, lv, &f, false);
         hi = ACCN(x);
         seq_check(x, s, nd(x->L, lv)->loc, &lo, &hi, 1, logacc(x, s, (int)x->sl.len + f, p.t, false));
-        return mkv(V_BV, op2(x, PS_SEL, s->mem[f], p.t), x->fa.data[f].w, x->fa.data[f].sgn);
+        return mkv(V_BV, op2(x, PS_SEL, seq_pois(x, n, (int)x->sl.len + f, s->mem[f]), p.t), x->fa.data[f].w, x->fa.data[f].sgn);
     }
     return unsup(x, "a load of a %s", opn[t->op]);
 }
@@ -421,9 +423,11 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
             return unsup(x, "a pointer assigned a non-pointer (NULL or an integer)");
         if (v.al != x->sl.data[pi].al)
             return unsup(x, "a pointer that is assigned two allocations");
-        if (t->op == TO_SYM)            /* a lowering register is not logged */
-            seq_check(x, s, loc, lo, hi, 2, logacc(x, s, pi, 0, true));
         s->loc[pi] = v.t;
+        if (t->op == TO_SYM) {          /* a lowering register is not logged */
+            seq_check(x, s, loc, lo, hi, 2, logacc(x, s, pi, 0, true));
+            s->loc[pi] = seq_pois(x, n, pi, v.t);       /* a sibling may store after it (prove_pois.c) */
+        }
         return v;
     }
     v = bv(x, v);
@@ -441,7 +445,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
         if (v.w != x->sl.data[i].w)
             return unsup(x, "a store of another width");
         seq_check(x, s, loc, lo, hi, 2, logacc(x, s, i, 0, true));
-        s->loc[i] = v.t;
+        s->loc[i] = seq_pois(x, n, i, v.t);
         return v;
     }
     if (t->op == TO_DEREF) {
@@ -460,7 +464,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
             return unsup(x, "a store of another element width");
         access(x, s, p, nd(x->L, lv)->loc, true);
         seq_check(x, s, loc, lo, hi, 2, logacc(x, s, (int)x->sl.len + f, p.t, true));
-        s->mem[f] = ps_store(&x->ps, s->mem[f], p.t, v.t);
+        s->mem[f] = seq_pois(x, n, (int)x->sl.len + f, ps_store(&x->ps, s->mem[f], p.t, v.t));
         return v;
     }
     if (t->op == TO_FIELD) {
@@ -470,7 +474,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
         if (v.w != x->fa.data[f].w)
             return unsup(x, "a store of another element width");
         seq_check(x, s, loc, lo, hi, 2, logacc(x, s, (int)x->sl.len + f, p.t, true));
-        s->mem[f] = ps_store(&x->ps, s->mem[f], p.t, v.t);
+        s->mem[f] = seq_pois(x, n, (int)x->sl.len + f, ps_store(&x->ps, s->mem[f], p.t, v.t));
         return v;
     }
     return unsup(x, "a store to a %s", opn[t->op]);
@@ -528,8 +532,6 @@ Val ev(Ctx *x, St *s, uint32_t n)
     const TNode *t = nd(L, n);
     unsigned w;
     bool sg;
-    if (x->hascall && !x->inspec)
-        unseq_node(x, n);
     switch (t->op) {
     case TO_CALL: return prove_call(x, s, n);
     case TO_CONST:
@@ -587,13 +589,14 @@ Val ev(Ctx *x, St *s, uint32_t n)
             if (st->op == TO_STORE && lv->op == TO_SYM && (pi = pslot_of(x, lv->sym, false)) >= 0) {      /* a pointer entry: the old value, then the store */
                 Val old = ptr_entry(x, s, pi);
                 logacc(x, s, pi, 0, false);
+                old.t = seq_pois(x, n, pi, old.t);
                 ev(x, s, kid(L, n, 0));
                 return old;
             }
             return unsup(x, "a post-increment of something but a local");
         }
         {
-            Val old = mkv(V_BV, s->loc[i], x->sl.data[i].w, x->sl.data[i].sgn);
+            Val old = mkv(V_BV, seq_pois(x, n, i, s->loc[i]), x->sl.data[i].w, x->sl.data[i].sgn);
             logacc(x, s, i, 0, false);
             ev(x, s, kid(L, n, 0));
             return old;
