@@ -1139,9 +1139,10 @@ if command -v z3 >/dev/null 2>&1; then   # the prover's term DAG and solver pipe
         for lv in $low 2000; do
             deep $sh $lv >"$TMP/deep.c"
             for m in --prove --dump-asm --dump-cfg; do
-                "$CEREAL" check --target=x86_64-linux-gnu $m "$TMP/deep.c" >"$TMP/deep.out" 2>&1 </dev/null
+                timeout 60 "$CEREAL" check --target=x86_64-linux-gnu $m "$TMP/deep.c" >"$TMP/deep.out" 2>&1 </dev/null
                 st=$?
-                if [ $st -ge 128 ]; then bad "deep/$sh/$lv$m: exit $st"
+                if [ $st = 124 ]; then bad "deep/$sh/$lv$m: over 60 s"   # a hang (x1 T1's first asg 120 --prove) fails, not stalls
+                elif [ $st -ge 128 ]; then bad "deep/$sh/$lv$m: exit $st"
                 elif [ $lv = $low ] && grep -q 'nested deeper' "$TMP/deep.out"; then bad "deep/$sh/$lv$m: refused"
                 elif [ $lv = 2000 ] && ! grep -q 'nested deeper' "$TMP/deep.out"; then bad "deep/$sh/$lv$m: not refused"
                 else ok; fi
