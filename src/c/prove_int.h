@@ -1,5 +1,5 @@
 /* prove_int.h - the shared types and entry points of the --prove obligation generator (prove_state.c: state and
- * helpers; prove_vc.c: the evaluator; prove_call.c: a call; prove_run.c: the graph walk and the report). */
+ * helpers; prove_vc.c: the evaluator; prove_call.c: a call; prove_seq.c: unsequenced accesses; prove_run.c: the graph walk and the report). */
 #ifndef CEREAL_PROVE_INT_H
 #define CEREAL_PROVE_INT_H
 
@@ -44,6 +44,14 @@ typedef struct St {
     struct St *next;        /* the states waiting at one block (Ctx.pend) */
 } St;
 
+/* One access of a state cell by code, in Ctx.acc (prove_seq.c): cell is slot i, sl.len + f for field array f, or CELL_KILL for a
+ * noreturn call; idx the index term on a field array, else 0; its guard is the first nhy hypotheses of state st (a state's hy
+ * only grows and every state lives to the function's end, so this is the path condition where it ran, built only when read from
+ * another state); settled: sequenced before what follows its operation (a call's arguments). */
+enum { CELL_KILL = -1 };
+typedef struct Acc { int cell; PsT idx; St *st; uint32_t nhy; bool w, settled; } Acc;
+#define ACCN(x) ((uint32_t)(x)->acc.len)
+
 typedef struct Goal { SrcLoc loc; const char *label; uint32_t region; PsT conj; } Goal;
 typedef struct Region { uint32_t blk; PsT *base; size_t nbase; } Region;
 typedef struct SpecAt { uint32_t cut, node; } SpecAt;
@@ -84,6 +92,7 @@ typedef struct Ctx {
     const Val *args;        /* set with pool while a callee's contract is evaluated at a call (T7): its parameters are these values, by position */
     bool hascall;           /* the body has a call: every field array is stored, and unsequenced operands are refused */
     uint8_t *eff;           /* per node of the body: the EF_ bits of its subtree (scan_syms, one forward pass) */
+    VEC(Acc) acc;           /* every cell access the evaluator has logged in this function (prove_seq.c) */
     U32Vec psym;            /* this function's parameter symbols by position (SYM_NONE: unnamed) */
     Val ret;
     unsigned proved, bad;       /* the report's counts (in Ctx: prove_func's locals would be clobbered by longjmp) */
@@ -96,6 +105,7 @@ void note(Ctx *x, const char *fmt, ...);
 void *xa(Ctx *x, size_t n);
 const char *fmt_a(Ctx *x, const char *fmt, const char *a);
 PsT op2(Ctx *x, int op, PsT a, PsT b);
+PsT and_all(Ctx *x, const PsT *t, size_t n);   /* 0 for none */
 PsT notq(Ctx *x, PsT a);
 PsT andq(Ctx *x, PsT a, PsT b);
 Val mkv(int k, PsT t, unsigned w, bool sgn);
@@ -146,5 +156,11 @@ enum { EF_CALL = 1, EF_STORE = 2, EF_MEM = 4, EF_SX = 8 };   /* EF_SX: a stateme
 unsigned effects(Ctx *x, uint32_t n);   /* the EF_ bits of a subtree: a call, a store, a load through a pointer */
 void unseq(Ctx *x, uint32_t n);          /* refuses a node whose operands include a call and another effect */
 void unseq_node(Ctx *x, uint32_t n);     /* ... when n is an operation with unsequenced operands */
+/* prove_seq.c */
+bool seqon(Ctx *x);
+int logacc(Ctx *x, St *s, int cell, PsT idx, bool w);
+void seq_check(Ctx *x, St *s, SrcLoc loc, const uint32_t *lo, const uint32_t *hi, unsigned nops, int own);
+void seq_settle(Ctx *x, uint32_t lo);
+void seq_kill(Ctx *x, St *s, uint32_t lo);
 
 #endif

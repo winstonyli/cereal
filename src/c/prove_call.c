@@ -90,7 +90,8 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
     uint32_t na = t->nkids, j;
     Val *a, *bp, r;
     TypeId *orec;
-    bool vd, usable, sg = false, opaque = false;
+    uint32_t *lo, *hi, a0 = ACCN(x);
+    bool vd, usable, noret, sg = false, opaque = false;
     int ral;
     unsigned w = 0;
     size_t i;
@@ -114,23 +115,31 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
     a = xa(x, (na ? na : 1) * sizeof *a);
     bp = xa(x, (na ? na : 1) * sizeof *bp);
     orec = xa(x, (na ? na : 1) * sizeof *orec);
+    lo = xa(x, (na ? na : 1) * sizeof *lo);
+    hi = xa(x, (na ? na : 1) * sizeof *hi);
     for (j = 0; j < na; j++) {
         uint32_t fld, d, off;
+        lo[j] = ACCN(x);
         if (opaque_arg(x, kid(x->L, n, j), &fld)) {       /* an interior address: only its base pointer is a value (b1 below) */
             if (is_ptr(x->c, nd(x->L, fld)->ty))
                 return unsup(x, "the address of a pointer field");
             bp[j] = field_base(x, s, fld, &d, &off);
+            hi[j] = ACCN(x);
             orec[j] = rec_of(x, nd(x->L, fld)->ty);
             a[j] = mkv(V_VOID, 0, 0, false);
             opaque = true;
             continue;
         }
         a[j] = ev(x, s, kid(x->L, n, j));
+        hi[j] = ACCN(x);
         if (a[j].k != V_PTR)
             a[j] = bv(x, a[j]);
         bp[j] = a[j];
         orec[j] = a[j].k == V_PTR ? x->al.data[a[j].al].rec : 0;
     }
+    seq_check(x, s, t->loc, lo, hi, na, -1);       /* the arguments are unsequenced, and all before the body (6.5.2.2p10) */
+    seq_settle(x, a0);
+    noret = (csym(x->c, t->sym)->flags & CSF_NORETURN) != 0;
     k = sum_find(x->c, t->sym);
     if (k && (k->unlowerable || k->call_unusable))
         return unsup(x, "a call of a function whose contract does not lower");
@@ -176,7 +185,7 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
             x->args = a;
             check(x, s, t->loc, fmt_a(x, "requires of %s", name), spec_term(x, s, k->req.data[i], k));
         }
-    if (usable)
+    if (usable && !noret)       /* a noreturn callee's ensures never holds after it: nothing follows, and a sibling may run before it */
         for (i = 0; i < k->ens.len; i++)
             ens_goals(x, s, t->loc, name, k, k->ens.data[i], a);
     for (i = 0; i < x->fa.len; i++) {           /* the callee may store to anything it can reach: every field array is fresh */
@@ -194,7 +203,7 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
         if (tkind(x->c, t->ty) == TY_BOOL)
             push_hy(s, op2(x, PS_BVULT, r.t, ps_bvc(&x->ps, w, 2)));
     }
-    if (usable) {
+    if (usable && !noret) {
         Val save = x->ret;
         x->ret = r;
         for (i = 0; i < k->ens.len; i++) {
@@ -203,7 +212,7 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
         }
         x->ret = save;
     }
-    if (csym(x->c, t->sym)->flags & CSF_NORETURN)      /* the path ends here */
+    if (noret && logacc(x, s, CELL_KILL, 0, false) < 0)      /* the path ends at the full expression's end (seq_kill): a sibling may run first */
         push_hy(s, notq(x, ps_true(&x->ps)));
     return r;
 }

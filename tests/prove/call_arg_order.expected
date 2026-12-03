@@ -1,3 +1,6 @@
 ok_args: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
 ok_args: 0 proved, 0 not proved, 0 unsupported
-exit 0
+arg_order: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_arg_order.c:5:32  not proved (sat)       unsequenced access
+arg_order: 0 proved, 1 not proved, 0 unsupported
+exit 1

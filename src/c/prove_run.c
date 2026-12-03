@@ -174,7 +174,7 @@ static SrcLoc spec_loc(Ctx *x, uint32_t spec, const Contract *k)
 static void init_kids(Ctx *x, St *s, uint32_t n)
 {
     Cfg *L = x->L;
-    uint32_t j;
+    uint32_t j, a0 = ACCN(x);
     unsigned w;
     bool sg;
     unseq(x, n);
@@ -185,14 +185,19 @@ static void init_kids(Ctx *x, St *s, uint32_t n)
         else if (effects(x, v))
             unsup(x, "a call, store or read through a pointer in an initializer element that is not an integer");
     }
+    seq_kill(x, s, a0);         /* once for the whole list: its elements are siblings (6.7.9p23) */
 }
 
 static void arrive(Ctx *x, St *s, uint32_t t, uint32_t from);
 static void do_stmt(Ctx *x, St *s, uint32_t n)
 {
     Cfg *L = x->L;
+    uint32_t a0 = ACCN(x);          /* a noreturn call in the full expression ends the path at its end (seq_kill) */
     switch (nd(L, n)->op) {
-    case TO_EXPRSTMT: ev(x, s, kid(L, n, 0)); break;
+    case TO_EXPRSTMT:
+        ev(x, s, kid(L, n, 0));
+        seq_kill(x, s, a0);
+        break;
     case TO_LOCAL: {            /* `T x = e;` stores e; a declaration alone leaves x free */
         int sl, al, pi;
         unsigned iw;
@@ -207,6 +212,7 @@ static void do_stmt(Ctx *x, St *s, uint32_t n)
         if (nd(L, n)->nkids == 1 && (sl >= 0 || al >= 0 || pi >= 0 || int_ty(x, nd(L, kid(L, n, 0))->ty, &iw, &isg) || (effects(x, kid(L, n, 0)) & (EF_CALL | EF_STORE)))) {   /* evaluated for its goals, calls and stores even when nothing reads x (an integer initialiser owes its goals); a bound pointer local's initialiser owes its goals here */
             Val v;
             v = ev(x, s, kid(L, n, 0));
+            seq_kill(x, s, a0);
             if (pi >= 0) {                  /* a pointer entry: the initialiser is a pointer into its allocation, at any offset */
                 if (v.k != V_PTR || v.al != x->sl.data[pi].al)
                     unsup(x, "a pointer local whose initializer is not its allocation");
@@ -233,11 +239,15 @@ static void do_term(Ctx *x, St *s, uint32_t b)
 {
     Cfg *L = x->L;
     const CBlk *B = &L->b.data[b];
+    uint32_t a0 = ACCN(x);          /* as do_stmt: the condition or return value is a full expression */
     switch (B->term) {
     case TK_JMP: arrive(x, s, B->a, b); break;
     case TK_BR: {
-        PsT c = cnd(x, ev(x, s, B->val));
+        Val v = ev(x, s, B->val);
+        PsT c;
         St *s2;
+        seq_kill(x, s, a0);
+        c = cnd(x, v);
         s2 = st_copy(x, s);
         push_hy(s, c);
         push_hy(s2, notq(x, c));
@@ -250,6 +260,7 @@ static void do_term(Ctx *x, St *s, uint32_t b)
         x->ret = mkv(V_BV, 0, 0, false);
         if (B->val != TN)
             x->ret = ev(x, s, B->val);
+        seq_kill(x, s, a0);
         if (x->ret.k == V_PTR && under_obj(x, x->ret.al))
             unsup(x, "the address of a local");
         for (k = 0; k < x->sl.len; k++)     /* an ensures reads a parameter's entry value; the state is dead after the return */
@@ -592,5 +603,5 @@ void prove_func(Cfg *L, const uint32_t *ord, FILE *out)
     vec_free(&x.blobs);
     ps_free(&x.ps);
     vec_free(&x.sl); vec_free(&x.al); vec_free(&x.lb); vec_free(&x.fa); vec_free(&x.inv); vec_free(&x.ens); vec_free(&x.req); vec_free(&x.psym);
-    vec_free(&x.reqt); vec_free(&x.goals); vec_free(&x.regs);
+    vec_free(&x.reqt); vec_free(&x.goals); vec_free(&x.regs); vec_free(&x.acc);
 }

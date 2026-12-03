@@ -56,7 +56,7 @@ PsT op2(Ctx *x, int op, PsT a, PsT b) { return ps_op(&x->ps, op, a, b); }
 PsT notq(Ctx *x, PsT a) { return ps_op(&x->ps, PS_NOT, a, 0); }
 PsT andq(Ctx *x, PsT a, PsT b) { return a ? op2(x, PS_AND, a, b) : b; }
 
-static PsT and_all(Ctx *x, const PsT *t, size_t n)
+PsT and_all(Ctx *x, const PsT *t, size_t n)
 {
     PsT r = 0;
     size_t i;

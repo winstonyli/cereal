@@ -1,4 +1,6 @@
 unseq_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  param_unseq.c:7:18  not proved (sat)       unsequenced access
+      with $len(a) = 2, n = 1
   param_unseq.c:7:13  proved                 bounds read a
-unseq_bad: 1 proved, 0 not proved, 0 unsupported
-exit 0
+unseq_bad: 1 proved, 1 not proved, 0 unsupported
+exit 1

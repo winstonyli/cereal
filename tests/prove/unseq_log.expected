@@ -1,0 +1,63 @@
+st_post: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_log.c:8:6  proved                 bounds write a
+  unseq_log.c:8:12  not proved (sat)       unsequenced access
+      with $len(a) = 1, i = 0
+st_post: 1 proved, 1 not proved, 0 unsupported
+lv_read: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_log.c:15:17  proved                 bounds write a
+  unseq_log.c:15:8  proved                 bounds read a
+  unseq_log.c:15:6  proved                 bounds write a
+  unseq_log.c:15:13  not proved (sat)       unsequenced access
+      with $len(a) = 2
+lv_read: 3 proved, 1 not proved, 0 unsupported
+ld_own: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_log.c:22:18  proved                 bounds write a
+  unseq_log.c:22:15  proved                 bounds read a
+  unseq_log.c:22:15  not proved (sat)       unsequenced access
+      with $len(a) = 18446744073709551615, $len(b) = 18428729675200069630
+  unseq_log.c:22:13  proved                 bounds read b
+ld_own: 3 proved, 1 not proved, 0 unsupported
+post_self: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_log.c:27:7  not proved (sat)       unsequenced access
+post_self: 0 proved, 1 not proved, 0 unsupported
+set_self: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_log.c:33:7  not proved (sat)       unsequenced access
+set_self: 0 proved, 1 not proved, 0 unsupported
+cmp_self: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_log.c:39:7  not proved (sat)       unsequenced access
+cmp_self: 0 proved, 1 not proved, 0 unsupported
+ptr_post: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_log.c:47:12  proved                 bounds read a
+  unseq_log.c:47:19  proved                 bounds read a
+  unseq_log.c:47:17  not proved (sat)       unsequenced access
+      with $len(a) = 2
+ptr_post: 2 proved, 1 not proved, 0 unsupported
+ptr_set: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_log.c:54:13  proved                 bounds read a
+  unseq_log.c:54:30  proved                 bounds read a
+  unseq_log.c:54:17  not proved (sat)       unsequenced access
+      with $len(a) = 2
+ptr_set: 2 proved, 1 not proved, 0 unsupported
+own_write: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_log.c:61:9  proved                 bounds write a
+  unseq_log.c:61:6  proved                 bounds write a
+  unseq_log.c:61:19  proved                 unsequenced access
+own_write: 3 proved, 0 not proved, 0 unsupported
+apart: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_log.c:68:15  proved                 bounds read a
+  unseq_log.c:68:23  proved                 bounds write a
+  unseq_log.c:68:19  proved                 unsequenced access
+  unseq_log.c:68:13  not proved (sat)       bounds read b
+      with $len(a) = 2, $len(b) = 1
+apart: 3 proved, 1 not proved, 0 unsupported
+self_rmw: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_log.c:74:13  proved                 bounds read a
+  unseq_log.c:74:6  proved                 bounds write a
+self_rmw: 2 proved, 0 not proved, 0 unsupported
+sum_reads: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_log.c:82:13  proved                 bounds read a
+  unseq_log.c:82:20  proved                 bounds read a
+  unseq_log.c:82:27  proved                 bounds read a
+sum_reads: 3 proved, 0 not proved, 0 unsupported
+cmp_tmp: unsupported: a pointer that is not a parameter plus an index
+exit 1

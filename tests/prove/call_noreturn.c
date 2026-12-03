@@ -32,11 +32,47 @@ int not_noreturn(int x)
     ret();
     return 0;
 }
-/* KNOWN FALSE PROOF (2026-12-02, PARKED "A noreturn call in an unsequenced operand"): the evaluator assumes false right
- * after die4 returns, but C lets 10 / n run first (6.5.2.2p10), so the divisor goal is owed and fails at n == 0.  This
- * golden flips when the kill is deferred to the end of the full expression (x1, docs/PROVE_UNSEQ_PLAN.md). */
+/* order: C lets 10 / n run before die4 (6.5.2.2p10), so the divisor goal is owed and fails at n == 0: the path ends only at the
+ * end of the full expression (x1 T1, docs/PROVE_UNSEQ_PLAN.md).  Before T1 the evaluator assumed false right after the call
+ * and printed proved. */
 _Noreturn int die4(int);
 int order(int n)
 {
     return die4(n) + 10 / n;
+}
+/* The kill waits for the end of the full expression (x1 T1): nothing follows die4 in ret_die and br_die, so they prove; in
+ * die_ens, init_die and local_die the divisor may run first (6.5.2.2p10, 6.7.9p23), and die5's ensures is not assumed. */
+int ret_die(int n)
+{
+#pragma cereal ensures return == 1
+    return die4(n);
+}
+int br_die(int n)
+{
+#pragma cereal ensures return == 1
+    if (die4(n) > 0) return 1;
+    return 1;
+}
+#pragma cereal ensures return == 1
+_Noreturn int die5(int);
+int die_ens(int n)
+{
+    return die5(n) + 10 / n;
+}
+int join_die(int k, int n)
+{
+    int x = 0;
+    if (k) x = die4(n) + 0;
+    return 10 / n + x;
+}
+struct S2 { int x, y; };
+int init_die(int n)
+{
+    struct S2 s = { die4(n), 10 / n };
+    return s.x;
+}
+int local_die(int n)
+{
+    int t = die4(n) + 10 / n;
+    return t;
 }

@@ -1,7 +1,7 @@
-/* KNOWN FALSE PROOFS (a2, 2026-12-02): an object modified and read unsequenced (C11 6.5p2: undefined behaviour).  The
- * evaluator reads operands left to right, so a proof holds for one of the orders C allows.  Each "proved" bounds read
- * below is wrong; the fix is the non-interference goal (PARKED.md "unsequenced access"), and this golden flips when it
- * lands.  `sequenced` is the honest neighbour: the same store in its own statement. */
+/* An object modified and read unsequenced (C11 6.5p2: undefined behaviour) owes an `unsequenced access` goal, which fails
+ * in mem3, mem4 and loc (x1 T1, docs/PROVE_UNSEQ_PLAN.md).  The evaluator reads operands left to right, so their bounds
+ * reads still prove for that one order; the failed goal is what reports them (until T1 they printed proved alone).
+ * `sequenced` is the honest neighbour: the same store in its own statement. */
 
 /* mem3: a[0] is read and stored unsequenced; with the store first, the index is 2 */
 int mem3(int *a, int *b)

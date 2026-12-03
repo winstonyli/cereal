@@ -343,10 +343,14 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
     }
     if (t->op == TO_SYM) {
         int i = slot_of(x, t->sym, false), a;
-        if (i >= 0)
+        if (i >= 0) {
+            logacc(x, s, i, 0, false);
             return mkv(V_BV, s->loc[i], x->sl.data[i].w, x->sl.data[i].sgn);
-        if ((a = pslot_of(x, t->sym, false)) >= 0)
+        }
+        if ((a = pslot_of(x, t->sym, false)) >= 0) {
+            logacc(x, s, a, 0, false);
             return ptr_entry(x, s, a);
+        }
         a = alloc_of_sym(x, t->sym);
         if (a >= 0 && !is_ptr(x->c, nd(x->L, n)->ty))
             return unsup(x, "a struct or array by value");
@@ -356,11 +360,13 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
             return p;
         }
     } else if (t->op == TO_DEREF) {
+        uint32_t lo = ACCN(x), hi;
         Val p = ev(x, s, kid(x->L, lv, 0));
         const FArr *a;
         const char *why;
         int f, ea;
         bool sg;
+        hi = ACCN(x);
         if (x->inspec)
             return unsup(x, "a load through a pointer in a spec");
         if ((why = qual_why(x, nd(x->L, lv)->ty, false)))
@@ -381,13 +387,17 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
         if (nd(x->L, n)->ty && !ptr_compatible(x, p.al, nd(x->L, n)->ty, &sg))
             return unsup(x, "an access of another element type");
         access(x, s, p, nd(x->L, lv)->loc, false);
+        seq_check(x, s, nd(x->L, lv)->loc, &lo, &hi, 1, logacc(x, s, (int)x->sl.len + f, p.t, false));
         return mkv(V_BV, op2(x, PS_SEL, s->mem[f], p.t), a->w, sg);
     } else if (t->op == TO_FIELD) {
         int f;
+        uint32_t lo = ACCN(x), hi;
         Val p;
         if (is_ptr(x->c, nd(x->L, n)->ty))
             return path_load(x, s, n);
         p = field_access(x, s, lv, &f, false);
+        hi = ACCN(x);
+        seq_check(x, s, nd(x->L, lv)->loc, &lo, &hi, 1, logacc(x, s, (int)x->sl.len + f, p.t, false));
         return mkv(V_BV, op2(x, PS_SEL, s->mem[f], p.t), x->fa.data[f].w, x->fa.data[f].sgn);
     }
     return unsup(x, "a load of a %s", opn[t->op]);
@@ -397,8 +407,13 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
 {
     uint32_t lv = kid(x->L, n, 0);
     const TNode *t = nd(x->L, lv);
-    Val v = ev(x, s, kid(x->L, n, 1));
+    SrcLoc loc = nd(x->L, n)->loc;
+    uint32_t lo[2], hi[2];          /* the operands' accesses: the value's, then the target address's (6.5.16p3: unsequenced) */
+    Val v;
     int pi;
+    lo[0] = ACCN(x);
+    v = ev(x, s, kid(x->L, n, 1));
+    hi[0] = lo[1] = hi[1] = ACCN(x);
     if (x->inspec)
         return unsup(x, "an assignment in a spec");
     if ((t->op == TO_REG || t->op == TO_SYM) && (pi = pslot_of(x, t->op == TO_REG ? (uint32_t)t->val : t->sym, t->op == TO_REG)) >= 0) {      /* a pointer entry: the value must be a pointer into its allocation */
@@ -406,6 +421,8 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
             return unsup(x, "a pointer assigned a non-pointer (NULL or an integer)");
         if (v.al != x->sl.data[pi].al)
             return unsup(x, "a pointer that is assigned two allocations");
+        if (t->op == TO_SYM)            /* a lowering register is not logged */
+            seq_check(x, s, loc, lo, hi, 2, logacc(x, s, pi, 0, true));
         s->loc[pi] = v.t;
         return v;
     }
@@ -423,6 +440,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
             return unsup(x, "an assignment to a parameter or a pointer");
         if (v.w != x->sl.data[i].w)
             return unsup(x, "a store of another width");
+        seq_check(x, s, loc, lo, hi, 2, logacc(x, s, i, 0, true));
         s->loc[i] = v.t;
         return v;
     }
@@ -430,6 +448,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
         Val p = ev(x, s, kid(x->L, lv, 0));
         const char *why = qual_why(x, nd(x->L, lv)->ty, false);
         int f;
+        hi[1] = ACCN(x);
         if (why)
             return unsup(x, "%s", why);
         if (p.k != V_PTR)
@@ -440,14 +459,17 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
         if (v.w != x->fa.data[f].w || (nd(x->L, lv)->ty && !ptr_compatible(x, p.al, nd(x->L, lv)->ty, NULL)))
             return unsup(x, "a store of another element width");
         access(x, s, p, nd(x->L, lv)->loc, true);
+        seq_check(x, s, loc, lo, hi, 2, logacc(x, s, (int)x->sl.len + f, p.t, true));
         s->mem[f] = ps_store(&x->ps, s->mem[f], p.t, v.t);
         return v;
     }
     if (t->op == TO_FIELD) {
         int f;
         Val p = field_access(x, s, lv, &f, true);
+        hi[1] = ACCN(x);
         if (v.w != x->fa.data[f].w)
             return unsup(x, "a store of another element width");
+        seq_check(x, s, loc, lo, hi, 2, logacc(x, s, (int)x->sl.len + f, p.t, true));
         s->mem[f] = ps_store(&x->ps, s->mem[f], p.t, v.t);
         return v;
     }
@@ -486,6 +508,18 @@ void unseq_node(Ctx *x, uint32_t n)
     const TNode *t = nd(x->L, n);
     if (t->nkids > 1 && (t->op == TO_CALL || t->op == TO_BINOP || t->op == TO_CMP || t->op == TO_PTRADD || t->op == TO_STORE))
         unseq(x, n);
+}
+
+/* n's two operands, unsequenced: their values, and the goals their accesses owe (prove_seq.c). */
+static void ev2(Ctx *x, St *s, uint32_t n, Val *a, Val *b)
+{
+    uint32_t lo[2], hi[2];
+    lo[0] = ACCN(x);
+    *a = ev(x, s, kid(x->L, n, 0));
+    hi[0] = lo[1] = ACCN(x);
+    *b = ev(x, s, kid(x->L, n, 1));
+    hi[1] = ACCN(x);
+    seq_check(x, s, nd(x->L, n)->loc, lo, hi, 2, -1);
 }
 
 Val ev(Ctx *x, St *s, uint32_t n)
@@ -552,6 +586,7 @@ Val ev(Ctx *x, St *s, uint32_t n)
             int pi;
             if (st->op == TO_STORE && lv->op == TO_SYM && (pi = pslot_of(x, lv->sym, false)) >= 0) {      /* a pointer entry: the old value, then the store */
                 Val old = ptr_entry(x, s, pi);
+                logacc(x, s, pi, 0, false);
                 ev(x, s, kid(L, n, 0));
                 return old;
             }
@@ -559,6 +594,7 @@ Val ev(Ctx *x, St *s, uint32_t n)
         }
         {
             Val old = mkv(V_BV, s->loc[i], x->sl.data[i].w, x->sl.data[i].sgn);
+            logacc(x, s, i, 0, false);
             ev(x, s, kid(L, n, 0));
             return old;
         }
@@ -628,12 +664,12 @@ Val ev(Ctx *x, St *s, uint32_t n)
             return unsup(x, "the operator %s", punct_spelling[t->pun]);
         if ((sh || dv) && x->inspec)
             return unsup(x, "the operator %s", punct_spelling[t->pun]);
-        a = ev(x, s, kid(L, n, 0));
-        b = ev(x, s, kid(L, n, 1));
+        ev2(x, s, n, &a, &b);
         return sh ? ev_shift(x, s, t, a, b) : dv ? ev_div(x, s, t, a, b) : ev_arith(x, t->pun, a, b, t->ty);
     }
     case TO_CMP: {
-        Val a = ev(x, s, kid(L, n, 0)), b = ev(x, s, kid(L, n, 1));
+        Val a, b;
+        ev2(x, s, n, &a, &b);
         if (a.k == V_PTR && b.k == V_PTR && (t->pun == P_EQEQ || t->pun == P_NE)) {
             PsT e;
             if (a.al == b.al)
@@ -659,7 +695,9 @@ Val ev(Ctx *x, St *s, uint32_t n)
         return boolv(x, t->ty, op2(x, t->op == TO_LOGAND ? PS_AND : PS_OR, a, b));
     }
     case TO_PTRADD: {
-        Val p = ev(x, s, kid(L, n, 0)), i = bv(x, ev(x, s, kid(L, n, 1)));
+        Val p, i;
+        ev2(x, s, n, &p, &i);
+        i = bv(x, i);
         if (p.k != V_PTR)
             return unsup(x, "pointer arithmetic on a non-parameter");
         if ((uint64_t)t->val != x->al.data[p.al].elem_bytes)

@@ -12,6 +12,29 @@ not_noreturn: assuming pointer parameters are distinct allocations, calls are mo
       with x = 0
 not_noreturn: 0 proved, 1 not proved, 0 unsupported
 order: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
-  call_noreturn.c:41:25  proved                 divisor
-order: 1 proved, 0 not proved, 0 unsupported
+  call_noreturn.c:41:25  not proved (sat)       divisor
+      with n = 0
+order: 0 proved, 1 not proved, 0 unsupported
+ret_die: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_noreturn.c:47:1  proved                 ensures
+ret_die: 1 proved, 0 not proved, 0 unsupported
+br_die: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_noreturn.c:52:1  proved                 ensures
+br_die: 1 proved, 0 not proved, 0 unsupported
+die_ens: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  call_noreturn.c:60:25  not proved (sat)       divisor
+      with n = 0
+die_ens: 0 proved, 1 not proved, 0 unsupported
+join_die: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_noreturn.c:66:15  not proved (sat)       divisor
+      with k = 0, n = 0
+join_die: 0 proved, 1 not proved, 0 unsupported
+init_die: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_noreturn.c:71:33  not proved (sat)       divisor
+      with n = 0
+init_die: 0 proved, 1 not proved, 0 unsupported
+local_die: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_noreturn.c:76:26  not proved (sat)       divisor
+      with n = 0
+local_die: 0 proved, 1 not proved, 0 unsupported
 exit 1
