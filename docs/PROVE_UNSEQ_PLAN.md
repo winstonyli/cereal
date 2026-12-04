@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 ---
 # Unsequenced access in --prove (x1) Implementation Plan
 
@@ -11,7 +11,7 @@ status: active
 
 **Tech Stack:** C11, `src/c/tcfg.c` (lowering), `src/c/prove_*.c`, z3 via `prove_smt.c`, goldens in `tests/prove`.
 
-**Spec:** `PARKED.md` "Unsequenced access in `--prove`" (decided x1, 2026-12-02) and its spike `docs/decisions/2026-12-02-x1-unseq-spike.diff`; PARKED "A noreturn call in an unsequenced operand" (k1); C11 6.5p2, 6.5.16p3, 6.5.2.2p10, 6.7.9p23.
+**Spec:** `PARKED.md` "Unsequenced access in `--prove`" (decided x1, 2026-12-02) and its spike `docs/decisions/2026-12-02-x1-unseq-spike.diff`; PARKED "A noreturn call in an unsequenced operand" (k1); C11 6.5p2, 6.5.16p3, 6.5.2.2p10, 6.7.9p23. (Both rows deleted at T4; the rules as built are `docs/PROVE_OBLIGATIONS_DESIGN.md` §3.)
 
 **Baseline:** the spike owes no unsequenced goal in the 204-file corpus at no time cost (`2026-12-02-x1-corpus`).
 
@@ -86,6 +86,8 @@ status: active
 - [ ] Commit `prove: unsequenced accesses and poison through the lowering's registers; coarse refusal deleted (x1 T3)`.
 
 ### Task 4: Docs, corpus, gate
+
+**As built (2026-12-03).** Corpus `2026-12-03-x1-t4-corpus` (204 files, bab5e18 against 9e4c5d2, both rebuilt and run side by side): 0 `unsequenced access` goals owed; no translated function, reaching function, proved goal or fully proved function lost; functions translated 803 -> 1052 (+249, unique names, against the plan's ~268), reaching a goal 639 -> 866, proved goals 1614 -> 2939, fully proved 291 -> 331. Refusals gone: "a call in a function with a conditional expression value" (1529 lines) and "operands of one operation with a call" (236); the functions they held now meet later refusals (switch, pointer assigned NULL, variadic call, `&`). Wall time 841 -> 932 s (+10.8%), with the new build doing the added functions' work; on the 43 files whose output is identical, `2026-12-03-x1-t4-time` (two alternating passes, same CPUs) gave 3.09/3.13 s -> 3.22/3.21 s (+3%). Docs review (3 Sonnet lenses: accuracy, stale text, cut-only) found 6 inaccuracies in the first §3 draft (goal list incomplete, which goals are assumed, one goal per operation, the store rule, which siblings poison, the noreturn deferral's scope) and 4 stale hits; all fixed. Gate `2026-12-03-x1-t4-gate`: run and san 2685 passed, 0 failed, san findings 0, globals 34 all allowed, verify differ dg 2 / c-c++-common 1 / cpp 0, callgrind 3 806 625 889 (+0.01% against 3 806 244 434).
 
 - [ ] `docs/PROVE_OBLIGATIONS_DESIGN.md` §3: rewrite "This is all of t1's code-side goals; no other UB class gets a goal" as the list of goal kinds with `unsequenced access` (goals after a failed one on its path read vacuously proved), and a paragraph on the poison rule and the deferred kill, both assuming distinct pointer parameters (§10). `PARKED.md`: delete the x1 row and the noreturn row. Grep all of `docs/` except `status: done` plans and `docs/decisions/` (known hits: `PROVE_CALLS_FIELDS_PLAN.md`, active; `PROVE_POINTEE_PLAN.md`, draft; `PROVER_DESIGN.md`'s interpreter line stays), `src/` and `tests/` comments for `unseq`, `EF_SX`, `hasreg`, "unsequenced operand", "indeterminately sequenced", "may read late" and the two deleted refusal texts, and fix each hit (among them `null_field.c` above `operand_cond`, `prove_state.c`'s "an unsequenced operand may read late", `init_kids`' comment). Front matter `status: done`.
 - [ ] Corpus (`~/x1corp.sh` pattern, through `run.ps1`) against `2026-12-02-x1-corpus`'s base: expected 0 `unsequenced access` goals owed (the spike's baseline) or each listed; no translated function lost; translated functions up by roughly the functions `unseq` alone refused (268 in `x1-norf`'s 87 files; prototype: 223 of 364 translate, an upper bound); fully proved not down except functions that lose a goal to a poisoned read or a newly owed goal, each listed; time within 10%.

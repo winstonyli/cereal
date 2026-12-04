@@ -44,7 +44,7 @@ int local_object(int *a)
 /* a call result may be null; one variable per call site */
 int call_result(struct S *s) { struct N *p = lookup(s); if (p) return 1; return 0; }
 int call_not(struct S *s) { return !lookup(s); }
-/* a ?: value and a call in the function, a nullness read in another statement: translated (no integer array makes the unseq guard fire) */
+/* a ?: value and a call in the function, a nullness read in another statement: translated (the call is no sibling of the read) */
 int cond_and_call(struct N *l, int c)
 {
     int r = c ? 1 : 2;
