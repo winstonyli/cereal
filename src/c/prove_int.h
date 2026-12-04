@@ -98,6 +98,7 @@ typedef struct Ctx {
     U32Vec *racc;           /* per lowering register: (root, acc index) pairs of the accesses the roots feeding it logged (prove_seq.c) */
     uint8_t *rwalked;       /* per node: a root feeding a register that was walked before (its racc pairs are replaced) */
     uint32_t curblk;        /* the block run_block is running */
+    uint8_t *live;          /* per node: one the walk evaluates (mark_block over the placed blocks; seq_mark marks only these) */
     uint64_t *pois;         /* per node, pnw words: the cells an indeterminately sequenced sibling may write (prove_pois.c); NULL: none */
     size_t pnw;
     U32Vec psym;            /* this function's parameter symbols by position (SYM_NONE: unnamed) */
@@ -151,6 +152,7 @@ St *merge(Ctx *x, St *list);
 Val ev(Ctx *x, St *s, uint32_t n);
 PsT spec_expr_term(Ctx *x, St *s, uint32_t expr, const Contract *k);   /* prove_run.c */
 PsT spec_term(Ctx *x, St *s, uint32_t spec, const Contract *k);   /* prove_run.c */
+void mark_block(Ctx *x, uint8_t *in, uint32_t b);   /* prove_run.c: the nodes the walk evaluates in block b */
 PsT cnd(Ctx *x, Val v);
 PsT ptr_isnull(Ctx *x, Val v);   /* prove_state.c */
 Val bv(Ctx *x, Val v);

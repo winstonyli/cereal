@@ -303,6 +303,17 @@ static void mark_tree(Ctx *x, uint8_t *in, uint32_t n)
         mark_tree(x, in, kid(x->L, n, j));
 }
 
+/* Marks in the nodes the walk evaluates in block b: its statements' trees and its terminator's value (do_stmt, do_term). */
+void mark_block(Ctx *x, uint8_t *in, uint32_t b)
+{
+    const CBlk *B = &x->L->b.data[b];
+    size_t k;
+    for (k = 0; k < B->st.len; k++)
+        mark_tree(x, in, B->st.data[k]);
+    if (B->term != TK_NONE && B->term != TK_JMP)
+        mark_tree(x, in, B->val);
+}
+
 /* Whether a declaration of local object a (its `T x = ...;`) is among the nodes in: any of them, since an initializer with control
  * flow makes the lowering clone the declaration and leave the first one dead (p1 probe round 4, `obj_clone`). */
 static bool obj_in(Ctx *x, const uint8_t *in, int a)
@@ -326,7 +337,7 @@ static bool obj_in(Ctx *x, const uint8_t *in, int a)
 static void stale_carried(Ctx *x, St *s)
 {
     uint8_t *in = NULL;
-    size_t i, b, k;
+    size_t i, b;
     for (i = 0; i < x->sl.len; i++) {
         int a;
         if (!x->sl.data[i].ptr)
@@ -337,15 +348,9 @@ static void stale_carried(Ctx *x, St *s)
             for (c = 0; c < x->nblk; c++) {
                 if (!x->cut[c])
                     continue;
-                for (b = 0; b < x->nblk; b++) {
-                    const CBlk *B = &x->L->b.data[b];
-                    if (!x->body[c * x->nblk + b])
-                        continue;
-                    for (k = 0; k < B->st.len; k++)
-                        mark_tree(x, in, B->st.data[k]);
-                    if (B->term != TK_NONE && B->term != TK_JMP)
-                        mark_tree(x, in, B->val);
-                }
+                for (b = 0; b < x->nblk; b++)
+                    if (x->body[c * x->nblk + b])
+                        mark_block(x, in, (uint32_t)b);
             }
         }
         for (a = x->sl.data[i].al; a >= 0; a = x->al.data[a].parent) {

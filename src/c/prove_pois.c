@@ -93,7 +93,7 @@ static void from_kids(Ctx *x, const Roots *R, uint32_t n, Wd *dst, const Wd *src
  * operation with unsequenced operands marks every other operand with an operand's cw (sub: it reaches each node under the
  * operand) and the calls under each operand with the others' w (cm: a call's contract), and each initializer list marks every
  * other element with an element's w; the marks are pushed down parents first.  A register load stands for the roots that fill
- * it (T3): its sets are theirs, and a mark on it reaches them. */
+ * it (T3): its sets are theirs, and a mark on it reaches them.  Only the nodes the walk evaluates take part (x->live). */
 void seq_mark(Ctx *x)
 {
     El *e = x->L->e;
@@ -107,18 +107,23 @@ void seq_mark(Ctx *x)
     R.rs = xa(x, (R.nreg + 1) * sizeof *R.rs);
     cur = xa(x, (R.nreg + 1) * sizeof *cur);
     R.rr = xa(x, (nn ? nn : 1) * sizeof *R.rr);
+    x->live = xa(x, nn ? nn : 1);   /* only the nodes the walk evaluates: a dead one (a construct the lowering rebuilt) would mark the
+                                     * live kids it shares with nothing that runs */
+    for (q = 0; q < x->L->npl; q++)
+        mark_block(x, x->live, x->ord[q]);
     for (i = 0; i < nn; i++)        /* register r's roots at rr[rs[r] .. rs[r + 1]) */
-        if ((r1 = cfg_root_reg(x->L, (uint32_t)i, &sq)) && r1 <= R.nreg)
+        if (x->live[i] && (r1 = cfg_root_reg(x->L, (uint32_t)i, &sq)) && r1 <= R.nreg)
             R.rs[r1]++;
     for (q = 0; q < R.nreg; q++)
         cur[q + 1] = R.rs[q + 1] += R.rs[q];
     for (i = 0; i < nn; i++)
-        if ((r1 = cfg_root_reg(x->L, (uint32_t)i, &sq)) && r1 <= R.nreg)
+        if (x->live[i] && (r1 = cfg_root_reg(x->L, (uint32_t)i, &sq)) && r1 <= R.nreg)
             R.rr[cur[r1 - 1]++] = (uint32_t)i;
     ord = xa(x, (nn ? nn : 1) * sizeof *ord);
     seen = xa(x, nn ? nn : 1);
     for (i = 0; i < nn; i++)
-        post(x, &R, (uint32_t)i, seen, ord, &no);
+        if (x->live[i])
+            post(x, &R, (uint32_t)i, seen, ord, &no);
     for (p = 0; p < no; p++) {      /* effects() through registers: a load has its roots' (their values': the register store is none) */
         uint32_t n = ord[p], j;
         unsigned f = x->eff[n];
@@ -136,10 +141,10 @@ void seq_mark(Ctx *x)
             }
         x->eff[n] = (uint8_t)f;
     }
-    for (i = 0; i < nn; i++)        /* only a call or an initializer list has indeterminately sequenced siblings */
-        if (e->nodes.data[i].op == TO_CALL || (e->nodes.data[i].op == TO_LOCAL && e->nodes.data[i].nkids > 1))
+    for (p = 0; p < no; p++)        /* only a call or an initializer list has indeterminately sequenced siblings */
+        if (e->nodes.data[ord[p]].op == TO_CALL || (e->nodes.data[ord[p]].op == TO_LOCAL && e->nodes.data[ord[p]].nkids > 1))
             break;
-    if (!nc || i == nn)
+    if (!nc || p == no)
         return;
     w = xa(x, nn * nw * sizeof *w);
     cw = xa(x, nn * nw * sizeof *cw);
@@ -186,7 +191,11 @@ void seq_mark(Ctx *x)
 PsT seq_pois(Ctx *x, uint32_t n, int c, PsT cur)
 {
     char nm[24];
-    if (!x->pois || !seqon(x) || c < 0 || !(x->pois[n * x->pnw + (size_t)c / 64] >> (c % 64) & 1))
+    if (!x->pois || !seqon(x) || c < 0)
+        return cur;
+    if (!x->live[n])                /* guard: seq_mark left this node's marks empty */
+        unsup(x, "internal: poison read at node %u, which seq_mark took as dead", n);
+    if (!(x->pois[n * x->pnw + (size_t)c / 64] >> (c % 64) & 1))
         return cur;
     snprintf(nm, sizeof nm, "z%u", x->nfresh++);
     return (size_t)c < x->sl.len ? ps_var(&x->ps, nm, PS_BV, x->sl.data[c].w) : ps_var(&x->ps, nm, PS_ARR, x->fa.data[(size_t)c - x->sl.len].w);
