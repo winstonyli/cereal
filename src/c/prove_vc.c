@@ -326,6 +326,7 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
     const TNode *t = nd(x->L, lv);
     if (t->op == TO_REG) {
         int i = slot_of(x, (uint32_t)t->val, true);
+        seq_replay(x, s, (uint32_t)t->val);     /* the accesses of the roots that fill it are this operand's (prove_seq.c) */
         if (i < 0) {
             int pi = pslot_of(x, (uint32_t)t->val, true);
             if (pi < 0)
@@ -487,31 +488,6 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
 unsigned effects(Ctx *x, uint32_t n)
 {
     return x->eff[n] & (EF_CALL | EF_STORE | EF_MEM);
-}
-
-/* C leaves the order of a node's operands open.  A node whose operands include a call and, in another operand, a call, a store or a
- * load through a pointer would read memory in an order the evaluator picked: refused.  (A scalar local read beside a call is fine:
- * no call reaches a slot; every read of a local object is a field or element load, which counts as a load through a pointer.)  One
- * effectful operand alone is allowed. */
-void unseq(Ctx *x, uint32_t n)
-{
-    const TNode *t = nd(x->L, n);
-    unsigned calls = 0, any = 0, j;
-    for (j = 0; j < t->nkids; j++) {
-        unsigned f = effects(x, kid(x->L, n, j));
-        calls += (f & EF_CALL) != 0;
-        any += f != 0;
-    }
-    if (calls && any > 1)
-        unsup(x, "operands of one operation with a call in one and a call, store or load through a pointer in another");
-}
-
-/* unseq for a node whose operands are unsequenced: the operands of a call, an arithmetic or comparison operator, a pointer addition, a store. */
-void unseq_node(Ctx *x, uint32_t n)
-{
-    const TNode *t = nd(x->L, n);
-    if (t->nkids > 1 && (t->op == TO_CALL || t->op == TO_BINOP || t->op == TO_CMP || t->op == TO_PTRADD || t->op == TO_STORE))
-        unseq(x, n);
 }
 
 /* n's two operands, unsequenced: their values, and the goals their accesses owe (prove_seq.c). */

@@ -47,9 +47,10 @@ typedef struct St {
 /* One access of a state cell by code, in Ctx.acc (prove_seq.c): cell is slot i, sl.len + f for field array f, or CELL_KILL for a
  * noreturn call; idx the index term on a field array, else 0; its guard is the first nhy hypotheses of state st (a state's hy
  * only grows and every state lives to the function's end, so this is the path condition where it ran, built only when read from
- * another state); settled: sequenced before what follows its operation (a call's arguments). */
+ * another state); settled: sequenced before what follows its operation (a call's arguments); rgn, blk: the region and block it was
+ * logged in; orig: the entry it copies (a register's replay, T3), itself if none. */
 enum { CELL_KILL = -1 };
-typedef struct Acc { int cell; PsT idx; St *st; uint32_t nhy; bool w, settled; } Acc;
+typedef struct Acc { int cell; PsT idx; St *st; uint32_t nhy, rgn, blk, orig; bool w, settled; } Acc;
 #define ACCN(x) ((uint32_t)(x)->acc.len)
 
 typedef struct Goal { SrcLoc loc; const char *label; uint32_t region; PsT conj; } Goal;
@@ -91,9 +92,11 @@ typedef struct Ctx {
     const Contract *pool;   /* set while one of them is: a local symbol of that pool means the parameter of the same position here */
     const Val *args;        /* set with pool while a callee's contract is evaluated at a call (T7): its parameters are these values, by position */
     bool atens;             /* ... and it is the callee's ensures */
-    bool hascall;           /* the body has a call: every field array is stored, and unsequenced operands are refused */
+    bool hascall;           /* the body has a call: every field array is stored (a loop region starts them fresh) */
     uint8_t *eff;           /* per node of the body: the EF_ bits of its subtree (scan_syms, one forward pass) */
     VEC(Acc) acc;           /* every cell access the evaluator has logged in this function (prove_seq.c) */
+    U32Vec *racc;           /* per lowering register: (root, acc index) pairs of the accesses the roots feeding it logged (prove_seq.c) */
+    uint32_t curblk;        /* the block run_block is running */
     uint64_t *pois;         /* per node, pnw words: the cells an indeterminately sequenced sibling may write (prove_pois.c); NULL: none */
     size_t pnw;
     U32Vec psym;            /* this function's parameter symbols by position (SYM_NONE: unnamed) */
@@ -155,16 +158,15 @@ void check(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g);   /* a goal owe
 bool in_object(Ctx *x, Val p);
 Val field_base(Ctx *x, St *s, uint32_t fld, uint32_t *d, uint32_t *off);
 Val prove_call(Ctx *x, St *s, uint32_t n);   /* prove_call.c */
-enum { EF_CALL = 1, EF_STORE = 2, EF_MEM = 4, EF_SX = 8 };   /* EF_SX: a statement expression (not an effect; effects() masks it) */
+enum { EF_CALL = 1, EF_STORE = 2, EF_MEM = 4 };
 unsigned effects(Ctx *x, uint32_t n);   /* the EF_ bits of a subtree: a call, a store, a load through a pointer */
-void unseq(Ctx *x, uint32_t n);          /* refuses a node whose operands include a call and another effect */
-void unseq_node(Ctx *x, uint32_t n);     /* ... when n is an operation with unsequenced operands */
 /* prove_seq.c */
 bool seqon(Ctx *x);
 int logacc(Ctx *x, St *s, int cell, PsT idx, bool w);
 void seq_check(Ctx *x, St *s, SrcLoc loc, const uint32_t *lo, const uint32_t *hi, unsigned nops, int own);
 void seq_settle(Ctx *x, uint32_t lo);
-void seq_kill(Ctx *x, St *s, uint32_t lo);
+void seq_end(Ctx *x, St *s, uint32_t root, uint32_t lo);
+void seq_replay(Ctx *x, St *s, uint32_t r);
 /* prove_pois.c */
 void seq_mark(Ctx *x);
 PsT seq_pois(Ctx *x, uint32_t n, int c, PsT cur);

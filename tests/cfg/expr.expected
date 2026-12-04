@@ -453,24 +453,29 @@ B12:
   #58 load #57 int
   br #58 B13 B14
 B13:
-  #134 reg 9 int
+  #134 reg 10 int
   #133 const 1 int
   #135 store #134 #133 int
   #136 exprstmt #135
   jmp B15
 B14:
-  #138 reg 9 int
+  #138 reg 10 int
   #137 const 0 int
   #139 store #138 #137 int
   #140 exprstmt #139
   jmp B15
 B15:
+  #143 reg 9 int
+  #141 reg 10 int
+  #142 load #141 int
+  #144 store #143 #142 int
+  #145 exprstmt #144
   #130 reg 8 int
   #131 load #130 int
-  #141 reg 9 int
-  #142 load #141 int
-  #143 binop + #131 #142 int
-  ret #143
+  #146 reg 9 int
+  #147 load #146 int
+  #148 binop + #131 #147 int
+  ret #148
 cfg: 16 blocks, 0 unreachable
 unit expr.c:35:1 func voids void(int,  int)
 B0:
@@ -538,18 +543,23 @@ B0:
   #0 sym a@42:15 int
   #1 load #0 int
   #2 local t@44:20 #1 int
+  #49 reg 0 int
   #3 sym t@44:20 int
   #4 load #3 int
   #5 sym b@42:22 int
   #6 load #5 int
   #7 binop + #4 #6 int
-  #49 local x@44:9 #7 int
-  #50 reg 0 int
+  #50 store #49 #7 int
+  #51 exprstmt #50
+  #52 reg 0 int
+  #53 load #52 int
+  #54 local x@44:9 #53 int
+  #55 reg 1 int
   #10 sym a@42:15 int
   #11 load #10 int
   #12 call g #11 int
-  #51 store #50 #12 int
-  #52 exprstmt #51
+  #56 store #55 #12 int
+  #57 exprstmt #56
   #13 sym b@42:22 int
   #14 load #13 int
   #15 call g #14 int
@@ -564,42 +574,52 @@ B1:
   #22 exprstmt #21
   jmp B2
 B2:
-  #53 reg 0 int
-  #54 load #53 int
+  #60 reg 2 int
   #24 sym u@45:27 int
   #25 load #24 int
-  #55 binop + #54 #25 int
-  #56 local y@45:9 #55 int
-  #57 reg 1 int
+  #61 store #60 #25 int
+  #62 exprstmt #61
+  #58 reg 1 int
+  #59 load #58 int
+  #63 reg 2 int
+  #64 load #63 int
+  #65 binop + #59 #64 int
+  #66 local y@45:9 #65 int
+  #67 reg 3 int
   #30 sym x@44:9 int
   #31 load #30 int
-  #58 store #57 #31 int
-  #59 exprstmt #58
+  #68 store #67 #31 int
+  #69 exprstmt #68
   #32 sym a@42:15 int
   #33 load #32 int
   br #33 B3 B4
 B3:
-  #62 reg 2 int
+  #72 reg 5 int
   #34 sym b@42:22 int
   #35 load #34 int
-  #63 store #62 #35 int
-  #64 exprstmt #63
+  #73 store #72 #35 int
+  #74 exprstmt #73
+  #77 reg 4 int
+  #75 reg 5 int
+  #76 load #75 int
+  #78 store #77 #76 int
+  #79 exprstmt #78
   jmp B5
 B4:
-  #65 reg 2 int
+  #80 reg 4 int
   #37 const 0 int
-  #66 store #65 #37 int
-  #67 exprstmt #66
+  #81 store #80 #37 int
+  #82 exprstmt #81
   jmp B5
 B5:
   #29 sym x@44:9 int
-  #60 reg 1 int
-  #61 load #60 int
-  #68 reg 2 int
-  #69 load #68 int
-  #70 binop + #61 #69 int
-  #71 store #29 #70 int
-  #72 exprstmt #71
+  #70 reg 3 int
+  #71 load #70 int
+  #83 reg 4 int
+  #84 load #83 int
+  #85 binop + #71 #84 int
+  #86 store #29 #85 int
+  #87 exprstmt #86
   #42 sym x@44:9 int
   #43 load #42 int
   #44 sym y@45:9 int

@@ -1,0 +1,165 @@
+cond_reg: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:20:18  not proved (sat)       unsequenced access
+      with $len(a) = 18446744073642442747, n = 1, c = -1
+  unseq_reg.c:20:13  proved                 bounds read a
+cond_reg: 1 proved, 1 not proved, 0 unsupported
+cond_cond: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:25:18  not proved (sat)       unsequenced access
+      with $len(a) = 18446744073642442747, n = 1
+  unseq_reg.c:25:13  proved                 bounds read a
+cond_cond: 1 proved, 1 not proved, 0 unsupported
+and_first: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:30:18  not proved (sat)       unsequenced access
+      with $len(a) = 2, i = 0, j = 0
+  unseq_reg.c:30:13  proved                 bounds read a
+and_first: 1 proved, 1 not proved, 0 unsupported
+spill: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:35:16  proved                 bounds write a
+  unseq_reg.c:35:33  proved                 bounds read a
+  unseq_reg.c:35:25  not proved (sat)       unsequenced access
+      with $len(a) = 18446744073709551615, $len(b) = 18446744073709551615, c = -1
+  unseq_reg.c:35:13  proved                 bounds read b
+spill: 3 proved, 1 not proved, 0 unsupported
+elvis_reg: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:40:18  not proved (sat)       unsequenced access
+      with $len(a) = 4, n = 1
+  unseq_reg.c:40:13  proved                 bounds read a
+elvis_reg: 1 proved, 1 not proved, 0 unsupported
+comma_reg: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:44:14  not proved (sat)       unsequenced access
+      with c = -1
+comma_reg: 0 proved, 1 not proved, 0 unsupported
+sx_reg: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:48:16  not proved (sat)       unsequenced access
+sx_reg: 0 proved, 1 not proved, 0 unsupported
+arm_self: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:52:7  not proved (sat)       unsequenced access
+      with c = -1
+arm_self: 0 proved, 1 not proved, 0 unsupported
+and_rhs: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:57:7  not proved (sat)       unsequenced access
+      with n = 0, c = -1
+and_rhs: 0 proved, 1 not proved, 0 unsupported
+or_rhs: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:62:7  not proved (sat)       unsequenced access
+      with c = 0
+or_rhs: 0 proved, 1 not proved, 0 unsupported
+and_arm: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:67:7  not proved (sat)       unsequenced access
+      with n = 0, c = -1, d = -1
+and_arm: 0 proved, 1 not proved, 0 unsupported
+and_load: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:73:23  proved                 bounds write a
+  unseq_reg.c:73:13  proved                 bounds read a
+  unseq_reg.c:73:13  not proved (sat)       unsequenced access
+      with $len(a) = 9223372036854775808, c = -1
+and_load: 2 proved, 1 not proved, 0 unsupported
+sx_loop: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:77:14  not proved (sat)       unsequenced access
+sx_loop: 0 proved, 1 not proved, 0 unsupported
+call_reg: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  unseq_reg.c:82:6  proved                 bounds write a
+  unseq_reg.c:83:32  proved                 bounds read a
+  unseq_reg.c:83:13  not proved (sat)       bounds read b
+      with $len(a) = 1, $len(b) = 2, c = -1
+call_reg: 2 proved, 1 not proved, 0 unsupported
+arm_store: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  unseq_reg.c:88:15  proved                 valid pointer for fp0
+  unseq_reg.c:88:15  not proved (sat)       requires of fp0
+      with $len(p) = 18446744073709551615
+arm_store: 1 proved, 1 not proved, 0 unsupported
+init_reg: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:93:22  not proved (sat)       bounds read b
+      with $len(b) = 1, n = 0
+init_reg: 0 proved, 1 not proved, 0 unsupported
+comma_store: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:98:16  not proved (sat)       unsequenced access
+      with c = 0
+comma_store: 0 proved, 1 not proved, 0 unsupported
+comma_call: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  unseq_reg.c:104:15  proved                 valid pointer for fq
+  unseq_reg.c:104:34  not proved (sat)       bounds read b
+      with $len(b) = 10, $len(p) = 18446744073709551615, c = 0
+comma_call: 1 proved, 1 not proved, 0 unsupported
+nr_arm: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  unseq_reg.c:109:35  not proved (sat)       divisor
+      with c = -1, n = 0
+nr_arm: 0 proved, 1 not proved, 0 unsupported
+init_ptr: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:114:21  not proved (sat)       unsequenced access
+      with c = -1
+init_ptr: 0 proved, 1 not proved, 0 unsupported
+init_ptr_mem: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:120:20  proved                 bounds read a
+  unseq_reg.c:120:33  proved                 bounds write a
+  unseq_reg.c:120:24  not proved (sat)       unsequenced access
+      with $len(a) = 2, c = -1
+init_ptr_mem: 2 proved, 1 not proved, 0 unsupported
+cond_reg_off: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:128:18  proved                 unsequenced access
+  unseq_reg.c:128:13  proved                 bounds read a
+cond_reg_off: 2 proved, 0 not proved, 0 unsupported
+cond_seq: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+cond_seq: 0 proved, 0 not proved, 0 unsupported
+and_lhs: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+and_lhs: 0 proved, 0 not proved, 0 unsupported
+and_cond: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+and_cond: 0 proved, 0 not proved, 0 unsupported
+rejoin: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:152:13  proved                 bounds read a
+  unseq_reg.c:152:26  proved                 bounds write a
+  unseq_reg.c:152:17  proved                 unsequenced access
+  unseq_reg.c:152:13  proved                 bounds read a
+  unseq_reg.c:152:26  proved                 bounds write a
+  unseq_reg.c:152:17  proved                 unsequenced access
+rejoin: 6 proved, 0 not proved, 0 unsupported
+elvis_seq: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+elvis_seq: 0 proved, 0 not proved, 0 unsupported
+sx_seq: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+sx_seq: 0 proved, 0 not proved, 0 unsupported
+comma_void: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+comma_void: 0 proved, 0 not proved, 0 unsupported
+sx_ptr: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:173:13  proved                 bounds read a
+sx_ptr: 1 proved, 0 not proved, 0 unsupported
+comma_ptr: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:179:13  proved                 bounds read a
+comma_ptr: 1 proved, 0 not proved, 0 unsupported
+call_reg_off: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  unseq_reg.c:184:6  proved                 bounds write a
+  unseq_reg.c:185:32  proved                 bounds read a
+  unseq_reg.c:185:13  proved                 bounds read b
+call_reg_off: 3 proved, 0 not proved, 0 unsupported
+call_slot: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+call_slot: 0 proved, 0 not proved, 0 unsupported
+elvis_deep: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:195:47  proved                 bounds read a
+elvis_deep: 1 proved, 0 not proved, 0 unsupported
+init_elem: unsupported: a call, store or read through a pointer in an initializer element that is not an integer
+loop_reg: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:212:19  not proved (sat)       bounds read a
+      with $len(a) = 1791830870, n = 328324405, c = -1
+loop_reg: 0 proved, 1 not proved, 0 unsupported
+nr_chain: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  unseq_reg.c:221:38  not proved (sat)       divisor
+      with n = 0
+nr_chain: 0 proved, 1 not proved, 0 unsupported
+wild_loop: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  unseq_reg.c:226:13  proved                 bounds read a
+  unseq_reg.c:226:39  proved                 bounds write a
+  unseq_reg.c:226:17  not proved (sat)       unsequenced access
+      with $len(a) = 2
+wild_loop: 2 proved, 1 not proved, 0 unsupported
+excl_arms: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  unseq_reg.c:231:6  proved                 bounds write a
+  unseq_reg.c:232:45  proved                 bounds read a
+  unseq_reg.c:232:35  not proved (sat)       bounds read b
+      with $len(a) = 1, $len(b) = 2, c = 0
+excl_arms: 2 proved, 1 not proved, 0 unsupported
+clone_call: unsupported: a pointer local whose initializer is not its allocation
+clone_assign: unsupported: a pointer that is assigned two allocations
+clone_direct: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  unseq_reg.c:250:26  not proved (sat)       bounds read lookup()@250:18#2
+      with $len(lookup()@250:18#2) = 0, c = 0
+clone_direct: 0 proved, 1 not proved, 0 unsupported
+exit 1

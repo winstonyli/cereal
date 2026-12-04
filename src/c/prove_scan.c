@@ -502,7 +502,6 @@ void scan_syms(Ctx *x)
 {
     El *e = x->L->e;
     size_t i;
-    bool hasreg = false;
     U32Vec decl = {0};
     x->refs[0] = 0;
     for (i = 0; i < e->nodes.len; i++) {
@@ -535,7 +534,7 @@ void scan_syms(Ctx *x)
         uint32_t tg, d, off, j;
         const char *why;
         int op, c;
-        unsigned f = t->op == TO_CALL ? EF_CALL : t->op == TO_STORE ? EF_STORE : t->op == TO_STMTEXPR ? EF_SX : 0;
+        unsigned f = t->op == TO_CALL ? EF_CALL : t->op == TO_STORE ? EF_STORE : 0;
         if (t->op == TO_LOAD && (e->nodes.data[e->kids.data[t->kid0]].op == TO_DEREF || e->nodes.data[e->kids.data[t->kid0]].op == TO_FIELD))
             f |= EF_MEM;
         for (j = 0; j < t->nkids; j++) {    /* kids precede parents in the node array, so each kid's bits are final */
@@ -549,8 +548,6 @@ void scan_syms(Ctx *x)
         x->eff[i] = (uint8_t)f;
         if (t->op == TO_CALL)
             x->hascall = true;
-        if (t->op == TO_REG)
-            hasreg = true;
         if (t->op != TO_STORE)
             continue;
         tg = e->kids.data[t->kid0];
@@ -565,13 +562,7 @@ void scan_syms(Ctx *x)
         } else if (c >= 0 && (op == TO_DEREF || op == TO_FIELD || (op == TO_SYM && !x->sl.data[c].ptr)))      /* a slot: only a parameter's (the one slot with an entry term) is read */
             mark(x, (size_t)c);
     }
-    if (x->hascall) {               /* a call may store to any of them: a loop region starts them havoced */
+    if (x->hascall)                 /* a call may store to any of them: a loop region starts them havoced */
         for (i = 0; i < x->fa.len; i++)
             mark(x, x->sl.len + i);
-        for (i = 0; i < e->nodes.len; i++)      /* the lowering runs a statement expression's statements ahead of the operation holding it: check the order on the tree as written too */
-            if (x->eff[i] & EF_SX)
-                unseq_node(x, (uint32_t)i);
-    }
-    if (x->hascall && hasreg && x->fa.len)   /* a ?:, && or || splits its operands over blocks, where no operand order can be checked */
-        unsup(x, "a call in a function with a conditional expression value (?:, && or ||) and memory");
 }

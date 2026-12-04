@@ -50,17 +50,31 @@ static uint32_t open_cur(Cfg *L)
     return L->cur;
 }
 
-/* Append statement n to the current block (the index is taken first: open_cur may grow the block vector). */
-static void push_st(Cfg *L, uint32_t n)
+/* Root n (a statement or a terminator's value) feeds register r1 - 1 (0: none); seq: a sequence point follows it before that
+ * register is read.  The prover replays a root's accesses where its register is loaded (prove_seq.c, docs/PROVE_UNSEQ_PLAN.md T3). */
+static void tag(Cfg *L, uint32_t n, uint32_t r1, bool seq)
+{
+    if (!r1 || n == TN)
+        return;
+    while (L->rtag.len <= n)
+        vec_push(&L->rtag, 0);
+    L->rtag.data[n] = r1 << 1 | seq;
+}
+
+/* Append statement n to the current block (the index is taken first: open_cur may grow the block vector); it feeds register r1 - 1. */
+static void push_st(Cfg *L, uint32_t n, uint32_t r1, bool seq)
 {
     uint32_t cb = open_cur(L);
     vec_push(&L->b.data[cb].st, n);
+    tag(L, n, r1, seq);
 }
 
-static void ends(Cfg *L, int term, uint32_t val, uint32_t a, uint32_t b)
+/* The current block ends; its value val, a root, feeds L->creg. */
+static void ends(Cfg *L, int term, uint32_t val, uint32_t a, uint32_t b, bool seq)
 {
     uint32_t cb = open_cur(L);          /* before the address: open_cur may grow the block vector */
     CBlk *k = &L->b.data[cb];
+    tag(L, val, L->creg, seq);
     k->term = (uint8_t)term;
     k->val = val;
     k->a = a;
@@ -76,7 +90,7 @@ static void ends(Cfg *L, int term, uint32_t val, uint32_t a, uint32_t b)
 static void jump(Cfg *L, uint32_t to)
 {
     if (L->cur != TN)
-        ends(L, TK_JMP, TN, to, TN);
+        ends(L, TK_JMP, TN, to, TN, false);
 }
 
 /* Carry on in `to`, a join or an exit, which exists only if an edge led to it
@@ -171,23 +185,24 @@ static uint32_t reg_load(Cfg *L, uint32_t r, TypeId ty, SrcLoc loc)
     return newn(L, TO_LOAD, ty, loc, 0, &k, 1);
 }
 
-/* Statement `exprstmt v` in the current block. */
-static void emit(Cfg *L, uint32_t v)
+/* Statement `exprstmt v` in the current block, a root feeding register r1 - 1. */
+static void emit(Cfg *L, uint32_t v, uint32_t r1, bool seq)
 {
     uint32_t s = newn(L, TO_EXPRSTMT, 0, nd(L, v)->loc, 0, &v, 1);
-    push_st(L, s);
+    push_st(L, s, r1, seq);
     L->adj++;
 }
 
-/* r := v, as a statement the lowering added. */
-static void reg_set(Cfg *L, uint32_t r, TypeId ty, uint32_t v)
+/* r := v, as a statement the lowering added: a root feeding r.  seq: a sequence point follows it before r is read (GNU ?:'s first
+ * operand, a statement expression's value), not for a spill, a comma's right operand or a ?: arm. */
+static void reg_set(Cfg *L, uint32_t r, TypeId ty, uint32_t v, bool seq)
 {
     SrcLoc loc = nd(L, v)->loc;
     uint32_t ka[2], s;
     ka[0] = reg_node(L, r, ty, loc);
     ka[1] = v;
     s = newn(L, TO_STORE, ty, loc, 0, ka, 2);
-    emit(L, s);
+    emit(L, s, r + 1, seq);
 }
 
 /* A value that stays valid across a later split: constants as they are, the
@@ -204,7 +219,7 @@ static uint32_t spill_val(Cfg *L, uint32_t v)
             return v;
     }
     r = L->nreg++;
-    reg_set(L, r, t.ty, v);
+    reg_set(L, r, t.ty, v, false);
     return reg_load(L, r, t.ty, t.loc);
 }
 
@@ -233,7 +248,7 @@ static uint32_t spill_lv(Cfg *L, uint32_t v)
     pt = type_ptr(&L->e->c->tt, t.ty);
     a = newn(L, TO_ADDR, pt, t.loc, 0, &v, 1);
     r = L->nreg++;
-    reg_set(L, r, pt, a);
+    reg_set(L, r, pt, a, false);
     k = reg_load(L, r, pt, t.loc);
     return newn(L, TO_DEREF, t.ty, t.loc, 0, &k, 1);
 }
@@ -278,8 +293,10 @@ static uint32_t rebuild(Cfg *L, uint32_t n)
 }
 
 /* Branch to bt if the value of n is nonzero, else to bf; the current block
- * ends.  && and || become branches, so a condition needs no register. */
-static void lcond(Cfg *L, uint32_t n, uint32_t bt, uint32_t bf)
+ * ends.  && and || become branches, so a condition needs no register.  seq:
+ * a sequence point follows n (a statement's test, the left operand of && or
+ * ||, a ?: condition), the tag of the roots it ends with. */
+static void lcond(Cfg *L, uint32_t n, uint32_t bt, uint32_t bf, bool seq)
 {
     TNode t = *nd(L, n);
     uint32_t m, mb;
@@ -288,107 +305,134 @@ static void lcond(Cfg *L, uint32_t n, uint32_t bt, uint32_t bf)
         case TO_LOGAND: case TO_LOGOR:
             m = newb(L);
             if (t.op == TO_LOGAND)
-                lcond(L, kid(L, n, 0), m, bf);
+                lcond(L, kid(L, n, 0), m, bf, true);
             else
-                lcond(L, kid(L, n, 0), bt, m);
+                lcond(L, kid(L, n, 0), bt, m, true);
             place(L, m);
-            lcond(L, kid(L, n, 1), bt, bf);
+            lcond(L, kid(L, n, 1), bt, bf, seq);
             return;
         case TO_UNOP:
             if (t.pun == P_BANG) {
-                lcond(L, kid(L, n, 0), bf, bt);
+                lcond(L, kid(L, n, 0), bf, bt, seq);
                 return;
             }
             break;
         case TO_COND:
             m = newb(L);
             mb = newb(L);
-            lcond(L, kid(L, n, 0), m, mb);
+            lcond(L, kid(L, n, 0), m, mb, true);
             place(L, m);
-            lcond(L, kid(L, n, 1), bt, bf);
+            lcond(L, kid(L, n, 1), bt, bf, seq);
             place(L, mb);
-            lcond(L, kid(L, n, 2), bt, bf);
+            lcond(L, kid(L, n, 2), bt, bf, seq);
             return;
         default:
             break;
         }
     }
-    ends(L, TK_BR, lx(L, n), bt, bf);
+    ends(L, TK_BR, lx(L, n), bt, bf, seq);
 }
 
 /* The lowered form of expression n: a value (or lvalue) node that is
  * split-free, with whatever had to run first emitted into the current block;
  * TN for a void expression. */
+/* Each case that fills a register it loads lowers its operands with L->creg set to it, so every root they leave feeds the
+ * register (GNU ?: not for its branch on the register: that root would replay the register into itself); a void ?:, comma or
+ * statement expression leaves L->creg as it is. */
 static uint32_t lx(Cfg *L, uint32_t n)
 {
     TNode t;
-    uint32_t r, bj, v, w, j;
+    uint32_t r, bj, v, w, j, save = L->creg;
+    bool isv;
     if (n >= L->n0 || !L->hs[n])
         return n;
     t = *nd(L, n);
+    isv = type_is_void(&L->e->c->tt, t.ty);
     switch (t.op) {
     case TO_LOGAND: case TO_LOGOR: {
         uint32_t bt = newb(L), bf = newb(L);
         bj = newb(L);
         r = L->nreg++;
-        lcond(L, n, bt, bf);
+        L->creg = r + 1;
+        lcond(L, n, bt, bf, false);
         place(L, bt);
-        reg_set(L, r, t.ty, newn(L, TO_CONST, t.ty, t.loc, 1, NULL, 0));
+        reg_set(L, r, t.ty, newn(L, TO_CONST, t.ty, t.loc, 1, NULL, 0), false);
         jump(L, bj);
         place(L, bf);
-        reg_set(L, r, t.ty, newn(L, TO_CONST, t.ty, t.loc, 0, NULL, 0));
+        reg_set(L, r, t.ty, newn(L, TO_CONST, t.ty, t.loc, 0, NULL, 0), false);
         jump(L, bj);
         place(L, bj);
+        L->creg = save;
         return reg_load(L, r, t.ty, t.loc);
     }
     case TO_COND: {
         uint32_t ba = newb(L), bb = newb(L);
-        bool isv = type_is_void(&L->e->c->tt, t.ty);
         bj = newb(L);
         r = L->nreg++;
-        lcond(L, kid(L, n, 0), ba, bb);
+        if (!isv)
+            L->creg = r + 1;
+        lcond(L, kid(L, n, 0), ba, bb, true);
         for (j = 1; j <= 2; j++) {
             place(L, j == 1 ? ba : bb);
             v = lx(L, kid(L, n, j));
             if (isv) {
                 if (v != TN)
-                    emit(L, v);
+                    emit(L, v, L->creg, true);     /* a void value is consumed only past a sequence point */
             } else {
-                reg_set(L, r, t.ty, v);
+                reg_set(L, r, t.ty, v, false);
             }
             jump(L, bj);
         }
         place(L, bj);
+        L->creg = save;
         return isv ? TN : reg_load(L, r, t.ty, t.loc);
     }
     case TO_ELVIS: {
         uint32_t bb = newb(L);
         bj = newb(L);
         r = L->nreg++;
+        L->creg = r + 1;
         v = lx(L, kid(L, n, 0));
-        reg_set(L, r, t.ty, v);
-        ends(L, TK_BR, reg_load(L, r, t.ty, t.loc), bj, bb);
+        reg_set(L, r, t.ty, v, true);
+        L->creg = save;
+        ends(L, TK_BR, reg_load(L, r, t.ty, t.loc), bj, bb, true);
         place(L, bb);
-        reg_set(L, r, t.ty, lx(L, kid(L, n, 1)));
+        L->creg = r + 1;
+        reg_set(L, r, t.ty, lx(L, kid(L, n, 1)), false);
+        L->creg = save;
         jump(L, bj);
         place(L, bj);
         return reg_load(L, r, t.ty, t.loc);
     }
-    case TO_COMMA:
+    case TO_COMMA:                          /* valued: its value goes through a register its left side's root feeds */
+        r = isv ? 0 : L->nreg++;
+        if (!isv)
+            L->creg = r + 1;
         v = lx(L, kid(L, n, 0));
-        if (v != TN) {
-            emit(L, v);                     /* the left side is a statement now */
-        }
-        return lx(L, kid(L, n, 1));
+        if (v != TN)
+            emit(L, v, L->creg, true);     /* the left side is a statement now */
+        w = lx(L, kid(L, n, 1));
+        L->creg = save;
+        if (isv)
+            return w;
+        reg_set(L, r, t.ty, w, false);
+        return reg_load(L, r, t.ty, t.loc);
     case TO_STMTEXPR:
         w = TN;
+        r = isv ? 0 : L->nreg++;
+        if (!isv)
+            L->creg = r + 1;
         for (j = 0; j < t.nkids; j++) {
-            if (j + 1 == t.nkids && !type_is_void(&L->e->c->tt, t.ty))
+            if (j + 1 == t.nkids && !isv)
                 w = lx(L, kid(L, n, j));
             else
                 lower(L, kid(L, n, j));
         }
-        return w;
+        L->creg = save;
+        if (isv)
+            return w;
+        reg_set(L, r, t.ty, w, true);
+        return reg_load(L, r, t.ty, t.loc);
     default:
         return rebuild(L, n);
     }
@@ -416,22 +460,22 @@ static void lower(Cfg *L, uint32_t n)
         }
         if (x != kid(L, n, 0))
             n = clone(L, tv, &x, 1);
-        push_st(L, n);
+        push_st(L, n, L->creg, true);
         break;
     case TO_LOCAL:
         n = rebuild(L, n);
-        push_st(L, n);
+        push_st(L, n, L->creg, true);
         break;
     case TO_DATA: case TO_ASM:
     case TO_SPEC:                           /* a spec: its kid is carried verbatim, never lowered */
-        push_st(L, n);
+        push_st(L, n, L->creg, true);
         break;
     case TO_IF: {
         bool els = t->nkids > 2;
         x = newb(L);                        /* then */
         y = els ? newb(L) : TN;             /* else */
         z = newb(L);                        /* join */
-        lcond(L, kid(L, n, 0), x, els ? y : z);
+        lcond(L, kid(L, n, 0), x, els ? y : z, true);
         place(L, x);
         lower(L, kid(L, n, 1));
         jump(L, z);
@@ -448,7 +492,7 @@ static void lower(Cfg *L, uint32_t n)
         x = newb(L);                        /* body */
         z = newb(L);                        /* exit */
         fall(L, h);
-        lcond(L, kid(L, n, 0), x, z);
+        lcond(L, kid(L, n, 0), x, z, true);
         place(L, x);
         push_tgt(L, z, h, TN);
         lower(L, kid(L, n, 1));
@@ -465,7 +509,7 @@ static void lower(Cfg *L, uint32_t n)
         lower(L, kid(L, n, 0));
         L->tg.len--;
         fall(L, h);
-        lcond(L, kid(L, n, 1), x, z);
+        lcond(L, kid(L, n, 1), x, z, true);
         join(L, z);
         break;
     case TO_FOR: {
@@ -481,7 +525,7 @@ static void lower(Cfg *L, uint32_t n)
         z = newb(L);                        /* exit */
         fall(L, h);
         if (test) {
-            lcond(L, kid(L, n, 1), x, z);
+            lcond(L, kid(L, n, 1), x, z, true);
             place(L, x);
         }
         push_tgt(L, z, y, TN);
@@ -499,7 +543,7 @@ static void lower(Cfg *L, uint32_t n)
         x = newb(L);                        /* exit */
         y = lx(L, kid(L, n, 0));
         sw = open_cur(L);
-        ends(L, TK_SWTCH, y, TN, TN);
+        ends(L, TK_SWTCH, y, TN, TN, true);
         push_tgt(L, x, L->tg.len ? L->tg.data[L->tg.len - 1].cont : TN, sw);
         lower(L, kid(L, n, 1));
         L->tg.len--;
@@ -534,7 +578,7 @@ static void lower(Cfg *L, uint32_t n)
             Tgt *g = &L->tg.data[i];
             uint32_t to = t->op == TO_BREAK ? g->brk : g->cont;
             if (to != TN) {
-                ends(L, TK_JMP, TN, to, TN);
+                ends(L, TK_JMP, TN, to, TN, false);
                 return;
             }
         }
@@ -542,7 +586,7 @@ static void lower(Cfg *L, uint32_t n)
         break;
     }
     case TO_GOTO:
-        ends(L, TK_JMP, TN, lab_blk(L, (uint32_t)t->val), TN);
+        ends(L, TK_JMP, TN, lab_blk(L, (uint32_t)t->val), TN, false);
         break;
     case TO_LABEL:
         x = lab_blk(L, (uint32_t)t->val);
@@ -555,11 +599,11 @@ static void lower(Cfg *L, uint32_t n)
         break;
     case TO_IGOTO:
         x = lx(L, kid(L, n, 0));
-        ends(L, TK_IJMP, x, TN, TN);
+        ends(L, TK_IJMP, x, TN, TN, true);
         break;
     case TO_RETURN:
         x = t->nkids ? lx(L, kid(L, n, 0)) : TN;
-        ends(L, TK_RET, x, TN, TN);
+        ends(L, TK_RET, x, TN, TN, true);
         break;
     default:
         lunsup(L, "statement op %d", t->op);
@@ -984,7 +1028,7 @@ void tast_cfg(El *e, uint32_t root, FILE *out)
     place(&L, newb(&L));                    /* the entry */
     lower(&L, root);
     if (!L.why[0] && L.cur != TN)
-        ends(&L, TK_RET, TN, TN, TN);       /* falling off the end */
+        ends(&L, TK_RET, TN, TN, TN, true);       /* falling off the end */
     for (i = 0; i < L.b.len && !L.why[0]; i++)
         if (L.b.data[i].pos == TN && L.b.data[i].used)
             lunsup(&L, "label never defined");
@@ -1004,6 +1048,7 @@ void tast_cfg(El *e, uint32_t root, FILE *out)
         vec_free(&L.b.data[i].cases);
     }
     free(L.hs);
+    vec_free(&L.rtag);
     vec_free(&L.b);
     vec_free(&L.labs);
     vec_free(&L.tg);

@@ -41,9 +41,19 @@ typedef struct Cfg {
     uint8_t *hs;            /* per original node: control flow hides in its subtree */
     uint32_t n0;            /* the original nodes are 0 .. n0 - 1 */
     uint32_t nreg;          /* registers made so far (reg N, N < nreg) */
+    uint32_t creg;          /* register + 1 of the value being lowered (a root made meanwhile feeds it), 0: none */
+    U32Vec rtag;            /* per node, a root's tag: (register + 1) << 1 | 1 if a sequence point follows it before its consumer; 0: none */
     long adj;               /* statements added (spill stores) less dropped */
     char why[96];
 } Cfg;
+
+/* The register (+ 1) root feeds, 0: none; *seq: a sequence point follows root before the register is read (tcfg.c). */
+static inline uint32_t cfg_root_reg(const Cfg *L, uint32_t root, bool *seq)
+{
+    uint32_t v = root < L->rtag.len ? L->rtag.data[root] : 0;
+    *seq = v & 1;
+    return v >> 1;
+}
 
 
 static inline const TNode *nd(Cfg *L, uint32_t n)

@@ -93,8 +93,8 @@ int two_aliases(struct S *s, int *a)
     if (!q) { if (r) return a[100]; }
     return a[0];
 }
-/* a nullness read inside a lowered ?:, && or || beside a call: the existing unseq guard refuses it (the integer array a counts), and a
- * fresh Bool per query would be sound without it; both are pinned by this being refused or, if the guard goes, not proved */
+/* a nullness read inside a lowered ?:, && or || beside a call: the call may write it, so it is poisoned through the register (x1 T3)
+ * and a[100] is not proved */
 int operand_cond(struct S *l, int *a)
 {
 #pragma cereal requires $len(a) >= 4

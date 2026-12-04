@@ -1,4 +1,5 @@
-/* A ?:, && or || value beside a call, over memory, is refused: its operands are lowered to separate blocks, where no operand order can be checked. */
+/* A ?:, && or || value beside a call, over memory: its operands are lowered to separate blocks, and their accesses join the operand that
+ * loads its register (x1 T3), so a read the call may write is poisoned and the goal that rests on it is not proved. */
 struct S { int x; int y; };
 #pragma cereal ensures return == 0
 int g(struct S *s);

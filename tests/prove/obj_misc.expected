@@ -4,5 +4,6 @@ consts: assuming pointer parameters are distinct allocations; proved provided no
 consts: 0 proved, 0 not proved, 0 unsupported
 goto_alias: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
 goto_alias: 0 proved, 0 not proved, 0 unsupported
-cond_call: unsupported: a call in a function with a conditional expression value (?:, && or ||) and memory
-exit 1
+cond_call: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+cond_call: 0 proved, 0 not proved, 0 unsupported
+exit 0

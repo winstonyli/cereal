@@ -55,8 +55,24 @@ two_aliases: assuming pointer parameters are distinct allocations, struct-pointe
       with $len(a) = 64, $len(s) = 18446744073709551615, $len(s->buf) = 0
   null_field.c:94:13  proved                 bounds read a
 two_aliases: 1 proved, 1 not proved, 0 unsupported
-operand_cond: unsupported: a call in a function with a conditional expression value (?:, && or ||) and memory
-operand_and: unsupported: a call in a function with a conditional expression value (?:, && or ||) and memory
-operand_or: unsupported: a call in a function with a conditional expression value (?:, && or ||) and memory
-cond_then_read: unsupported: a call in a function with a conditional expression value (?:, && or ||) and memory
+operand_cond: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  null_field.c:101:36  proved                 valid pointer for zlz
+  null_field.c:102:36  not proved (sat)       bounds read a
+      with $len(a) = 64, $len(l) = 18446744073709551615, $len(l->buf) = 0
+operand_cond: 1 proved, 1 not proved, 0 unsupported
+operand_and: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  null_field.c:108:35  proved                 valid pointer for zlz
+  null_field.c:109:35  not proved (sat)       bounds read a
+      with $len(a) = 64, $len(l) = 18446744073709551615, $len(l->buf) = 0
+operand_and: 1 proved, 1 not proved, 0 unsupported
+operand_or: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  null_field.c:115:35  proved                 valid pointer for zlz
+  null_field.c:116:35  not proved (sat)       bounds read a
+      with $len(a) = 64, $len(l) = 18446744073709551615, $len(l->buf) = 0
+operand_or: 1 proved, 1 not proved, 0 unsupported
+cond_then_read: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  null_field.c:124:8  proved                 valid pointer for zlz
+  null_field.c:125:26  not proved (sat)       bounds read a
+      with $len(a) = 64, $len(l) = 18446744073709551615, $len(l->buf) = 0, c = 0
+cond_then_read: 1 proved, 1 not proved, 0 unsupported
 exit 1

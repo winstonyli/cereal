@@ -51,16 +51,101 @@ static void others(Ctx *x, uint32_t n, const Wd *src, Wd *dst, size_t nw, Wd *se
     }
 }
 
-/* Fills x->pois: per node, the cells an indeterminately sequenced sibling may write.  w (what a subtree may write: its stores'
+/* The roots the lowering made to fill each register (cfg_root_reg), as lists: register r's are rr[rs[r] .. rs[r + 1]). */
+typedef struct Roots { uint32_t *rs, *rr; uint32_t nreg; } Roots;
+
+/* The register a node n = TO_LOAD(TO_REG r) loads, r + 1; 0 for any other node. */
+static uint32_t loads_reg(Ctx *x, uint32_t n)
+{
+    const TNode *t = nd(x->L, n);
+    if (t->op != TO_LOAD || nd(x->L, kid(x->L, n, 0))->op != TO_REG)
+        return 0;
+    return (uint32_t)nd(x->L, kid(x->L, n, 0))->val + 1;
+}
+
+/* Appends n's subtree to ord in post order, a register load followed by the roots that fill it as if they were its kids (they
+ * nest, so this is acyclic). */
+static void post(Ctx *x, const Roots *R, uint32_t n, uint8_t *seen, uint32_t *ord, size_t *no)
+{
+    uint32_t j, r;
+    if (n == TN || seen[n])
+        return;
+    seen[n] = 1;
+    for (j = 0; j < nd(x->L, n)->nkids; j++)
+        post(x, R, kid(x->L, n, j), seen, ord, no);
+    if ((r = loads_reg(x, n)) && r <= R->nreg)
+        for (j = R->rs[r - 1]; j < R->rs[r]; j++)
+            post(x, R, R->rr[j], seen, ord, no);
+    ord[(*no)++] = n;
+}
+
+/* dst[n] |= src[k] for each kid k of n, and each root of the register n loads. */
+static void from_kids(Ctx *x, const Roots *R, uint32_t n, Wd *dst, const Wd *src, size_t nw, bool down)
+{
+    uint32_t j, r, m = nd(x->L, n)->nkids, nr = (r = loads_reg(x, n)) && r <= R->nreg ? R->rs[r] - R->rs[r - 1] : 0;
+    size_t q;
+    for (j = 0; j < m + nr; j++) {
+        uint32_t k = j < m ? kid(x->L, n, j) : R->rr[R->rs[r - 1] + j - m];
+        if (k != TN)
+            for (q = 0; q < nw; q++) {
+                if (down)
+                    dst[k * nw + q] |= src[n * nw + q];
+                else
+                    dst[n * nw + q] |= src[k * nw + q];
+            }
+    }
+}
+
+/* Over the register graph (the roots that fill a register taken as kids of its load): extends x->eff through register loads, so
+ * an initializer that only loads a register is evaluated when the roots that fill it store or call (T3), then fills x->pois: per
+ * node, the cells an indeterminately sequenced sibling may write.  w (what a subtree may write: its stores'
  * cells, an unknown target meaning every cell, and its calls'), cw (what its calls may write) are built kids first; then each
  * operation with unsequenced operands marks every other operand with an operand's cw (sub: it reaches each node under the
  * operand) and the calls under each operand with the others' w (cm: a call's contract), and each initializer list marks every
- * other element with an element's w; the marks are pushed down parents first. */
+ * other element with an element's w; the marks are pushed down parents first.  A register load stands for the roots that fill
+ * it (T3): its sets are theirs, and a mark on it reaches them. */
 void seq_mark(Ctx *x)
 {
     El *e = x->L->e;
-    size_t nc = x->sl.len + x->fa.len, nw = (nc + 63) / 64, nn = e->nodes.len, i, q;
+    size_t nc = x->sl.len + x->fa.len, nw = (nc + 63) / 64, nn = e->nodes.len, i, q, p, no = 0;
     Wd *w, *cw, *sub, *cm, *t2;
+    uint32_t *ord, *cur, r1;
+    uint8_t *seen;
+    Roots R;
+    bool sq;
+    R.nreg = x->L->nreg;
+    R.rs = xa(x, (R.nreg + 1) * sizeof *R.rs);
+    cur = xa(x, (R.nreg + 1) * sizeof *cur);
+    R.rr = xa(x, (nn ? nn : 1) * sizeof *R.rr);
+    for (i = 0; i < nn; i++)        /* register r's roots at rr[rs[r] .. rs[r + 1]) */
+        if ((r1 = cfg_root_reg(x->L, (uint32_t)i, &sq)) && r1 <= R.nreg)
+            R.rs[r1]++;
+    for (q = 0; q < R.nreg; q++)
+        cur[q + 1] = R.rs[q + 1] += R.rs[q];
+    for (i = 0; i < nn; i++)
+        if ((r1 = cfg_root_reg(x->L, (uint32_t)i, &sq)) && r1 <= R.nreg)
+            R.rr[cur[r1 - 1]++] = (uint32_t)i;
+    ord = xa(x, (nn ? nn : 1) * sizeof *ord);
+    seen = xa(x, nn ? nn : 1);
+    for (i = 0; i < nn; i++)
+        post(x, &R, (uint32_t)i, seen, ord, &no);
+    for (p = 0; p < no; p++) {      /* effects() through registers: a load has its roots' (their values': the register store is none) */
+        uint32_t n = ord[p], j;
+        unsigned f = x->eff[n];
+        for (j = 0; j < e->nodes.data[n].nkids; j++)
+            if (kid(x->L, n, j) != TN)
+                f |= x->eff[kid(x->L, n, j)];
+        if ((r1 = loads_reg(x, n)) && r1 <= R.nreg)
+            for (q = R.rs[r1 - 1]; q < R.rs[r1]; q++) {
+                uint32_t rt = R.rr[q];
+                if (e->nodes.data[rt].op == TO_EXPRSTMT)
+                    rt = kid(x->L, rt, 0);
+                if (e->nodes.data[rt].op == TO_STORE && nd(x->L, kid(x->L, rt, 0))->op == TO_REG)
+                    rt = kid(x->L, rt, 1);
+                f |= x->eff[rt];
+            }
+        x->eff[n] = (uint8_t)f;
+    }
     if (!nc)
         return;
     w = xa(x, nn * nw * sizeof *w);
@@ -68,17 +153,12 @@ void seq_mark(Ctx *x)
     sub = xa(x, nn * nw * sizeof *sub);
     cm = xa(x, nn * nw * sizeof *cm);
     t2 = xa(x, 2 * nw * sizeof *t2);
-    for (i = 0; i < nn; i++) {
-        const TNode *t = &e->nodes.data[i];
-        uint32_t j;
-        for (j = 0; j < t->nkids; j++) {
-            uint32_t k = e->kids.data[t->kid0 + j];
-            if (k != TN)
-                for (q = 0; q < nw; q++) {
-                    w[i * nw + q] |= w[k * nw + q];
-                    cw[i * nw + q] |= cw[k * nw + q];
-                }
-        }
+    for (p = 0; p < no; p++) {      /* kids, and a register's roots, before the node */
+        const TNode *t;
+        i = ord[p];
+        t = &e->nodes.data[i];
+        from_kids(x, &R, (uint32_t)i, w, w, nw, false);
+        from_kids(x, &R, (uint32_t)i, cw, cw, nw, false);
         if (t->op == TO_CALL)
             call_writes(x, (uint32_t)i, cw + i * nw);
         if (t->op == TO_STORE) {
@@ -97,18 +177,11 @@ void seq_mark(Ctx *x)
         } else if (t->op == TO_LOCAL)
             others(x, (uint32_t)i, w, sub, nw, t2, t2 + nw);
     }
-    for (i = nn; i-- > 0;) {
-        const TNode *t = &e->nodes.data[i];
-        uint32_t j;
-        for (j = 0; j < t->nkids; j++) {
-            uint32_t k = e->kids.data[t->kid0 + j];
-            if (k != TN)
-                for (q = 0; q < nw; q++) {
-                    sub[k * nw + q] |= sub[i * nw + q];
-                    cm[k * nw + q] |= cm[i * nw + q];
-                }
-        }
-        if (t->op == TO_CALL)
+    for (p = no; p-- > 0;) {        /* the node before its kids and its register's roots */
+        i = ord[p];
+        from_kids(x, &R, (uint32_t)i, sub, sub, nw, true);
+        from_kids(x, &R, (uint32_t)i, cm, cm, nw, true);
+        if (e->nodes.data[i].op == TO_CALL)
             for (q = 0; q < nw; q++)
                 sub[i * nw + q] |= cm[i * nw + q];
     }

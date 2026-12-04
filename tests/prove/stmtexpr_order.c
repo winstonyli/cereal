@@ -1,5 +1,6 @@
-/* A statement expression's statements run ahead of the operation that holds it, so its reads and its call are not seen as that
- * operation's operands: check the order on the tree as written (base proved the first two reads safe, a[100] is reachable). */
+/* A statement expression's statements run ahead of the operation that holds it; their accesses and marks join the operand that loads
+ * its register (x1 T3), so a read beside a call that may write it is poisoned (base proved the first two reads safe, a[100] is
+ * reachable). */
 struct S { int *buf; int x; };
 int clobber(struct S *s);
 int pure(int k);
@@ -33,7 +34,7 @@ int plain(struct S *s, int *a)
     if (t != 0) return a[100];
     return 0;
 }
-/* a callee that touches nothing is still a call: refused (the statement-expression check, until x1 T3) */
+/* a callee given no pointer writes nothing: u keeps s->x, and a[100] is proved unreachable */
 int no_effect(struct S *s, int *a)
 {
 #pragma cereal requires $len(a) >= 4

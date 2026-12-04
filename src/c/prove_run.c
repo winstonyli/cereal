@@ -175,7 +175,7 @@ static SrcLoc spec_loc(Ctx *x, uint32_t spec, const Contract *k)
 static void init_kids(Ctx *x, St *s, uint32_t n)
 {
     Cfg *L = x->L;
-    uint32_t j, a0 = ACCN(x);
+    uint32_t j;
     unsigned w;
     bool sg;
     for (j = 0; j < nd(L, n)->nkids; j++) {
@@ -185,18 +185,16 @@ static void init_kids(Ctx *x, St *s, uint32_t n)
         else if (effects(x, v))
             unsup(x, "a call, store or read through a pointer in an initializer element that is not an integer");
     }
-    seq_kill(x, s, a0);         /* once for the whole list: its elements are siblings (6.7.9p23) */
 }
 
 static void arrive(Ctx *x, St *s, uint32_t t, uint32_t from);
 static void do_stmt(Ctx *x, St *s, uint32_t n)
 {
     Cfg *L = x->L;
-    uint32_t a0 = ACCN(x);          /* a noreturn call in the full expression ends the path at its end (seq_kill) */
+    uint32_t a0 = ACCN(x);          /* the statement's accesses (seq_end: a noreturn call in a full expression ends the path at its end) */
     switch (nd(L, n)->op) {
     case TO_EXPRSTMT:
         ev(x, s, kid(L, n, 0));
-        seq_kill(x, s, a0);
         break;
     case TO_LOCAL: {            /* `T x = e;` stores e; a declaration alone leaves x free */
         int sl, al, pi;
@@ -212,7 +210,6 @@ static void do_stmt(Ctx *x, St *s, uint32_t n)
         if (nd(L, n)->nkids == 1 && (sl >= 0 || al >= 0 || pi >= 0 || int_ty(x, nd(L, kid(L, n, 0))->ty, &iw, &isg) || (effects(x, kid(L, n, 0)) & (EF_CALL | EF_STORE)))) {   /* evaluated for its goals, calls and stores even when nothing reads x (an integer initialiser owes its goals); a bound pointer local's initialiser owes its goals here */
             Val v;
             v = ev(x, s, kid(L, n, 0));
-            seq_kill(x, s, a0);
             if (pi >= 0) {                  /* a pointer entry: the initialiser is a pointer into its allocation, at any offset */
                 if (v.k != V_PTR || v.al != x->sl.data[pi].al)
                     unsup(x, "a pointer local whose initializer is not its allocation");
@@ -233,6 +230,7 @@ static void do_stmt(Ctx *x, St *s, uint32_t n)
     case TO_SPEC: case TO_NOP: break;
     default: unsup(x, "the statement %s", opn[nd(L, n)->op]);
     }
+    seq_end(x, s, n, a0);       /* an initializer list once: its elements are siblings (6.7.9p23) */
 }
 
 static void do_term(Ctx *x, St *s, uint32_t b)
@@ -246,7 +244,7 @@ static void do_term(Ctx *x, St *s, uint32_t b)
         Val v = ev(x, s, B->val);
         PsT c;
         St *s2;
-        seq_kill(x, s, a0);
+        seq_end(x, s, B->val, a0);
         c = cnd(x, v);
         s2 = st_copy(x, s);
         push_hy(s, c);
@@ -260,7 +258,7 @@ static void do_term(Ctx *x, St *s, uint32_t b)
         x->ret = mkv(V_BV, 0, 0, false);
         if (B->val != TN)
             x->ret = ev(x, s, B->val);
-        seq_kill(x, s, a0);
+        seq_end(x, s, B->val, a0);
         if (x->ret.k == V_PTR && under_obj(x, x->ret.al))
             unsup(x, "the address of a local");
         for (k = 0; k < x->sl.len; k++)     /* an ensures reads a parameter's entry value; the state is dead after the return */
@@ -365,6 +363,7 @@ static void run_block(Ctx *x, St *s, uint32_t b)
 {
     const CBlk *B = &x->L->b.data[b];
     size_t i;
+    x->curblk = b;
     for (i = 0; i < B->st.len; i++)
         guard(x, do_stmt, s, B->st.data[i]);
     guard(x, do_term, s, b);
@@ -476,6 +475,7 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
     inherit(x);
     scan_syms(x);
     seq_mark(x);
+    x->racc = xa(x, (L->nreg ? L->nreg : 1) * sizeof *x->racc);
     for (i = 0; i < x->al.len; i++) {
         Alloc *a = &x->al.data[i];
         snprintf(nm, sizeof nm, "len%zu", i);
@@ -598,6 +598,8 @@ void prove_func(Cfg *L, const uint32_t *ord, FILE *out)
         ++*x.c->opt.tast_bad;
     for (i = 0; i < x.sts.len; i++)
         vec_free(&x.sts.data[i]->hy);
+    for (i = 0; x.racc && i < L->nreg; i++)
+        vec_free(&x.racc[i]);
     vec_free(&x.sts);
     vec_free(&x.base);
     for (i = 0; i < x.blobs.len; i++)

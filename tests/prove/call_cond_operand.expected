@@ -1,7 +1,21 @@
-cond_struct: unsupported: a call in a function with a conditional expression value (?:, && or ||) and memory
-cond_arm: unsupported: a call in a function with a conditional expression value (?:, && or ||) and memory
-cond_and: unsupported: a call in a function with a conditional expression value (?:, && or ||) and memory
+cond_struct: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  call_cond_operand.c:15:32  proved                 valid pointer for g
+  call_cond_operand.c:13:1  not proved (sat)       ensures
+      with $len(s) = 18446744073692774398
+cond_struct: 1 proved, 1 not proved, 0 unsupported
+cond_arm: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_cond_operand.c:21:6  proved                 bounds write a
+  call_cond_operand.c:22:13  proved                 bounds read a
+  call_cond_operand.c:20:1  not proved (sat)       ensures
+      with $len(a) = 18446744073692774399, c = -1
+cond_arm: 2 proved, 1 not proved, 0 unsupported
+cond_and: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_cond_operand.c:27:6  proved                 bounds write a
+  call_cond_operand.c:28:15  proved                 bounds read a
+  call_cond_operand.c:28:13  not proved (sat)       requires of h
+      with $len(a) = 18446744073692774399, c = -1
+cond_and: 2 proved, 1 not proved, 0 unsupported
 no_memory: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
-  call_cond_operand.c:32:1  proved                 ensures
+  call_cond_operand.c:33:1  proved                 ensures
 no_memory: 1 proved, 0 not proved, 0 unsupported
 exit 1
