@@ -476,6 +476,7 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
     scan_syms(x);
     seq_mark(x);
     x->racc = xa(x, (L->nreg ? L->nreg : 1) * sizeof *x->racc);
+    x->rwalked = xa(x, L->e->nodes.len ? L->e->nodes.len : 1);
     for (i = 0; i < x->al.len; i++) {
         Alloc *a = &x->al.data[i];
         snprintf(nm, sizeof nm, "len%zu", i);

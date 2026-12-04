@@ -1,74 +1,85 @@
 stored_read: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
-  call_seq.c:25:6  proved                 bounds write a
-  call_seq.c:26:15  proved                 bounds read a
-  call_seq.c:26:13  not proved (sat)       bounds read b
+  call_seq.c:27:6  proved                 bounds write a
+  call_seq.c:28:15  proved                 bounds read a
+  call_seq.c:28:13  not proved (sat)       bounds read b
       with $len(a) = 1, $len(b) = 2
 stored_read: 2 proved, 1 not proved, 0 unsupported
+disjoint: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_seq.c:35:6  proved                 bounds write b
+  call_seq.c:36:15  proved                 bounds read b
+  call_seq.c:36:13  not proved (sat)       bounds read c
+      with $len(b) = 1, $len(c) = 2
+disjoint: 2 proved, 1 not proved, 0 unsupported
+noptr_call: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_seq.c:41:6  proved                 bounds write a
+  call_seq.c:42:15  proved                 bounds read a
+  call_seq.c:42:13  not proved (sat)       bounds read b
+      with $len(a) = 18446744073709551615, $len(b) = 1
+noptr_call: 2 proved, 1 not proved, 0 unsupported
+escaped: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  call_seq.c:50:13  not proved (sat)       bounds read b
+      with $len(b) = 1
+escaped: 0 proved, 1 not proved, 0 unsupported
 callfirst: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
-  call_seq.c:32:14  proved                 valid pointer for fq
-  call_seq.c:32:21  not proved (sat)       bounds read b
+  call_seq.c:56:14  proved                 valid pointer for fq
+  call_seq.c:56:21  not proved (sat)       bounds read b
       with $len(b) = 10, $len(p) = 18446744073709551615
 callfirst: 1 proved, 1 not proved, 0 unsupported
 spec_pair: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
-  call_seq.c:37:16  proved                 valid pointer for setx
-  call_seq.c:37:26  proved                 valid pointer for getx
-  call_seq.c:37:26  not proved (sat)       requires of getx
+  call_seq.c:61:16  proved                 valid pointer for setx
+  call_seq.c:61:26  proved                 valid pointer for getx
+  call_seq.c:61:26  not proved (sat)       requires of getx
       with $len(p) = 18446744073709551615
 spec_pair: 2 proved, 1 not proved, 0 unsupported
 store_sib: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
-  call_seq.c:42:15  proved                 valid pointer for fp0
-  call_seq.c:42:15  not proved (sat)       requires of fp0
+  call_seq.c:66:15  proved                 valid pointer for fp0
+  call_seq.c:66:15  not proved (sat)       requires of fp0
       with $len(p) = 18446744073709551615
 store_sib: 1 proved, 1 not proved, 0 unsupported
 pre_post: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
-  call_seq.c:49:12  proved                 valid pointer for fq0
-  call_seq.c:49:12  not proved (sat)       requires of fq0
+  call_seq.c:73:12  proved                 valid pointer for fq0
+  call_seq.c:73:12  not proved (sat)       requires of fq0
       with $len(b) = 2, $len(p) = 18446744073709551615
-  call_seq.c:50:13  not proved (sat)       bounds read b
+  call_seq.c:74:13  not proved (sat)       bounds read b
       with $len(b) = 2, $len(p) = 18446744073709551615
 pre_post: 1 proved, 2 not proved, 0 unsupported
 init_slot: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
-  call_seq.c:55:29  not proved (sat)       bounds read b
+  call_seq.c:79:29  not proved (sat)       bounds read b
       with $len(b) = 1, n = 5
 init_slot: 0 proved, 1 not proved, 0 unsupported
 init_ptr: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
-  call_seq.c:62:21  not proved (sat)       bounds read a
+  call_seq.c:86:21  not proved (sat)       bounds read a
       with $len(a) = 1
-  call_seq.c:62:25  proved                 bounds read a
+  call_seq.c:86:25  proved                 bounds read a
 init_ptr: 1 proved, 1 not proved, 0 unsupported
 arg_sib: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
-  call_seq.c:68:15  proved                 bounds read a
-  call_seq.c:68:24  proved                 bounds write a
-  call_seq.c:68:20  not proved (sat)       unsequenced access
+  call_seq.c:92:15  proved                 bounds read a
+  call_seq.c:92:24  proved                 bounds write a
+  call_seq.c:92:20  not proved (sat)       unsequenced access
       with $len(a) = 18446744073692774399
 arg_sib: 2 proved, 1 not proved, 0 unsupported
 unused: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
 unused: 0 proved, 0 not proved, 0 unsupported
 call_idx: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
-  call_seq.c:79:21  proved                 bounds read a
+  call_seq.c:103:21  proved                 bounds read a
 call_idx: 1 proved, 0 not proved, 0 unsupported
-disjoint: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
-  call_seq.c:84:6  proved                 bounds write b
-  call_seq.c:85:15  proved                 bounds read b
-  call_seq.c:85:13  proved                 bounds read c
-disjoint: 3 proved, 0 not proved, 0 unsupported
 read_sib: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
-  call_seq.c:92:11  proved                 valid pointer for fq
-  call_seq.c:93:13  proved                 bounds read b
+  call_seq.c:110:11  proved                 valid pointer for fq
+  call_seq.c:111:13  proved                 bounds read b
 read_sib: 2 proved, 0 not proved, 0 unsupported
 slot_store: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
 slot_store: 0 proved, 0 not proved, 0 unsupported
 idx_call: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
-  call_seq.c:101:13  not proved (sat)       bounds read a
+  call_seq.c:119:13  not proved (sat)       bounds read a
       with $len(a) = 18446744073709551615
 idx_call: 0 proved, 1 not proved, 0 unsupported
 idx_call_st: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
-  call_seq.c:105:6  not proved (sat)       bounds write a
+  call_seq.c:123:6  not proved (sat)       bounds write a
       with $len(a) = 18446744073709551615
 idx_call_st: 0 proved, 1 not proved, 0 unsupported
 store_call: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
-  call_seq.c:111:6  proved                 bounds write a
-  call_seq.c:112:14  proved                 valid pointer for fp
+  call_seq.c:129:6  proved                 bounds write a
+  call_seq.c:130:14  proved                 valid pointer for fp
 store_call: 2 proved, 0 not proved, 0 unsupported
 call_arg: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
 call_arg: 0 proved, 0 not proved, 0 unsupported

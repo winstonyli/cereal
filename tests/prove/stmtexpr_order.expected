@@ -14,6 +14,7 @@ plain: assuming pointer parameters are distinct allocations, struct-pointer para
       with $len(a) = 64, $len(s) = 18446744073709551615
 plain: 1 proved, 1 not proved, 0 unsupported
 no_effect: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
-  stmtexpr_order.c:44:25  proved                 bounds read a
-no_effect: 1 proved, 0 not proved, 0 unsupported
+  stmtexpr_order.c:45:25  not proved (sat)       bounds read a
+      with $len(a) = 64, $len(s) = 18446744073709551615
+no_effect: 0 proved, 1 not proved, 0 unsupported
 exit 1

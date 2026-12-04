@@ -9,23 +9,13 @@ typedef uint64_t Wd;
 
 static void set(Wd *b, size_t c) { b[c / 64] |= (Wd)1 << (c % 64); }
 
-/* The cells call n may write: through each pointer argument, every field array of the allocation it walks from or of a path under
- * it (a call does not re-point a field, so paths are the same allocations after it); one that walks from none, every field array.
- * An integer argument gives the callee nothing to write. */
-static void call_writes(Ctx *x, uint32_t n, Wd *b)
+/* The cells a call may write: every field array, as the state havocs after one (prove_call.c), since the callee may reach any
+ * allocation through an alias it kept or an address stored earlier, not only through its arguments. */
+static void call_writes(Ctx *x, Wd *b)
 {
-    uint32_t j;
     size_t i;
-    for (j = 0; j < nd(x->L, n)->nkids; j++) {
-        uint32_t k = kid(x->L, n, j);
-        int r;
-        if (k == TN || !is_ptr(x->c, nd(x->L, k)->ty))
-            continue;
-        r = ptr_root(x, k);
-        for (i = 0; i < x->fa.len; i++)
-            if (r < 0 || x->fa.data[i].al == r || path_under(x, x->fa.data[i].al, r))
-                set(b, x->sl.len + i);
-    }
+    for (i = 0; i < x->fa.len; i++)
+        set(b, x->sl.len + i);
 }
 
 /* For each kid k of n: dst[k] |= the union of src over the other kids.  A bit only k holds is the one it must not get back. */
@@ -146,7 +136,10 @@ void seq_mark(Ctx *x)
             }
         x->eff[n] = (uint8_t)f;
     }
-    if (!nc)
+    for (i = 0; i < nn; i++)        /* only a call or an initializer list has indeterminately sequenced siblings */
+        if (e->nodes.data[i].op == TO_CALL || (e->nodes.data[i].op == TO_LOCAL && e->nodes.data[i].nkids > 1))
+            break;
+    if (!nc || i == nn)
         return;
     w = xa(x, nn * nw * sizeof *w);
     cw = xa(x, nn * nw * sizeof *cw);
@@ -160,7 +153,7 @@ void seq_mark(Ctx *x)
         from_kids(x, &R, (uint32_t)i, w, w, nw, false);
         from_kids(x, &R, (uint32_t)i, cw, cw, nw, false);
         if (t->op == TO_CALL)
-            call_writes(x, (uint32_t)i, cw + i * nw);
+            call_writes(x, cw + i * nw);
         if (t->op == TO_STORE) {
             int c = store_cell(x, e->kids.data[t->kid0]);
             if (c >= 0)

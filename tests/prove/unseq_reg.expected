@@ -85,19 +85,23 @@ nr_arm: assuming pointer parameters are distinct allocations, calls are modelled
   unseq_reg.c:109:35  not proved (sat)       divisor
       with c = -1, n = 0
 nr_arm: 0 proved, 1 not proved, 0 unsupported
+elvis_kill: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  unseq_reg.c:114:32  not proved (sat)       divisor
+      with n = 0
+elvis_kill: 0 proved, 1 not proved, 0 unsupported
 init_ptr: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
-  unseq_reg.c:114:21  not proved (sat)       unsequenced access
+  unseq_reg.c:119:21  not proved (sat)       unsequenced access
       with c = -1
 init_ptr: 0 proved, 1 not proved, 0 unsupported
 init_ptr_mem: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
-  unseq_reg.c:120:20  proved                 bounds read a
-  unseq_reg.c:120:33  proved                 bounds write a
-  unseq_reg.c:120:24  not proved (sat)       unsequenced access
+  unseq_reg.c:125:20  proved                 bounds read a
+  unseq_reg.c:125:33  proved                 bounds write a
+  unseq_reg.c:125:24  not proved (sat)       unsequenced access
       with $len(a) = 2, c = -1
 init_ptr_mem: 2 proved, 1 not proved, 0 unsupported
 cond_reg_off: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
-  unseq_reg.c:128:18  proved                 unsequenced access
-  unseq_reg.c:128:13  proved                 bounds read a
+  unseq_reg.c:133:18  proved                 unsequenced access
+  unseq_reg.c:133:13  proved                 bounds read a
 cond_reg_off: 2 proved, 0 not proved, 0 unsupported
 cond_seq: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
 cond_seq: 0 proved, 0 not proved, 0 unsupported
@@ -106,12 +110,12 @@ and_lhs: 0 proved, 0 not proved, 0 unsupported
 and_cond: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
 and_cond: 0 proved, 0 not proved, 0 unsupported
 rejoin: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
-  unseq_reg.c:152:13  proved                 bounds read a
-  unseq_reg.c:152:26  proved                 bounds write a
-  unseq_reg.c:152:17  proved                 unsequenced access
-  unseq_reg.c:152:13  proved                 bounds read a
-  unseq_reg.c:152:26  proved                 bounds write a
-  unseq_reg.c:152:17  proved                 unsequenced access
+  unseq_reg.c:157:13  proved                 bounds read a
+  unseq_reg.c:157:26  proved                 bounds write a
+  unseq_reg.c:157:17  proved                 unsequenced access
+  unseq_reg.c:157:13  proved                 bounds read a
+  unseq_reg.c:157:26  proved                 bounds write a
+  unseq_reg.c:157:17  proved                 unsequenced access
 rejoin: 6 proved, 0 not proved, 0 unsupported
 elvis_seq: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
 elvis_seq: 0 proved, 0 not proved, 0 unsupported
@@ -120,46 +124,46 @@ sx_seq: 0 proved, 0 not proved, 0 unsupported
 comma_void: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
 comma_void: 0 proved, 0 not proved, 0 unsupported
 sx_ptr: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
-  unseq_reg.c:173:13  proved                 bounds read a
+  unseq_reg.c:178:13  proved                 bounds read a
 sx_ptr: 1 proved, 0 not proved, 0 unsupported
 comma_ptr: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
-  unseq_reg.c:179:13  proved                 bounds read a
+  unseq_reg.c:184:13  proved                 bounds read a
 comma_ptr: 1 proved, 0 not proved, 0 unsupported
 call_reg_off: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
-  unseq_reg.c:184:6  proved                 bounds write a
-  unseq_reg.c:185:32  proved                 bounds read a
-  unseq_reg.c:185:13  proved                 bounds read b
+  unseq_reg.c:189:6  proved                 bounds write a
+  unseq_reg.c:190:32  proved                 bounds read a
+  unseq_reg.c:190:13  proved                 bounds read b
 call_reg_off: 3 proved, 0 not proved, 0 unsupported
 call_slot: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
 call_slot: 0 proved, 0 not proved, 0 unsupported
 elvis_deep: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
-  unseq_reg.c:195:47  proved                 bounds read a
+  unseq_reg.c:200:47  proved                 bounds read a
 elvis_deep: 1 proved, 0 not proved, 0 unsupported
 init_elem: unsupported: a call, store or read through a pointer in an initializer element that is not an integer
 loop_reg: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
-  unseq_reg.c:212:19  not proved (sat)       bounds read a
+  unseq_reg.c:217:19  not proved (sat)       bounds read a
       with $len(a) = 1791830870, n = 328324405, c = -1
 loop_reg: 0 proved, 1 not proved, 0 unsupported
 nr_chain: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
-  unseq_reg.c:221:38  not proved (sat)       divisor
+  unseq_reg.c:226:38  not proved (sat)       divisor
       with n = 0
 nr_chain: 0 proved, 1 not proved, 0 unsupported
 wild_loop: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
-  unseq_reg.c:226:13  proved                 bounds read a
-  unseq_reg.c:226:39  proved                 bounds write a
-  unseq_reg.c:226:17  not proved (sat)       unsequenced access
+  unseq_reg.c:231:13  proved                 bounds read a
+  unseq_reg.c:231:39  proved                 bounds write a
+  unseq_reg.c:231:17  not proved (sat)       unsequenced access
       with $len(a) = 2
 wild_loop: 2 proved, 1 not proved, 0 unsupported
 excl_arms: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
-  unseq_reg.c:231:6  proved                 bounds write a
-  unseq_reg.c:232:45  proved                 bounds read a
-  unseq_reg.c:232:35  not proved (sat)       bounds read b
+  unseq_reg.c:236:6  proved                 bounds write a
+  unseq_reg.c:237:45  proved                 bounds read a
+  unseq_reg.c:237:35  not proved (sat)       bounds read b
       with $len(a) = 1, $len(b) = 2, c = 0
 excl_arms: 2 proved, 1 not proved, 0 unsupported
 clone_call: unsupported: a pointer local whose initializer is not its allocation
 clone_assign: unsupported: a pointer that is assigned two allocations
 clone_direct: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
-  unseq_reg.c:250:26  not proved (sat)       bounds read lookup()@250:18#2
-      with $len(lookup()@250:18#2) = 0, c = 0
+  unseq_reg.c:255:26  not proved (sat)       bounds read lookup()@255:18#2
+      with $len(lookup()@255:18#2) = 0, c = 0
 clone_direct: 0 proved, 1 not proved, 0 unsupported
 exit 1

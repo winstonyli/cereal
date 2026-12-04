@@ -108,6 +108,11 @@ int nr_arm(int c, int n)
 #pragma cereal requires c != 0
     return (c ? dief(n) : 0) + 10 / n;
 }
+/* a GNU ?: at the top of an operand: a kill in its first operand waits for the root that uses the value, past its branch */
+int elvis_kill(int *a, int n)
+{
+    return (dief(n) ?: 0) + 10 / n;
+}
 /* an initializer that is not an integer and only loads the register: the roots' store makes it evaluated (effects through registers) */
 int init_ptr(int *a, int c, int n)
 {
@@ -214,7 +219,7 @@ int loop_reg(int *a, int c, int n)
 }
 
 /* false alarms, parked (PARKED.md): a write replayed from a loop body is wild (any cell); poison ignores the path condition (the
- * call does not run at c == 0); a noreturn call in a register's chain does not end the path for the chain's later, sequenced part */
+ * call does not run at c == 0); a noreturn call under a split operand does not end the path for what is sequenced after it */
 _Noreturn void die0(void);
 int nr_chain(int n)
 {

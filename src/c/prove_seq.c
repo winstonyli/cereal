@@ -136,12 +136,16 @@ void seq_end(Ctx *x, St *s, uint32_t root, uint32_t lo)
         return;
     }
     v = &x->racc[r - 1];
-    for (i = k = 0; i < v->len; i += 2)
-        if (v->data[i] != root) {
-            v->data[k++] = v->data[i];
-            v->data[k++] = v->data[i + 1];
-        }
-    v->len = k;
+    if (x->rwalked[root]) {         /* only a root walked again (a loop) has pairs to replace: the scan stays off the common path */
+        for (i = k = 0; i < v->len; i += 2)
+            if (v->data[i] != root) {
+                v->data[k++] = v->data[i];
+                v->data[k++] = v->data[i + 1];
+            }
+        v->len = k;
+    }
+    k = (uint32_t)v->len;
+    x->rwalked[root] = 1;
     for (i = lo; i < x->acc.len; i++) {
         Acc *a = &x->acc.data[i];
         if (sq)

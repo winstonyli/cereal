@@ -96,6 +96,7 @@ typedef struct Ctx {
     uint8_t *eff;           /* per node of the body: the EF_ bits of its subtree (scan_syms, one forward pass) */
     VEC(Acc) acc;           /* every cell access the evaluator has logged in this function (prove_seq.c) */
     U32Vec *racc;           /* per lowering register: (root, acc index) pairs of the accesses the roots feeding it logged (prove_seq.c) */
+    uint8_t *rwalked;       /* per node: a root feeding a register that was walked before (its racc pairs are replaced) */
     uint32_t curblk;        /* the block run_block is running */
     uint64_t *pois;         /* per node, pnw words: the cells an indeterminately sequenced sibling may write (prove_pois.c); NULL: none */
     size_t pnw;

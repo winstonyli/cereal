@@ -337,17 +337,19 @@ static void lcond(Cfg *L, uint32_t n, uint32_t bt, uint32_t bf, bool seq)
  * split-free, with whatever had to run first emitted into the current block;
  * TN for a void expression. */
 /* Each case that fills a register it loads lowers its operands with L->creg set to it, so every root they leave feeds the
- * register (GNU ?: not for its branch on the register: that root would replay the register into itself); a void ?:, comma or
- * statement expression leaves L->creg as it is. */
+ * register (GNU ?:'s branch on the register too: its replay of the register into itself keeps each access once); a void ?:, and a
+ * comma or statement expression that is void or whose value is discarded (L->disc), fills none and leaves L->creg as it is. */
 static uint32_t lx(Cfg *L, uint32_t n)
 {
     TNode t;
     uint32_t r, bj, v, w, j, save = L->creg;
-    bool isv;
+    bool isv, nor, disc = L->disc;
+    L->disc = false;
     if (n >= L->n0 || !L->hs[n])
         return n;
     t = *nd(L, n);
     isv = type_is_void(&L->e->c->tt, t.ty);
+    nor = isv || disc;              /* a comma or statement expression with no register: its last operand's value is its own */
     switch (t.op) {
     case TO_LOGAND: case TO_LOGOR: {
         uint32_t bt = newb(L), bf = newb(L);
@@ -394,10 +396,8 @@ static uint32_t lx(Cfg *L, uint32_t n)
         L->creg = r + 1;
         v = lx(L, kid(L, n, 0));
         reg_set(L, r, t.ty, v, true);
-        L->creg = save;
         ends(L, TK_BR, reg_load(L, r, t.ty, t.loc), bj, bb, true);
         place(L, bb);
-        L->creg = r + 1;
         reg_set(L, r, t.ty, lx(L, kid(L, n, 1)), false);
         L->creg = save;
         jump(L, bj);
@@ -405,31 +405,35 @@ static uint32_t lx(Cfg *L, uint32_t n)
         return reg_load(L, r, t.ty, t.loc);
     }
     case TO_COMMA:                          /* valued: its value goes through a register its left side's root feeds */
-        r = isv ? 0 : L->nreg++;
-        if (!isv)
+        r = nor ? 0 : L->nreg++;
+        if (!nor)
             L->creg = r + 1;
+        L->disc = true;                     /* the left side's value is discarded too */
         v = lx(L, kid(L, n, 0));
         if (v != TN)
             emit(L, v, L->creg, true);     /* the left side is a statement now */
+        L->disc = disc;
         w = lx(L, kid(L, n, 1));
         L->creg = save;
-        if (isv)
+        if (nor)
             return w;
         reg_set(L, r, t.ty, w, false);
         return reg_load(L, r, t.ty, t.loc);
     case TO_STMTEXPR:
         w = TN;
-        r = isv ? 0 : L->nreg++;
-        if (!isv)
+        r = nor ? 0 : L->nreg++;
+        if (!nor)
             L->creg = r + 1;
         for (j = 0; j < t.nkids; j++) {
-            if (j + 1 == t.nkids && !isv)
+            if (j + 1 == t.nkids && !isv) {
+                L->disc = disc;
                 w = lx(L, kid(L, n, j));
-            else
+            } else {
                 lower(L, kid(L, n, j));
+            }
         }
         L->creg = save;
-        if (isv)
+        if (nor)
             return w;
         reg_set(L, r, t.ty, w, true);
         return reg_load(L, r, t.ty, t.loc);
@@ -453,6 +457,7 @@ static void lower(Cfg *L, uint32_t n)
     case TO_NOP:
         break;
     case TO_EXPRSTMT:
+        L->disc = true;
         x = lx(L, kid(L, n, 0));
         if (x == TN) {
             L->adj--;                       /* a void ?: left nothing to run */

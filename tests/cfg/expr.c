@@ -63,3 +63,12 @@ int rets(int a, int b)
 {
     return a ? g(a) : b ? g(b) : 0;
 }
+
+/* a statement expression or comma whose value is discarded fills no register (a[g(a)]++ is one the front end makes) */
+int discard(int *p, int a)
+{
+    p[g(a)]++;
+    ({ g(a); g(a + 1); });
+    a && g(a), g(1);
+    return (({ g(a); a; }), g(a)) + (p[0]++, a);
+}

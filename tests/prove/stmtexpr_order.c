@@ -34,7 +34,8 @@ int plain(struct S *s, int *a)
     if (t != 0) return a[100];
     return 0;
 }
-/* a callee given no pointer writes nothing: u keeps s->x, and a[100] is proved unreachable */
+/* a callee given no pointer may still write s->x (through an alias it kept, as the havoc after a call assumes): u reads a fresh
+ * value, so a[100] is not proved unreachable (r1, 2026-12-04; it proved before) */
 int no_effect(struct S *s, int *a)
 {
 #pragma cereal requires $len(a) >= 4

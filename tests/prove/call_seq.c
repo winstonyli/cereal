@@ -6,6 +6,8 @@ struct S2 { int x, y; };
 int f(int);
 int gp(int *);
 int fp(struct S2 *);
+int poke(void);
+void stash(int *);
 #pragma cereal ensures p->x == 1
 int setx(struct S2 *p);
 #pragma cereal requires p->x == 1
@@ -24,6 +26,28 @@ int stored_read(int *a, int *b)
 #pragma cereal requires $len(a) >= 1 && $len(b) == 2
     a[0] = 1;
     return b[a[0]] + gp(a);
+}
+/* a call may write every field array (as it is havoced after one), not only those its arguments reach: b[0] through an alias the
+ * callee keeps, v[0] through the address stash kept */
+int disjoint(int *a, int *b, int *c)
+{
+#pragma cereal requires $len(b) >= 1 && $len(c) == 2
+    b[0] = 1;
+    return c[b[0]] + gp(a);
+}
+int noptr_call(int *a, int *b)
+{
+#pragma cereal requires $len(a) >= 1 && $len(b) == 1
+    a[0] = 0;
+    return b[a[0] + poke() * 0];
+}
+int escaped(int *b)
+{
+#pragma cereal requires $len(b) == 1
+    int v[1];
+    stash(v);
+    v[0] = 0;
+    return b[v[0] + poke() * 0];
 }
 int callfirst(struct S2 *p, int *b)
 {
@@ -77,12 +101,6 @@ int call_idx(int *a, int n)
 {
 #pragma cereal requires n >= 0 && n < $len(a)
     return gp(a) + a[n];
-}
-int disjoint(int *a, int *b, int *c)
-{
-#pragma cereal requires $len(b) >= 1 && $len(c) == 2
-    b[0] = 1;
-    return c[b[0]] + gp(a);
 }
 int read_sib(struct S2 *p, int *b)
 {
