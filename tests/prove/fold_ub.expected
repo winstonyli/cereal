@@ -1,0 +1,29 @@
+comma_div: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  fold_ub.c:3:35  not proved (sat)       divisor
+      with n = 0
+comma_div: 0 proved, 1 not proved, 0 unsupported
+comma_store: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  fold_ub.c:4:48  not proved (sat)       divisor
+      with n = 0
+comma_store: 0 proved, 1 not proved, 0 unsupported
+div_mul: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  fold_ub.c:5:32  not proved (sat)       divisor
+      with n = 0
+div_mul: 0 proved, 1 not proved, 0 unsupported
+div_and: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  fold_ub.c:6:33  not proved (sat)       divisor
+      with n = 0
+div_and: 0 proved, 1 not proved, 0 unsupported
+index_mul: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  fold_ub.c:10:13  not proved (sat)       bounds read p
+      with $len(p) = 4, n = -2147483648
+index_mul: 0 proved, 1 not proved, 0 unsupported
+comma_flt: unsupported: the fconst operation
+comma_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  fold_ub.c:16:16  proved                 divisor
+comma_ok: 1 proved, 0 not proved, 0 unsupported
+and_dead: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+and_dead: 0 proved, 0 not proved, 0 unsupported
+cond_dead: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+cond_dead: 0 proved, 0 not proved, 0 unsupported
+exit 1

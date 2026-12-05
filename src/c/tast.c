@@ -947,6 +947,73 @@ static uint32_t slice_eq(El *e, int p, uint32_t a, uint32_t b, TypeId t, SrcLoc 
     return p == P_NE ? mk(e, TO_UNOP, t, loc, 0, 0, P_BANG, &x, 1) : x;
 }
 
+/* ub_walk's bits: the value varies at run time (it reads an object that is not a constant); evaluating it may be undefined. */
+enum { UB_VAR = 1, UB_MAY = 2 };
+
+/* Checker node i's bits.  An integer division, remainder or shift, a read through a pointer (`*`, `[]`, `->`), signed or pointer
+ * arithmetic and signed negation may be undefined when an operand varies; on constants alone they are the compiler's constant
+ * evaluation, which gcc folds and diagnoses.  An operand a constant short-circuits, or the arm a constant condition skips, is
+ * not evaluated and counts for nothing. */
+static unsigned ub_walk(Checker *c, uint32_t i)
+{
+    uint32_t k[3], j, f;
+    unsigned r = 0;
+    int p, t;
+    bool risky = false;
+    if (c->ck[i] == K_ICE)
+        return 0;
+    switch (ntag(c, i)) {
+    case N_IDENT:
+        return c->ck[i] == K_FOLD ? 0 : UB_VAR;         /* K_FOLD: a const object -O folds to its value */
+    case N_INDEX:
+        risky = true;
+        break;
+    case N_MEMBER_EXPR:
+        risky = (c->nodes[i].flags & NF_ARROW) != 0;
+        break;
+    case N_UNARY:
+        p = npunct(c, i);
+        risky = p == P_STAR || (p == P_MINUS && is_int(c, rvt(c, i)) && is_signed(c, rvt(c, i)));
+        break;
+    case N_BINARY:
+        if (nkids(c, i, k, 3) != 2)
+            break;
+        p = npunct(c, i);
+        if ((p == P_ANDAND || p == P_OROR) && truth(c, k[0], true) == (p == P_OROR))
+            return ub_walk(c, k[0]);                    /* the right operand is not evaluated */
+        risky = ((p == P_SLASH || p == P_PERCENT || p == P_SHL || p == P_SHR) && is_int(c, rvt(c, i))) ||
+                ((p == P_PLUS || p == P_MINUS || p == P_STAR) &&
+                 ((is_int(c, rvt(c, i)) && is_signed(c, rvt(c, i))) || is_ptr(c, rvt(c, k[0])) || is_ptr(c, rvt(c, k[1]))));
+        break;
+    case N_COND:
+        if (nkids(c, i, k, 3) == 3 && (t = truth(c, k[0], true)) >= 0)
+            return ub_walk(c, k[0]) | ub_walk(c, k[t ? 1 : 2]);    /* only the arm a constant condition picks is evaluated */
+        break;
+    case N_CALL:
+        if (c->ck[i] == K_FOLD)         /* gcc folded the call itself (a built-in such as __atomic_always_lock_free) */
+            return 0;
+        break;
+    default:
+        break;
+    }
+    if (c->nodes[i].size > 1) {
+        f = cfirst(c, i);
+        for (j = i - 1;; j = cfirst(c, j) - 1) {    /* the children, last first (the tree is postorder) */
+            r |= ub_walk(c, j);
+            if (cfirst(c, j) <= f)
+                break;
+        }
+    }
+    return risky && (r & UB_VAR) ? r | UB_MAY : r;
+}
+
+/* Whether evaluating checker node i at run time may be undefined.  ex folds a value gcc folds only when this is false, so a fold
+ * never hides a goal --prove owes (x2 of r2 stage 3); a static initializer folds regardless (e->sinit). */
+static bool may_ub(Checker *c, uint32_t i)
+{
+    return (ub_walk(c, i) & UB_MAY) != 0;
+}
+
 static uint32_t ex(El *e, uint32_t n, bool allow_void)
 {
     Checker *c = e->c;
@@ -970,9 +1037,9 @@ static uint32_t ex(El *e, uint32_t n, bool allow_void)
         t = rvt(c, i);
         if (!ok_ty(e, t))
             return tunsup(e, "%s", why_type(e, t));
-        if (c->ck[i] == K_FLOAT && is_flt(c, t) && !(c->ef[i] & EF_SIDE))
+        if (c->ck[i] == K_FLOAT && is_flt(c, t) && !(c->ef[i] & EF_SIDE) && (e->sinit || !may_ub(c, i)))
             return fconst(e, t, c->fv.data[c->cv[i]], loc);
-        if ((c->ck[i] == K_ICE || c->ck[i] == K_FOLD ||
+        if ((c->ck[i] == K_ICE || (c->ck[i] == K_FOLD && (e->sinit || !may_ub(c, i))) ||
              (c->ck[i] == K_ADDR && !c->cb[i] &&
               (is_ptr(c, t) || tkind(c, t) == TY_NULLPTR))) &&
             !(c->ef[i] & EF_SIDE)) {   /* K_ADDR with no base: a null or absolute address */
@@ -1264,8 +1331,8 @@ static void tir_drop(El *e, TIRecPtrVec *live, uint64_t lo, uint64_t hi,
  * scalar, string or aggregate value, with the later of two overlapping
  * ones winning.  A static object's come sorted by offset; an automatic
  * object's keep source order (they are evaluated in it). */
-static bool init_elems(El *e, uint32_t init, TypeId oty, bool is_static, SrcLoc loc,
-                       U32Vec *out)
+static bool init_elems1(El *e, uint32_t init, TypeId oty, bool is_static, SrcLoc loc,
+                        U32Vec *out)
 {
     Checker *c = e->c;
     TIRecPtrVec live = {0};
@@ -1350,6 +1417,17 @@ static bool init_elems(El *e, uint32_t init, TypeId oty, bool is_static, SrcLoc 
     good = true;
 done:
     vec_free(&live);
+    return good;
+}
+
+/* A static object's elements are link-time constants, so every value gcc folds is folded there (e->sinit, ex). */
+static bool init_elems(El *e, uint32_t init, TypeId oty, bool is_static, SrcLoc loc,
+                       U32Vec *out)
+{
+    bool save = e->sinit, good;
+    e->sinit = save || is_static;
+    good = init_elems1(e, init, oty, is_static, loc, out);
+    e->sinit = save;
     return good;
 }
 

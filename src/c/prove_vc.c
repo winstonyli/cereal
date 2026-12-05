@@ -533,6 +533,9 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
     bool sg;
     switch (t->op) {
     case TO_CALL: return prove_call(x, s, n);
+    case TO_COMMA:                  /* sequenced: the left operand's goals, calls and stores, then the right's value (a comma with control flow is lowered by tcfg) */
+        ev(x, s, kid(L, n, 0));
+        return ev(x, s, kid(L, n, 1));
     case TO_CONST:
         if (is_ptr(x->c, t->ty) && t->val == 0)         /* NULL: a 64-bit zero of pointer type */
             return mkv(V_BV, ps_bvc(&x->ps, 64, 0), 64, false);
