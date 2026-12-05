@@ -7,7 +7,9 @@ set -eu
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
 DST=${SAN_DIR:-$HOME/cereal-san}
 mkdir -p "$DST"
-rsync -a --delete --exclude build --exclude cereal --exclude .git \
+# By content, not times (-c, no -t): a copied file gets a fresh mtime, so make rebuilds it even when the source's own mtime is
+# older than the object a previous run left (a stale object once failed the link, 2026-12-04).
+rsync -rlpD --checksum --delete --exclude build --exclude cereal --exclude .git \
     --exclude '*.o' --exclude '*.d' "$ROOT/" "$DST/"
 cd "$DST"
 nice -n 10 make -j${SAN_JOBS:-8} CFLAGS="-O1 -g -fsanitize=address,undefined -fno-omit-frame-pointer -fsanitize-undefined-trap-on-error" >/dev/null
