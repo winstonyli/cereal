@@ -67,13 +67,23 @@ static void widen2(Ctx *x, Val *a, Val *b)
 }
 
 /* A checked operation: the goal g owed at loc, and the assumption that it holds afterwards on this path.  Every node that owes
- * something goes through here, and none runs in a spec (a spec's value has no path to owe on). */
-void check(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g)
+ * something goes through here, and none runs in a spec (a spec's value has no path to owe on).  g is owed only where no waiting
+ * noreturn call sequenced before the node ends the path (seq_dead), and only that much is assumed: a dying path must not hand g to
+ * a sibling that may run before the kill.  opord: g orders the operands' accesses, so a kill under the node excuses nothing. */
+void check_at(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g, bool opord)
 {
+    PsT d;
     if (x->inspec)
         unsup(x, "an operation that owes a proof, in a spec");
+    if ((d = seq_dead(x, s, x->gnode, opord)))
+        g = op2(x, PS_OR, g, d);
     add_goal(x, s, loc, label, g);
     push_hy(s, g);
+}
+
+void check(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g)
+{
+    check_at(x, s, loc, label, g, false);
 }
 
 /* Is p a constant offset inside a local object?  It owes no bounds goal (the term DAG does not fold, so the solver would be asked). */
@@ -502,7 +512,20 @@ static void ev2(Ctx *x, St *s, uint32_t n, Val *a, Val *b)
     seq_check(x, s, nd(x->L, n)->loc, lo, hi, 2, -1);
 }
 
+static Val ev1(Ctx *x, St *s, uint32_t n);
+
+/* n's value on s; while it runs, n is the node whose goals check() owes (a refusal leaves gnode for prove_run's guard to reset). */
 Val ev(Ctx *x, St *s, uint32_t n)
+{
+    uint32_t save = x->gnode;
+    Val v;
+    x->gnode = n;
+    v = ev1(x, s, n);
+    x->gnode = save;
+    return v;
+}
+
+static Val ev1(Ctx *x, St *s, uint32_t n)
 {
     Cfg *L = x->L;
     const TNode *t = nd(L, n);

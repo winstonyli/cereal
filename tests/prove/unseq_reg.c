@@ -219,12 +219,7 @@ int loop_reg(int *a, int c, int n)
 }
 
 /* false alarms, parked (PARKED.md): a write replayed from a loop body is wild (any cell); poison ignores the path condition (the
- * call does not run at c == 0); a noreturn call under a split operand does not end the path for what is sequenced after it */
-_Noreturn void die0(void);
-int nr_chain(int n)
-{
-    return ({ if (n == 0) die0(); 10 / n; });
-}
+ * call does not run at c == 0) */
 int wild_loop(int *a, int m)
 {
 #pragma cereal requires $len(a) >= 2

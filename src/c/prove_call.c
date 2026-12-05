@@ -83,6 +83,12 @@ static bool returns_twice(const char *name)
     return false;
 }
 
+/* Whether call node t never returns (its callee is declared noreturn; an indirect call refuses). */
+bool call_noret(Ctx *x, const TNode *t)
+{
+    return !t->pun && (csym(x->c, t->sym)->flags & CSF_NORETURN) != 0;
+}
+
 Val prove_call(Ctx *x, St *s, uint32_t n)
 {
     const TNode *t = nd(x->L, n);
@@ -140,7 +146,7 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
     }
     seq_check(x, s, t->loc, lo, hi, na, -1);       /* the arguments are unsequenced, and all before the body (6.5.2.2p10) */
     seq_settle(x, a0);
-    noret = (csym(x->c, t->sym)->flags & CSF_NORETURN) != 0;
+    noret = call_noret(x, t);
     k = sum_find(x->c, t->sym);
     if (k && (k->unlowerable || k->call_unusable))
         return unsup(x, "a call of a function whose contract does not lower");
@@ -209,18 +215,21 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
     }
     if (usable && !noret) {
         Val save = x->ret;
+        PsT d = seq_dead(x, s, n, false);       /* as check(): on a path a kill ends, the arguments may break the requires */
         x->ret = r;
         seq_hide(x, s, n, keep);        /* the havoced arrays stay free of what the ensures says of a poisoned one */
         x->atens = true;
         for (i = 0; i < k->ens.len; i++) {
+            PsT h;
             x->args = a;
-            push_hy(s, spec_term(x, s, k->ens.data[i], k));
+            h = spec_term(x, s, k->ens.data[i], k);
+            push_hy(s, d ? op2(x, PS_OR, h, d) : h);
         }
         x->atens = false;
         seq_hide(x, s, n, keep);
         x->ret = save;
     }
-    if (noret && logacc(x, s, CELL_KILL, 0, false) < 0)      /* the path ends at the full expression's end (seq_kill): a sibling may run first */
-        push_hy(s, notq(x, ps_true(&x->ps)));
+    if (noret)          /* the path ends at the full expression's end (seq_kill): a sibling may run first */
+        seq_die(x, s, n);
     return r;
 }

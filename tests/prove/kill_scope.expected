@@ -1,0 +1,52 @@
+k_chain: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_scope.c:14:55  proved                 divisor
+k_chain: 1 proved, 0 not proved, 0 unsupported
+k_comma2: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_scope.c:15:56  proved                 divisor
+k_comma2: 1 proved, 0 not proved, 0 unsupported
+k_arg: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_scope.c:16:34  proved                 requires of needpos
+k_arg: 1 proved, 0 not proved, 0 unsupported
+k_div: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_scope.c:17:30  proved                 divisor
+k_div: 1 proved, 0 not proved, 0 unsupported
+k_and: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_scope.c:18:48  proved                 divisor
+k_and: 1 proved, 0 not proved, 0 unsupported
+nested: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_scope.c:19:66  proved                 divisor
+nested: 1 proved, 0 not proved, 0 unsupported
+two_kills: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_scope.c:20:87  proved                 divisor
+  kill_scope.c:20:96  proved                 divisor
+two_kills: 2 proved, 0 not proved, 0 unsupported
+loop_kill: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_scope.c:21:83  proved                 divisor
+loop_kill: 1 proved, 0 not proved, 0 unsupported
+k_sib: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_scope.c:24:61  not proved (sat)       divisor
+      with n = 0
+k_sib: 0 proved, 1 not proved, 0 unsupported
+nr_arm: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_scope.c:25:58  not proved (sat)       divisor
+      with c = 0, n = 0
+nr_arm: 0 proved, 1 not proved, 0 unsupported
+elvis_kill: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_scope.c:26:52  not proved (sat)       divisor
+      with n = 0
+elvis_kill: 0 proved, 1 not proved, 0 unsupported
+arg_kill: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_scope.c:27:51  not proved (sat)       divisor
+      with n = 0
+arg_kill: 0 proved, 1 not proved, 0 unsupported
+idx_pair: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_scope.c:33:18  not proved (sat)       unsequenced access
+      with $len(a) = 112, c = 0
+  kill_scope.c:33:13  proved                 bounds read a
+idx_pair: 1 proved, 1 not proved, 0 unsupported
+ens_kill: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_scope.c:40:37  proved                 ensures of h at its arguments
+  kill_scope.c:40:51  not proved (sat)       bounds read b
+      with $len(b) = 10, n = 12
+ens_kill: 1 proved, 1 not proved, 0 unsupported
+exit 1

@@ -286,6 +286,8 @@ static void guard(Ctx *x, void (*f)(Ctx *, St *, uint32_t), St *s, uint32_t n)
         x->args = NULL;
         x->atens = false;
         x->inspec = false;
+        x->gnode = TN;
+        x->kills.len = 0;           /* the refused statement's kills excuse nothing after it */
         note(x, "%s", x->why);
     } else {
         f(x, s, n);
@@ -501,6 +503,7 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
         size_t g0 = x->goals.len, k;
         x->cur = (unsigned)r;
         x->base.len = 0;
+        x->kills.len = 0;           /* a kill of another region is foreign anyway */
         s = st_init(x, (unsigned)r);
         if (r > 0)
             stale_carried(x, s);
@@ -565,6 +568,7 @@ void prove_func(Cfg *L, const uint32_t *ord, FILE *out)
     x.assume = 1;
     x.c = L->e->c;
     x.ord = ord;
+    x.gnode = TN;
     sv = ps_open("z3 -in -smt2", err, sizeof err);
     if (!sv) {
         fprintf(out, "%s: unsupported: no solver: %s\n", fn, err);
@@ -613,5 +617,5 @@ void prove_func(Cfg *L, const uint32_t *ord, FILE *out)
     vec_free(&x.blobs);
     ps_free(&x.ps);
     vec_free(&x.sl); vec_free(&x.al); vec_free(&x.lb); vec_free(&x.fa); vec_free(&x.inv); vec_free(&x.ens); vec_free(&x.req); vec_free(&x.psym);
-    vec_free(&x.reqt); vec_free(&x.goals); vec_free(&x.regs); vec_free(&x.acc);
+    vec_free(&x.reqt); vec_free(&x.goals); vec_free(&x.regs); vec_free(&x.acc); vec_free(&x.kills);
 }

@@ -93,11 +93,13 @@ static void from_kids(Ctx *x, const Roots *R, uint32_t n, Wd *dst, const Wd *src
  * operation with unsequenced operands marks every other operand with an operand's cw (sub: it reaches each node under the
  * operand) and the calls under each operand with the others' w (cm: a call's contract), and each initializer list marks every
  * other element with an element's w; the marks are pushed down parents first.  A register load stands for the roots that fill
- * it (T3): its sets are theirs, and a mark on it reaches them.  Only the nodes the walk evaluates take part (x->live). */
+ * it (T3): its sets are theirs, and a mark on it reaches them.  Only the nodes the walk evaluates take part (x->live).  A noreturn
+ * call is one more cell, its kill, which it alone writes (r2): cw[n]'s kills are those under n, and sub[n]'s those a sibling may
+ * run (seq_dead). */
 void seq_mark(Ctx *x)
 {
     El *e = x->L->e;
-    size_t nc = x->sl.len + x->fa.len, nw = (nc + 63) / 64, nn = e->nodes.len, i, q, p, no = 0;
+    size_t nb = x->sl.len + x->fa.len, nc = nb, nw, nn = e->nodes.len, i, q, p, no = 0;
     Wd *w, *cw, *sub, *cm, *t2;
     uint32_t *ord, *cur, r1;
     uint8_t *seen;
@@ -124,9 +126,12 @@ void seq_mark(Ctx *x)
     for (i = 0; i < nn; i++)
         if (x->live[i])
             post(x, &R, (uint32_t)i, seen, ord, &no);
+    x->kcell = xa(x, (nn ? nn : 1) * sizeof *x->kcell);
     for (p = 0; p < no; p++) {      /* effects() through registers: a load has its roots' (their values': the register store is none) */
         uint32_t n = ord[p], j;
         unsigned f = x->eff[n];
+        if (e->nodes.data[n].op == TO_CALL && call_noret(x, &e->nodes.data[n]))
+            x->kcell[n] = (uint32_t)nc++ + 1;       /* a kill cell, after the slots and field arrays */
         for (j = 0; j < e->nodes.data[n].nkids; j++)
             if (kid(x->L, n, j) != TN)
                 f |= x->eff[kid(x->L, n, j)];
@@ -146,6 +151,7 @@ void seq_mark(Ctx *x)
             break;
     if (!nc || p == no)
         return;
+    nw = (nc + 63) / 64;
     w = xa(x, nn * nw * sizeof *w);
     cw = xa(x, nn * nw * sizeof *cw);
     sub = xa(x, nn * nw * sizeof *sub);
@@ -159,21 +165,24 @@ void seq_mark(Ctx *x)
         from_kids(x, &R, (uint32_t)i, cw, cw, nw, false);
         if (t->op == TO_CALL)
             call_writes(x, cw + i * nw);
+        if (x->kcell[i])
+            set(cw + i * nw, x->kcell[i] - 1);
         if (t->op == TO_STORE) {
             int c = store_cell(x, e->kids.data[t->kid0]);
             if (c >= 0)
                 set(w + i * nw, (size_t)c);
             else
-                for (q = 0; q < nc; q++)
+                for (q = 0; q < nb; q++)
                     set(w + i * nw, q);
         }
         for (q = 0; q < nw; q++)
             w[i * nw + q] |= cw[i * nw + q];
-        if (t->nkids > 1 && (t->op == TO_CALL || t->op == TO_BINOP || t->op == TO_CMP || t->op == TO_PTRADD || t->op == TO_STORE)) {
+        if (t->op == TO_LOCAL)
+            others(x, (uint32_t)i, w, sub, nw, t2, t2 + nw);
+        else if (t->nkids > 1) {    /* every operation the walk evaluates with two operands runs them unsequenced (an extra mark only costs a proof) */
             others(x, (uint32_t)i, cw, sub, nw, t2, t2 + nw);
             others(x, (uint32_t)i, w, cm, nw, t2, t2 + nw);
-        } else if (t->op == TO_LOCAL)
-            others(x, (uint32_t)i, w, sub, nw, t2, t2 + nw);
+        }
     }
     for (p = no; p-- > 0;) {        /* the node before its kids and its register's roots */
         i = ord[p];
@@ -184,6 +193,7 @@ void seq_mark(Ctx *x)
                 sub[i * nw + q] |= cm[i * nw + q];
     }
     x->pois = sub;
+    x->pcw = cw;
     x->pnw = nw;
 }
 

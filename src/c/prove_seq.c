@@ -1,6 +1,7 @@
-/* prove_seq.c - unsequenced accesses in --prove (C11 6.5p2) and the deferred end of a noreturn call's path (docs/PROVE_UNSEQ_PLAN.md
- * T1).  The evaluator logs each access of a state cell in Ctx.acc; an operation whose operands are unsequenced owes, for each pair
- * of accesses to one cell from two of its operands with a write among them, that they do not touch the same place. */
+/* prove_seq.c - unsequenced accesses in --prove (C11 6.5p2) and the end of a noreturn call's path (docs/PROVE_UNSEQ_PLAN.md T1, r2).
+ * The evaluator logs each access of a state cell in Ctx.acc; an operation whose operands are unsequenced owes, for each pair of
+ * accesses to one cell from two of its operands with a write among them, that they do not touch the same place.  A noreturn call
+ * waits in Ctx.kills: it excuses the goals of what is sequenced after it, and ends its path at the full expression's end. */
 #include "c/prove_int.h"
 
 /* Logging is on for code only: a contract's stub tree (pool, args) and a spec have foreign or no accesses. */
@@ -33,10 +34,9 @@ static PsT and0(Ctx *x, PsT a, PsT b)
     return !a ? b : !b ? a : op2(x, PS_AND, a, b);
 }
 
-/* Entry i's guard as read on state s: 0 (true) when it ran on s itself, whose hypotheses it was logged under s still holds. */
-static PsT guard(Ctx *x, St *s, size_t i)
+/* Entry a's guard as read on state s: 0 (true) when it ran on s itself, whose hypotheses it was logged under s still holds. */
+static PsT guard(St *s, Ctx *x, const Acc *a)
 {
-    const Acc *a = &x->acc.data[i];
     return a->st == s ? 0 : and_all(x, a->st->hy.data, a->nhy);
 }
 
@@ -52,7 +52,7 @@ static void owe(Ctx *x, St *s, Owed *o, size_t i, size_t j)
     PsT c;
     if (a->orig == b->orig)
         return;
-    c = and0(x, and0(x, guard(x, s, i), guard(x, s, j)), a->idx && b->idx ? op2(x, PS_EQ, a->idx, b->idx) : 0);
+    c = and0(x, and0(x, guard(s, x, a), guard(s, x, b)), a->idx && b->idx ? op2(x, PS_EQ, a->idx, b->idx) : 0);
     if (!c)
         o->top = true;
     else if (!o->top)
@@ -77,8 +77,6 @@ void seq_check(Ctx *x, St *s, SrcLoc loc, const uint32_t *lo, const uint32_t *hi
         return;
     for (j = 0; j < nops; j++)
         for (p = lo[j]; p < hi[j]; p++) {
-            if (x->acc.data[p].cell == CELL_KILL)
-                continue;
             for (k = j + 1; k < nops; k++)
                 for (q = lo[k]; q < hi[k]; q++)
                     if (x->acc.data[q].cell == x->acc.data[p].cell && (x->acc.data[p].w || x->acc.data[q].w))
@@ -87,7 +85,7 @@ void seq_check(Ctx *x, St *s, SrcLoc loc, const uint32_t *lo, const uint32_t *hi
                 owe(x, s, &o, (size_t)own, p);
         }
     if (o.top || o.any)
-        check(x, s, loc, "unsequenced access", notq(x, o.top ? ps_true(&x->ps) : o.any));
+        check_at(x, s, loc, "unsequenced access", notq(x, o.top ? ps_true(&x->ps) : o.any), true);
 }
 
 /* The accesses from lo on are sequenced before what follows (a call's arguments, before its body and its value). */
@@ -98,22 +96,7 @@ void seq_settle(Ctx *x, uint32_t lo)
         x->acc.data[i].settled = true;
 }
 
-/* The end of a full expression whose evaluation logged from lo on: a noreturn call in it ends the path where it ran. */
-static void seq_kill(Ctx *x, St *s, uint32_t lo)
-{
-    Owed o = {0, false};
-    size_t i;
-    for (i = lo; i < x->acc.len && !o.top; i++)
-        if (x->acc.data[i].cell == CELL_KILL) {
-            PsT g = guard(x, s, i);
-            if (!g)
-                o.top = true;
-            else
-                o.any = o.any ? op2(x, PS_OR, o.any, g) : g;
-        }
-    if (o.top || o.any)
-        push_hy(s, notq(x, o.top ? ps_true(&x->ps) : o.any));
-}
+static void seq_kill(Ctx *x, St *s);
 
 /* Whether a and b are copies of one access logged alike (settled aside). */
 static bool same_acc(const Acc *a, const Acc *b)
@@ -124,15 +107,14 @@ static bool same_acc(const Acc *a, const Acc *b)
 
 /* Root (a statement or a terminator's value) was evaluated, logging from lo on.  A root the lowering made to fill register r keeps
  * its accesses for the loads of r (replacing what it logged on an earlier walk), settled when a sequence point follows it; any
- * other root ends a full expression (seq_kill; a kill under a tagged root waits for the root that reads its register, which only
- * owes more). */
+ * other root ends a full expression (seq_kill). */
 void seq_end(Ctx *x, St *s, uint32_t root, uint32_t lo)
 {
     bool sq;
     uint32_t r = cfg_root_reg(x->L, root, &sq), i, j, k;
     U32Vec *v;
     if (!r || !x->racc) {
-        seq_kill(x, s, lo);
+        seq_kill(x, s);
         return;
     }
     v = &x->racc[r - 1];
@@ -176,8 +158,7 @@ static bool foreign(Ctx *x, const Acc *a)
 }
 
 /* A load of register r: the accesses of the roots that fill it join the current operand, as copies (orig kept).  A foreign copy is
- * wild, as if logged here with no guard or index (it meets every access of its cell), and a foreign kill is dropped (taken as
- * true it would end a live path). */
+ * wild, as if logged here with no guard or index (it meets every access of its cell). */
 void seq_replay(Ctx *x, St *s, uint32_t r)
 {
     U32Vec *v;
@@ -189,8 +170,6 @@ void seq_replay(Ctx *x, St *s, uint32_t r)
     for (i = 1; i < n; i += 2) {
         Acc a = x->acc.data[v->data[i]];
         if (foreign(x, &a)) {
-            if (a.cell == CELL_KILL)
-                continue;
             a.st = s;
             a.nhy = (uint32_t)s->hy.len;
             a.idx = 0;
@@ -199,4 +178,67 @@ void seq_replay(Ctx *x, St *s, uint32_t r)
         }
         vec_push(&x->acc, a);
     }
+}
+
+/* Noreturn call n ran on s: its kill waits in x->kills, under its guard, until the full expression ends (seq_kill). */
+void seq_die(Ctx *x, St *s, uint32_t n)
+{
+    Acc a;
+    if (!seqon(x)) {                /* a contract's stub tree: the path ends here */
+        push_hy(s, notq(x, ps_true(&x->ps)));
+        return;
+    }
+    if (!x->kcell || !x->kcell[n])
+        unsup(x, "internal: a noreturn call at node %u that seq_mark did not number", n);
+    a.cell = (int)x->kcell[n] - 1;
+    a.idx = 0;
+    a.st = s;
+    a.nhy = (uint32_t)s->hy.len;
+    a.w = a.settled = false;
+    a.rgn = x->cur;
+    a.blk = x->curblk;
+    a.orig = (uint32_t)x->kills.len;
+    vec_push(&x->kills, a);
+}
+
+/* The paths a waiting kill ends, as one disjunction of their guards (0: none): every kill but a foreign one (its guard means nothing
+ * here, as for an access) and those whose cell is in u or d. */
+static PsT dead(Ctx *x, St *s, const uint64_t *u, const uint64_t *d)
+{
+    PsT any = 0;
+    size_t i;
+    for (i = 0; i < x->kills.len; i++) {
+        const Acc *a = &x->kills.data[i];
+        size_t c = (size_t)a->cell;
+        PsT g;
+        if (foreign(x, a) || (u && (u[c / 64] >> (c % 64) & 1)) || (d && (d[c / 64] >> (c % 64) & 1)))
+            continue;
+        if (!(g = guard(s, x, a)))
+            return ps_true(&x->ps);
+        any = any ? op2(x, PS_OR, any, g) : g;
+    }
+    return any;
+}
+
+/* The paths on which a goal at node n is moot (0: none): those a waiting kill ends, unless it may run after n (a sibling may run it:
+ * its cell is in n's sibling set) or, for a goal that orders n's operands' accesses (opord), it is under n (it may run after one of
+ * them).  Any other waiting kill is sequenced before n, whose operands are computed before it and whose value it never gets. */
+PsT seq_dead(Ctx *x, St *s, uint32_t n, bool opord)
+{
+    if (!x->kills.len || n == TN || !x->pois || !seqon(x))     /* a contract's tree: n is not this function's node */
+        return 0;
+    if (!x->live[n])                /* guard: seq_mark left this node's sibling set empty, which would excuse too much */
+        unsup(x, "internal: a goal at node %u, which seq_mark took as dead", n);
+    return dead(x, s, x->pois + (size_t)n * x->pnw, opord ? x->pcw + (size_t)n * x->pnw : NULL);
+}
+
+/* The end of a full expression: each waiting kill ends the path where it ran.  It applies every waiting kill, so it relies on the
+ * lowering tagging every root that runs inside a full expression with its register (cfg_root_reg): an untagged root mid-expression
+ * would end a sibling's path before the sibling is checked. */
+static void seq_kill(Ctx *x, St *s)
+{
+    PsT t = x->kills.len ? dead(x, s, NULL, NULL) : 0;
+    if (t)
+        push_hy(s, notq(x, t));
+    x->kills.len = 0;
 }

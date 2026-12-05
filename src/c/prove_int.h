@@ -44,12 +44,11 @@ typedef struct St {
     struct St *next;        /* the states waiting at one block (Ctx.pend) */
 } St;
 
-/* One access of a state cell by code, in Ctx.acc (prove_seq.c): cell is slot i, sl.len + f for field array f, or CELL_KILL for a
- * noreturn call; idx the index term on a field array, else 0; its guard is the first nhy hypotheses of state st (a state's hy
- * only grows and every state lives to the function's end, so this is the path condition where it ran, built only when read from
- * another state); settled: sequenced before what follows its operation (a call's arguments); rgn, blk: the region and block it was
- * logged in; orig: the entry it copies (a register's replay, T3), itself if none. */
-enum { CELL_KILL = -1 };
+/* One access of a state cell by code, in Ctx.acc (prove_seq.c): cell is slot i or sl.len + f for field array f (in Ctx.kills, a
+ * noreturn call's kill cell, prove_pois.c); idx the index term on a field array, else 0; its guard is the first nhy hypotheses of
+ * state st (a state's hy only grows and every state lives to the function's end, so this is the path condition where it ran, built
+ * only when read from another state); settled: sequenced before what follows its operation (a call's arguments); rgn, blk: the
+ * region and block it was logged in; orig: the entry it copies (a register's replay, T3), itself if none. */
 typedef struct Acc { int cell; PsT idx; St *st; uint32_t nhy, rgn, blk, orig; bool w, settled; } Acc;
 #define ACCN(x) ((uint32_t)(x)->acc.len)
 
@@ -99,7 +98,12 @@ typedef struct Ctx {
     uint8_t *rwalked;       /* per node: a root feeding a register that was walked before (its racc pairs are replaced) */
     uint32_t curblk;        /* the block run_block is running */
     uint8_t *live;          /* per node: one the walk evaluates (mark_block over the placed blocks; seq_mark marks only these) */
-    uint64_t *pois;         /* per node, pnw words: the cells an indeterminately sequenced sibling may write (prove_pois.c); NULL: none */
+    uint64_t *pois;         /* per node, pnw words: the cells an indeterminately sequenced sibling may write, and the kills a
+                             * sibling may run (prove_pois.c); NULL: none */
+    uint64_t *pcw;          /* per node, pnw words: the cells its calls may write, and the kills under it */
+    uint32_t *kcell;        /* per node: a noreturn call's kill cell (after the slots and field arrays), 0: none */
+    VEC(Acc) kills;         /* the noreturn calls run and not yet applied at a full expression's end (seq_die, seq_kill) */
+    uint32_t gnode;         /* the node ev is evaluating, whose goals a kill may excuse (TN: none) */
     size_t pnw;
     U32Vec psym;            /* this function's parameter symbols by position (SYM_NONE: unnamed) */
     Val ret;
@@ -158,9 +162,11 @@ PsT ptr_isnull(Ctx *x, Val v);   /* prove_state.c */
 Val bv(Ctx *x, Val v);
 PsT zero64(Ctx *x);
 void check(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g);   /* a goal owed at loc, then assumed on the path */
+void check_at(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g, bool opord);   /* check; opord: g orders the operands' accesses */
 bool in_object(Ctx *x, Val p);
 Val field_base(Ctx *x, St *s, uint32_t fld, uint32_t *d, uint32_t *off);
 Val prove_call(Ctx *x, St *s, uint32_t n);   /* prove_call.c */
+bool call_noret(Ctx *x, const TNode *t);   /* prove_call.c */
 enum { EF_CALL = 1, EF_STORE = 2, EF_MEM = 4 };
 unsigned effects(Ctx *x, uint32_t n);   /* the EF_ bits of a subtree: a call, a store, a load through a pointer */
 /* prove_seq.c */
@@ -170,6 +176,8 @@ void seq_check(Ctx *x, St *s, SrcLoc loc, const uint32_t *lo, const uint32_t *hi
 void seq_settle(Ctx *x, uint32_t lo);
 void seq_end(Ctx *x, St *s, uint32_t root, uint32_t lo);
 void seq_replay(Ctx *x, St *s, uint32_t r);
+void seq_die(Ctx *x, St *s, uint32_t n);
+PsT seq_dead(Ctx *x, St *s, uint32_t n, bool opord);
 /* prove_pois.c */
 void seq_mark(Ctx *x);
 PsT seq_pois(Ctx *x, uint32_t n, int c, PsT cur);
