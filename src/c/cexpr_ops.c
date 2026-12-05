@@ -134,6 +134,8 @@ static void e_comma(Checker *c, uint32_t i, uint32_t a, uint32_t b)
      * unevaluated operand of an integer constant expression */
     if (intops(c, a) && intops(c, b))
         c->ef[i] |= EF_INTOPS;
+    if (varies(c, a))
+        c->ef[i] |= EF_KEEP;
     switch (c->ck[b]) {
     case K_ICE: case K_FOLD:
         c->ck[i] = K_FOLD;
@@ -361,6 +363,7 @@ static void e_shift(Checker *c, uint32_t i, uint32_t a, uint32_t b, int op)
              * initializers (a pedwarn there) */
             c->ck[i] = K_FOLD;
             c->cv[i] = 0;
+            c->ef[i] |= EF_KEEP;
         }
         return;
     }
@@ -565,6 +568,8 @@ static void ptr_diff(Checker *c, uint32_t i, uint32_t a, uint32_t b)
             c->ck[i] = K_FOLD;
             c->cv[i] = cexpr_trunc(c, c->ty[i],
                                    (uint64_t)((oa - ob) / (int64_t)sz));
+            if (varies(c, a) || varies(c, b))
+                c->ef[i] |= EF_KEEP;
         }
     }
 }
@@ -577,7 +582,7 @@ static bool zero_ice(Checker *c, uint32_t n)
 /* fold-const's x * 0, 0 * x, x & 0, 0 & x and x - x (x a plain variable) */
 static bool fold_zero_ident(Checker *c, int op, uint32_t a, uint32_t b)
 {
-    if (((c->ef[a] | c->ef[b]) & EF_PROP) || !is_int(c, rvt(c, a)) ||
+    if (((c->ef[a] | c->ef[b]) & (EF_SIDE | EF_ZDIV)) || !is_int(c, rvt(c, a)) ||
         !is_int(c, rvt(c, b)))
         return false;
     if (op == P_STAR || op == P_AMP)
@@ -647,7 +652,7 @@ static void e_arith(Checker *c, uint32_t i, uint32_t a, uint32_t b, int op)
     if ((op == P_SLASH || op == P_PERCENT) && is_int(c, tb) &&
         is_intcst(c, b) && c->cv[b] == 0) {
         zero_div = true;
-        c->ef[i] |= EF_ZDIV;
+        c->ef[i] |= EF_ZDIV | EF_KEEP;
         if (!inhibited(c, i, false))
             cwarn(c, loc, DW_DIV_BY_ZERO, "division by zero");
     }
@@ -673,6 +678,8 @@ static void e_arith(Checker *c, uint32_t i, uint32_t a, uint32_t b, int op)
         if (int_bits(c, rt) <= 64 && fold_zero_ident(c, op, a, b)) {
             c->cv[i] = 0;
             c->ck[i] = K_FOLD;
+            if (varies(c, a) || varies(c, b))
+                c->ef[i] |= EF_KEEP;
             return;
         }
     } else if (!is_decimal_flt(c, rt) && !zero_div && fval(c, a, &fa) &&
@@ -844,8 +851,8 @@ void e_cond(Checker *c, uint32_t i)
                   "is invalid in C++: %s vs %s", type_q(TT, o1),
                   type_q(TT, o2));
     }
-    c->ef[i] = (c->ef[cond] | c->ef[els] | (mid != NO_NODE ? c->ef[mid] : 0)) &
-               EF_SIDE;
+    c->ef[i] = ((c->ef[cond] | c->ef[els] | (mid != NO_NODE ? c->ef[mid] : 0)) &
+               EF_SIDE) | ((c->ef[cond] | c->ef[ch] | c->ef[els]) & EF_KEEP);
     if (mainv(c, t1) == mainv(c, t2) && !is_arith(c, t1)) {
         rt = unqual(c, t1);
     } else if (is_arith(c, t1) && is_arith(c, t2)) {
@@ -937,7 +944,7 @@ void e_cond(Checker *c, uint32_t i)
     tv = truth(c, cond, true);
     if (tv >= 0 && (is_scalar(c, rt))) {
         uint32_t pick = tv ? ch : els;
-        uint32_t keep = c->ef[i];
+        uint32_t keep = (c->ef[i] & ~EF_KEEP) | ((c->ef[cond] | c->ef[pick]) & EF_KEEP);   /* the arm not picked is not evaluated */
         if (c->ck[pick] == K_NONE || c->ck[pick] == K_ERR)
             return;
         conv_const(c, i, pick, rt);

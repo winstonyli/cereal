@@ -1262,7 +1262,7 @@ static void addr_of(Checker *c, uint32_t i, uint32_t a)
         c->ck[i] = c->ck[p];
         c->cv[i] = c->cv[p];
         c->cb[i] = c->cb[p];
-        c->ef[i] = c->ef[p] & (EF_SIDE | EF_INTOPS | EF_NOPCST | EF_CST);
+        c->ef[i] = c->ef[p] & (EF_PROP | EF_INTOPS | EF_NOPCST | EF_CST);
         return;
     }
     if (!is_func(c, t) && !(c->ef[a] & EF_LVALUE)) {
@@ -1637,7 +1637,7 @@ static void real_imag(Checker *c, uint32_t i, uint32_t a, bool real)
     if (is_complex(c, t)) {
         c->ty[i] = type_qual(type_base(TT, type_canon(TT, t)),
                              tquals(c, c->ty[a]));
-        c->ef[i] = c->ef[a] & (EF_LVALUE | EF_SIDE);
+        c->ef[i] = c->ef[a] & (EF_LVALUE | EF_SIDE | EF_KEEP);
         if (c->ef[a] & EF_CPLXCST) {
             long double v = c->fv.data[c->cv[a] + (real ? 0 : 1)];
             TypeId tc = cplx_comp(c, t);
@@ -1669,6 +1669,8 @@ static void real_imag(Checker *c, uint32_t i, uint32_t a, bool real)
     if (is_flt(c, t)) {
         c->ck[i] = K_FLOAT;
         c->cv[i] = fpush(c, 0);
+        if (varies(c, a))
+            c->ef[i] |= EF_KEEP;
     } else {
         c->cv[i] = 0;
         if (c->ef[a] & EF_SIDE) {   /* gcc: a discarded side effect is not constant */
@@ -1677,6 +1679,8 @@ static void real_imag(Checker *c, uint32_t i, uint32_t a, bool real)
         }
         c->ck[i] = c->ck[a] == K_ICE ? K_ICE : K_FOLD;
         c->ef[i] |= c->ck[a] == K_ICE ? EF_INTOPS : EF_NOPCST;
+        if (varies(c, a))
+            c->ef[i] |= EF_KEEP;
     }
 }
 

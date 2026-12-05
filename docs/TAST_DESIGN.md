@@ -15,9 +15,10 @@ The lowering to the core (the old T6 row) is `TAST_T8_PLAN.md`: T8a (statements 
 **Goal.** After a clean `check`, hand a consumer one *elaborated* tree per
 external declaration in which every expression has its final type, every
 implicit conversion is an explicit node, every constant is folded (a value gcc
-folds is kept as an expression in run-time code when an operand varies and
-evaluating it may be undefined, so `--prove` sees its goals: `tast.c`
-`may_ub`), every name
+folds is kept as an expression in run-time code when it drops an operand that
+varies or evaluates an undefined operation, so `--prove` sees its goals: the
+checker's `EF_KEEP`, read by `tast.c` `ex`, checked by `--verify-tast`'s
+`fold_hole`), every name
 points at its symbol, and every layout question (size, alignment, field
 offset) is answered. A consumer then needs no C typing rules of its own.
 

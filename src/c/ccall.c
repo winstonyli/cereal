@@ -1667,7 +1667,9 @@ static void fold_int_builtin(Checker *c, uint32_t i, uint32_t f,
     }
     c->ck[i] = K_ICE;
     c->cv[i] = cexpr_trunc(c, c->ty[i], r);
-    c->ef[i] = EF_INTOPS;
+    c->ef[i] = EF_INTOPS | (c->ef[k[1]] & EF_KEEP);
+    if (x == 0 && (!strncmp(nm, "clz", 3) || !strncmp(nm, "ctz", 3)))
+        c->ef[i] |= EF_KEEP;            /* undefined: run-time code keeps the call */
 }
 
 /* A constant argument of a floating built-in as a long double (an integer
@@ -1717,7 +1719,7 @@ static void fold_math_builtin(Checker *c, uint32_t i, uint32_t f,
     r = q == 0 ? __builtin_fabsl(x) : __builtin_copysignl(x, y);
     c->ck[i] = K_FLOAT;
     c->cv[i] = fpush(c, rk == TY_FLOAT ? (float)r : rk == TY_DOUBLE ? (double)r : r);
-    c->ef[i] = EF_CST;
+    c->ef[i] = EF_CST | ((c->ef[k[1]] | (n > 2 ? c->ef[k[2]] : 0)) & EF_KEEP);
 }
 
 void e_call(Checker *c, uint32_t i)
@@ -1817,6 +1819,9 @@ void e_call(Checker *c, uint32_t i)
                            "pointer type");
             }
             copy_node(c, i, av[1]);
+            c->ef[i] |= c->ef[av[2]] & EF_PROP;     /* the chain is evaluated too */
+            if (varies(c, av[2]))
+                c->ef[i] |= EF_KEEP;
             return;
         }
         if (!strcmp(name, "__builtin_shuffle")) {
@@ -1868,7 +1873,9 @@ void e_call(Checker *c, uint32_t i)
             if (has_ival(c, k[1])) {
                 c->ck[i] = K_ICE;
                 c->cv[i] = cexpr_trunc(c, c->ty[i], c->cv[k[1]]);
-                c->ef[i] = EF_INTOPS;
+                c->ef[i] = EF_INTOPS | (c->ef[k[1]] & EF_KEEP);
+                if (n > 2 && varies(c, k[2]))   /* the expected value is evaluated too */
+                    c->ef[i] |= EF_KEEP;
             }
             return;
         }
@@ -1943,7 +1950,7 @@ void e_call(Checker *c, uint32_t i)
             const_strlen(c, k[1], &len)) {
             c->ck[i] = K_ICE;       /* fold_builtin_strlen */
             c->cv[i] = len;
-            c->ef[i] = EF_INTOPS;
+            c->ef[i] = EF_INTOPS | (c->ef[k[1]] & EF_KEEP);
         }
     }
     fold_math_builtin(c, i, f, k, n);

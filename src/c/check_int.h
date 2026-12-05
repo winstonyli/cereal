@@ -301,7 +301,10 @@ enum {
                                 fold keeps it, so x * 0 is not folded away */
     EF_CPLXCST = 131072,     /* a complex constant: its parts are in
                                 Checker.fv[cv] and fv[cv + 1] */
-    EF_PROP = EF_SIDE | EF_ZDIV  /* what an operator inherits from operands */
+    EF_KEEP = 262144,        /* a constant that run-time code must still evaluate:
+                                a fold dropped an operand that is not one, or
+                                an undefined operation on constants is under it */
+    EF_PROP = EF_SIDE | EF_ZDIV | EF_KEEP  /* what an operator inherits from operands */
 };
 
 /* Checker.cb for addresses not of a symbol: the node (string literal,

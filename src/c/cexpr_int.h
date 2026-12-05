@@ -329,6 +329,13 @@ Diagnostic *ped(Checker *c, uint32_t i, SrcLoc loc, const char *fmt, ...);
 bool ptr_arith_ok(Checker *c, uint32_t i, SrcLoc loc, TypeId pt);
 bool readonly_check(Checker *c, uint32_t a, SrcLoc loc, int use);
 bool rvalue_ok(Checker *c, uint32_t i);
+/* Whether node i varies at run time: not a constant (a complex constant keeps ck K_NONE), or one that keeps an operand
+ * (EF_KEEP).  A fold that drops an operand for which this holds sets EF_KEEP. */
+static inline bool varies(Checker *c, uint32_t i)
+{
+    return (c->ef[i] & EF_KEEP) || !(c->ck[i] == K_ICE || c->ck[i] == K_FOLD || c->ck[i] == K_FLOAT || c->ck[i] == K_ADDR ||
+                                     (c->ef[i] & EF_CPLXCST));
+}
 bool rvalue_ok_at(Checker *c, uint32_t i, SrcLoc loc);
 void memset_args(Checker *c, const uint32_t *kv, uint32_t nk, const char *name);
 void sizeof_memaccess(Checker *c, const uint32_t *kv, uint32_t nk, const char

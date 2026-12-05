@@ -534,6 +534,14 @@ if [ -d "$ROOT/tests/tast" ]; then
         done
     done
     cd "$ROOT"
+    # no constant folds away an evaluated operand that varies without EF_KEEP (tast.c fold_hole)
+    if "$CEREAL" check --target=x86_64-linux-gnu --verify-tast "$ROOT"/tests/prove/*.c "$ROOT"/tests/check/*.c \
+        "$ROOT"/tests/tast/*.c 2>/dev/null </dev/null | grep "^verify: fold" | head -5 >"$TMP/fold.out"; [ -s "$TMP/fold.out" ]; then
+        bad "tast fold guard"
+        sed 's/^/    /' "$TMP/fold.out"
+    else
+        ok
+    fi
     # with the symbol index on, every symbol of an elaborated unit has a declaration
     for f in ptr agg flow init data stmtexpr; do
         if "$CEREAL" check --target=x86_64-linux-gnu --dump-symbols --verify-tast \

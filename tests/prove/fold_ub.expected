@@ -1,3 +1,12 @@
+fold_ub.c:21:28: warning: left shift count >= width of type [-Wshift-count-overflow]
+   21 | int shl_c(void) { return 1 << 40; }
+      |                            ^
+fold_ub.c:22:30: warning: left shift count is negative [-Wshift-count-negative]
+   22 | int shl_neg(void) { return 0 << -1; }
+      |                              ^
+fold_ub.c:23:35: warning: division by zero [-Wdiv-by-zero]
+   23 | int div0_comma(void) { return (10 / 0, 1); }
+      |                                   ^
 comma_div: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   fold_ub.c:3:35  not proved (sat)       divisor
       with n = 0
@@ -22,6 +31,30 @@ comma_flt: unsupported: the fconst operation
 comma_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   fold_ub.c:16:16  proved                 divisor
 comma_ok: 1 proved, 0 not proved, 0 unsupported
+shl_c: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  fold_ub.c:21:28  not proved (sat)       shift count
+shl_c: 0 proved, 1 not proved, 0 unsupported
+shl_neg: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  fold_ub.c:22:30  not proved (sat)       shift count
+shl_neg: 0 proved, 1 not proved, 0 unsupported
+div0_comma: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  fold_ub.c:23:35  not proved (sat)       divisor
+div0_comma: 0 proved, 1 not proved, 0 unsupported
+comma_ice: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  fold_ub.c:24:35  not proved (sat)       divisor
+      with n = 0
+comma_ice: 0 proved, 1 not proved, 0 unsupported
+expect_arg: unsupported: the intrin operation
+expect_val: unsupported: the intrin operation
+popcount_arg: unsupported: the intrin operation
+clz0: unsupported: the intrin operation
+null_mul: unsupported: a dereference of a non-pointer
+umul0: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  fold_ub.c:30:55  not proved (sat)       divisor
+      with n = 0
+umul0: 0 proved, 1 not proved, 0 unsupported
+cplx_comma: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+cplx_comma: 0 proved, 0 not proved, 0 unsupported
 and_dead: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
 and_dead: 0 proved, 0 not proved, 0 unsupported
 cond_dead: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows

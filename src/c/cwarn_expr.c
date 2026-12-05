@@ -308,6 +308,8 @@ void e_logical(Checker *c, uint32_t i, uint32_t a, uint32_t b, int op)
     c->ef[i] = (c->ef[a] | c->ef[b]) & EF_PROP;
     ta = truth(c, a, true);
     tb = truth(c, b, true);
+    if (ta >= 0 && ta == !andand)      /* b is not evaluated */
+        c->ef[i] = (c->ef[i] & ~EF_KEEP) | (c->ef[a] & EF_KEEP);
     if (ta >= 0 && tb >= 0)
         r = andand ? (ta && tb) : (ta || tb);
     else if (ta >= 0 && ta == !andand)
