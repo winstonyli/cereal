@@ -200,7 +200,7 @@ int elvis_deep(int *a, int n)
     return n + ((((((((((((((((((((((((((((((a[0] ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1)
         ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1);
 }
-/* an element that is not an integer, filled through a register that stores: refused, as without the register */
+/* an element that is not an integer, filled through a register that stores: its goals are owed, as init_ptr's (ev_drop) */
 struct P2 { int *p; int k; };
 int init_elem(int *a, int c, int n)
 {

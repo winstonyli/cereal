@@ -1,0 +1,39 @@
+fl_bounds: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  float_init.c:6:17  not proved (sat)       bounds read b
+fl_bounds: 0 proved, 1 not proved, 0 unsupported
+fl_div: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  float_init.c:9:35  not proved (sat)       divisor
+      with n = 0
+fl_div: 0 proved, 1 not proved, 0 unsupported
+fl_shift: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  float_init.c:10:43  not proved (sat)       shift count
+      with n = 32
+fl_shift: 0 proved, 1 not proved, 0 unsupported
+fl_comma: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  float_init.c:11:38  not proved (sat)       divisor
+      with n = 0
+fl_comma: 0 proved, 1 not proved, 0 unsupported
+fl_unseq: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  float_init.c:12:38  not proved (sat)       unsequenced access
+fl_unseq: 0 proved, 1 not proved, 0 unsupported
+fl_elem: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  float_init.c:14:41  not proved (sat)       divisor
+      with n = 0
+fl_elem: 0 proved, 1 not proved, 0 unsupported
+fl_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  float_init.c:18:19  proved                 divisor
+fl_ok: 1 proved, 0 not proved, 0 unsupported
+pt_div: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  float_init.c:23:45  not proved (sat)       divisor
+      with n = 0
+pt_div: 0 proved, 1 not proved, 0 unsupported
+pt_idx: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  float_init.c:24:51  not proved (sat)       bounds read b
+      with n = 4
+pt_idx: 0 proved, 1 not proved, 0 unsupported
+pt_addr: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+pt_addr: 0 proved, 0 not proved, 0 unsupported
+fl_const: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+fl_const: 0 proved, 0 not proved, 0 unsupported
+fl_mem: unsupported: a read through memory of a value outside the subset
+exit 1

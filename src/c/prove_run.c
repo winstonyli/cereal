@@ -168,9 +168,54 @@ static SrcLoc spec_loc(Ctx *x, uint32_t spec, const Contract *k)
     return nd(k ? (Cfg *)&k->stub : x->L, spec)->loc;
 }
 
+/* A value n outside the subset whose value is dropped (the initializer of a floating or unbound pointer local, or an element; no
+ * slot holds it, and reading such an object refuses): the goals of what computing it evaluates.  Its integer operands are
+ * evaluated (their goals owed, the operands of one operation checked for unsequenced accesses as ev2 does), and so is a call,
+ * store or post-increment, as ev does; a read through memory refuses, since its goal is outside the subset, and so does an
+ * operation not listed.  Code's && || ?: are lowered to branches, so every kid here is evaluated (r1 review #3). */
+static void ev_drop(Ctx *x, St *s, uint32_t n)
+{
+    Cfg *L = x->L;
+    const TNode *t = nd(L, n);
+    uint32_t j, lo[4], hi[4];
+    unsigned w;
+    bool sg;
+    if ((int_ty(x, t->ty, &w, &sg) && t->op != TO_DEREF && t->op != TO_FIELD && t->op != TO_SYM) ||     /* an lvalue (`&b[i]`) is walked */
+        t->op == TO_CALL || t->op == TO_STORE || t->op == TO_POST) {
+        ev(x, s, n);
+        return;
+    }
+    switch (t->op) {
+    case TO_LOAD:               /* a local's or a register's value owes nothing */
+        if (nd(L, kid(L, n, 0))->op != TO_SYM && nd(L, kid(L, n, 0))->op != TO_TMP && nd(L, kid(L, n, 0))->op != TO_REG)
+            unsup(x, "a read through memory of a value outside the subset");
+        return;
+    case TO_FCONST: case TO_CONST: case TO_SYM: case TO_TMP: case TO_REG: case TO_STR:
+        return;
+    case TO_CAST: case TO_UNOP: case TO_BINOP: case TO_COMMA: case TO_PTRADD: case TO_ADDR: case TO_DEREF: case TO_FIELD:
+        break;
+    default:
+        unsup(x, "the %s operation in a value outside the subset", opn[t->op]);
+        return;
+    }
+    if (t->nkids > 4) {
+        unsup(x, "the %s operation with %u operands", opn[t->op], t->nkids);
+        return;
+    }
+    for (j = 0; j < t->nkids; j++) {
+        lo[j] = ACCN(x);
+        if (kid(L, n, j) != TN)
+            ev_drop(x, s, kid(L, n, j));
+        hi[j] = ACCN(x);
+    }
+    if (t->nkids > 1 && t->op != TO_COMMA)
+        seq_check(x, s, t->loc, lo, hi, t->nkids, -1);
+}
+
 /* The initialiser of a struct or array local: `elem +off value` kids (a `load` of another object or a `str` stand alone), whether or
- * not the local is read.  An integer value is evaluated, its goals owed, and discarded (the object's contents stay free); any other
- * value is skipped, or refused when it has a call, a store or a read through a pointer (a goal it would owe).  The kids run in any
+ * not the local is read.  An integer value is evaluated, its goals owed, and discarded (the object's contents stay free); a
+ * floating or pointer one is evaluated for its goals (ev_drop); an aggregate one is skipped, or refused when it has a call, a
+ * store or a read through a pointer (a goal it would owe).  The kids run in any
  * order (6.7.9p23): what one may write is poisoned in the others (prove_pois.c). */
 static void init_kids(Ctx *x, St *s, uint32_t n)
 {
@@ -182,6 +227,8 @@ static void init_kids(Ctx *x, St *s, uint32_t n)
         uint32_t k = kid(L, n, j), v = nd(L, k)->op == TO_ELEM ? kid(L, k, 0) : k;
         if (int_ty(x, nd(L, v)->ty, &w, &sg))
             ev(x, s, v);
+        else if (!type_is_record(&x->c->tt, nd(L, v)->ty) && tkind(x->c, nd(L, v)->ty) != TY_ARRAY)
+            ev_drop(x, s, v);
         else if (effects(x, v))
             unsup(x, "a call, store or read through a pointer in an initializer element that is not an integer");
     }
@@ -207,7 +254,11 @@ static void do_stmt(Ctx *x, St *s, uint32_t n)
         sl = slot_of(x, nd(L, n)->sym, false);
         pi = pslot_of(x, nd(L, n)->sym, false);
         al = pi >= 0 ? -1 : alloc_of_sym(x, nd(L, n)->sym);
-        if (nd(L, n)->nkids == 1 && (sl >= 0 || al >= 0 || pi >= 0 || int_ty(x, nd(L, kid(L, n, 0))->ty, &iw, &isg) || (effects(x, kid(L, n, 0)) & (EF_CALL | EF_STORE)))) {   /* evaluated for its goals, calls and stores even when nothing reads x (an integer initialiser owes its goals); a bound pointer local's initialiser owes its goals here */
+        if (nd(L, n)->nkids == 1 && sl < 0 && al < 0 && pi < 0 && !int_ty(x, nd(L, kid(L, n, 0))->ty, &iw, &isg)) {     /* no slot holds the value (floating, or an unbound pointer): its goals only */
+            ev_drop(x, s, kid(L, n, 0));
+            break;
+        }
+        if (nd(L, n)->nkids == 1) {     /* evaluated for its goals, calls and stores even when nothing reads x (an integer initialiser owes its goals); a bound pointer local's initialiser owes its goals here */
             Val v;
             v = ev(x, s, kid(L, n, 0));
             if (pi >= 0) {                  /* a pointer entry: the initialiser is a pointer into its allocation, at any offset */
