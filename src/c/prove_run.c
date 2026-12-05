@@ -479,6 +479,8 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
     Cfg *L = x->L;
     size_t i, r;
     char nm[48];
+    if (L->jout)                    /* the path would end at the jump, hiding siblings C may run first (PARKED: jump-out row) */
+        unsup(x, "a jump out of, or a label inside, a statement expression whose value is used");
     inherit(x);
     scan_syms(x);
     seq_mark(x);

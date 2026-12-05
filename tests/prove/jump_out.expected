@@ -1,0 +1,19 @@
+ret_bounds: unsupported: a jump out of, or a label inside, a statement expression whose value is used
+ret_cond: unsupported: a jump out of, or a label inside, a statement expression whose value is used
+ret_init: unsupported: a jump out of, or a label inside, a statement expression whose value is used
+ret_value: unsupported: a jump out of, or a label inside, a statement expression whose value is used
+ret_inner: unsupported: a jump out of, or a label inside, a statement expression whose value is used
+brk: unsupported: a jump out of, or a label inside, a statement expression whose value is used
+cnt: unsupported: a jump out of, or a label inside, a statement expression whose value is used
+gt_target: unsupported: a jump out of, or a label inside, a statement expression whose value is used
+gt_inside: unsupported: a jump out of, or a label inside, a statement expression whose value is used
+comma_left: unsupported: a jump out of, or a label inside, a statement expression whose value is used
+in_loop: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  jump_out.c:30:77  proved                 bounds read b
+in_loop: 1 proved, 0 not proved, 0 unsupported
+stmt: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  jump_out.c:32:61  proved                 divisor
+stmt: 1 proved, 0 not proved, 0 unsupported
+void_arm: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+void_arm: 0 proved, 0 not proved, 0 unsupported
+exit 1

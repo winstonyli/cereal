@@ -29,6 +29,7 @@ typedef struct LabEnt {
 
 typedef struct Tgt {
     uint32_t brk, cont, sw; /* sw: the switch's dispatch block, TN: a loop */
+    uint32_t creg;          /* L->creg where the loop or switch is lowered: a break or continue under another leaves a value */
 } Tgt;
 
 typedef struct Cfg {
@@ -43,6 +44,7 @@ typedef struct Cfg {
     uint32_t nreg;          /* registers made so far (reg N, N < nreg) */
     uint32_t creg;          /* register + 1 of the value being lowered (a root made meanwhile feeds it), 0: none */
     bool disc;              /* the next lx's value is discarded (an expression statement's): a comma or statement expression fills no register */
+    bool jout;              /* a jump leaves a value being lowered (L->creg), or a label lies inside one: --prove refuses (prove_run.c) */
     U32Vec rtag;            /* per node, a root's tag: (register + 1) << 1 | 1 if a sequence point follows it before its consumer; 0: none */
     long adj;               /* statements added (spill stores) less dropped */
     char why[96];

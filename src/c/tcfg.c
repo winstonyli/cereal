@@ -126,7 +126,7 @@ static uint32_t lab_blk(Cfg *L, uint32_t id)
 static void push_tgt(Cfg *L, uint32_t brk, uint32_t cont, uint32_t sw)
 {
     Tgt g;
-    g.brk = brk, g.cont = cont, g.sw = sw;
+    g.brk = brk, g.cont = cont, g.sw = sw, g.creg = L->creg;
     vec_push(&L->tg, g);
 }
 
@@ -583,6 +583,7 @@ static void lower(Cfg *L, uint32_t n)
             Tgt *g = &L->tg.data[i];
             uint32_t to = t->op == TO_BREAK ? g->brk : g->cont;
             if (to != TN) {
+                L->jout |= g->creg != L->creg;
                 ends(L, TK_JMP, TN, to, TN, false);
                 return;
             }
@@ -591,9 +592,11 @@ static void lower(Cfg *L, uint32_t n)
         break;
     }
     case TO_GOTO:
+        L->jout |= L->creg != 0;
         ends(L, TK_JMP, TN, lab_blk(L, (uint32_t)t->val), TN, false);
         break;
     case TO_LABEL:
+        L->jout |= L->creg != 0;
         x = lab_blk(L, (uint32_t)t->val);
         if (L->b.data[x].pos != TN) {
             lunsup(L, "label defined twice");
@@ -607,6 +610,7 @@ static void lower(Cfg *L, uint32_t n)
         ends(L, TK_IJMP, x, TN, TN, true);
         break;
     case TO_RETURN:
+        L->jout |= L->creg != 0;
         x = t->nkids ? lx(L, kid(L, n, 0)) : TN;
         ends(L, TK_RET, x, TN, TN, true);
         break;
