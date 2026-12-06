@@ -948,7 +948,7 @@ void e_cond(Checker *c, uint32_t i)
         if (c->ck[pick] == K_NONE || c->ck[pick] == K_ERR)
             return;
         conv_const(c, i, pick, rt);
-        c->ef[i] |= keep;
+        c->ef[i] = (c->ef[i] & ~EF_KEEP) | keep;
         if (c->ck[i] == K_ICE || c->ck[i] == K_FOLD) {
             if (allint && c->ck[cond] == K_ICE && is_intcst(c, pick)) {
                 c->ck[i] = K_ICE;

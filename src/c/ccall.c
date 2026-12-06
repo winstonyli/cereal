@@ -1646,6 +1646,7 @@ static void fold_int_builtin(Checker *c, uint32_t i, uint32_t f,
     const BiRow *row;
     unsigned w = 0;
     uint64_t x, r = 0;
+    int st = BI_OK;
     if (f == NO_NODE || ntag(c, f) != N_IDENT || (c->ef[i] & EF_SIDE) || n != 2)
         return;
     nm = cident(c, cnode_ident(c, f));
@@ -1662,14 +1663,14 @@ static void fold_int_builtin(Checker *c, uint32_t i, uint32_t f,
         r = (int64_t)x < 0 ? (uint64_t)0 - x : x;
     } else {
         row = &bi_rows[bi_find(nm)];
-        if (bi_int(row, 0, x, &r) == BI_NO)
+        if ((st = bi_int(row, 0, x, &r)) == BI_NO)
             return;
     }
     c->ck[i] = K_ICE;
     c->cv[i] = cexpr_trunc(c, c->ty[i], r);
     c->ef[i] = EF_INTOPS | (c->ef[k[1]] & EF_KEEP);
-    if (x == 0 && (!strncmp(nm, "clz", 3) || !strncmp(nm, "ctz", 3)))
-        c->ef[i] |= EF_KEEP;            /* undefined: run-time code keeps the call */
+    if (st == BI_UNDEF)                 /* clz/ctz of 0 after the argument's conversion, and kin: run-time code keeps the call */
+        c->ef[i] |= EF_KEEP;
 }
 
 /* A constant argument of a floating built-in as a long double (an integer

@@ -26,6 +26,7 @@ int expect_arg(int n) { return __builtin_expect(10 / n * 0, 0); }
 int expect_val(int n) { return __builtin_expect(1, 10 / n); }
 int popcount_arg(int n) { return __builtin_popcount(10 / n * 0); }
 int clz0(void) { return __builtin_clz(0); }
+int clz_trunc(void) { return __builtin_clz(4294967296L); }     /* converts to 0: undefined as clz0 */
 int null_mul(void) { return *(int *)0 * 0; }
 unsigned umul0(unsigned x, int n) { return x * 0 + 10 / n; }
 int cplx_comma(void) { return (1.0 + 2.0i, 5); }       /* a complex constant does not vary: folds to 5 */
@@ -33,3 +34,4 @@ int cplx_comma(void) { return (1.0 + 2.0i, 5); }       /* a complex constant doe
 /* owe nothing: the operand is never evaluated */
 int and_dead(int n) { return 0 && 10 / n; }
 int cond_dead(int n) { return 1 ? 2 : 10 / n; }
+int cond_dead_ub(void) { return 1 ? 2 : 1 << 40; }      /* the arm not picked keeps nothing: folds to 2 */
