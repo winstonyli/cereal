@@ -98,13 +98,10 @@ typedef struct Ctx {
     uint8_t *rwalked;       /* per node: a root feeding a register that was walked before (its racc pairs are replaced) */
     uint32_t curblk;        /* the block run_block is running */
     uint8_t *live;          /* per node: one the walk evaluates (mark_block over the placed blocks; seq_mark marks only these) */
-    uint64_t *pois;         /* per node, pnw words: the cells an indeterminately sequenced sibling may write, and the kills a
-                             * sibling may run (prove_pois.c); NULL: none */
-    uint64_t *pcw;          /* per node, pnw words: the cells its calls may write, and the kills under it */
+    struct Pq *pq;          /* what answers seq_sib and seq_under (prove_pois.c); NULL: no sibling is indeterminately sequenced */
     uint32_t *kcell;        /* per node: a noreturn call's kill cell (after the slots and field arrays), 0: none */
     VEC(Acc) kills;         /* the noreturn calls run and not yet applied at a full expression's end (seq_die, seq_kill) */
     uint32_t gnode;         /* the node ev is evaluating, whose goals a kill may excuse (TN: none) */
-    size_t pnw;
     U32Vec psym;            /* this function's parameter symbols by position (SYM_NONE: unnamed) */
     Val ret;
     unsigned proved, bad;       /* the report's counts (in Ctx: prove_func's locals would be clobbered by longjmp) */
@@ -180,6 +177,8 @@ void seq_die(Ctx *x, St *s, uint32_t n);
 PsT seq_dead(Ctx *x, St *s, uint32_t n, bool opord);
 /* prove_pois.c */
 void seq_mark(Ctx *x);
+bool seq_sib(Ctx *x, uint32_t n, size_t c);
+bool seq_under(Ctx *x, uint32_t n, size_t c);
 PsT seq_pois(Ctx *x, uint32_t n, int c, PsT cur);
 void seq_hide(Ctx *x, St *s, uint32_t n, PsT *keep);
 int store_cell(Ctx *x, uint32_t tg);     /* prove_scan.c */

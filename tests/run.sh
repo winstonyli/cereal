@@ -1157,6 +1157,26 @@ if command -v z3 >/dev/null 2>&1; then   # the prover's term DAG and solver pipe
             done
         done
     done
+    # wide functions (d1): the poison sets (prove_pois.c) take memory linear in the function, not nodes times cells.  8000
+    # locals or field stores beside one call took 502 MB and 333 MB with per-node bit arrays, 32 MB and 28 MB answered on
+    # demand (2026-12-05; the process alone is about 28 MB).  Peak RSS, so not under ASan, whose shadow memory it counts.
+    if [ -z "${ASAN_OPTIONS:-}" ] && [ -x /usr/bin/time ]; then
+        for sh in locals fields; do
+            case $sh in
+            locals) { printf 'int ext(int);\nint f(int n)\n{\n    int s = 0;\n'; rep 8000 '    int v%d = n + %d;\n'
+                      rep 8000 '    s = s + v%d - %d;\n'; printf '    return s + ext(n);\n}\n'; } >"$TMP/wide.c" ;;
+            fields) { printf 'int ext(int);\nstruct S {\n'; rep 8000 '    int f%d; /* %d */\n'; printf '};\nint g(struct S *p, int n)\n{\n'
+                      rep 8000 '    p->f%d = n + %d;\n'; printf '    return ext(n);\n}\n'; } >"$TMP/wide.c" ;;
+            esac
+            /usr/bin/time -f %M -o "$TMP/wide.rss" timeout 60 "$CEREAL" check --target=x86_64-linux-gnu --prove "$TMP/wide.c" \
+                >"$TMP/wide.out" 2>&1 </dev/null
+            st=$?; rss=$(tail -n 1 "$TMP/wide.rss")
+            if [ $st != 0 ]; then bad "wide/$sh: exit $st (124: over 60 s)"
+            elif ! grep -q ' 0 unsupported$' "$TMP/wide.out"; then bad "wide/$sh: not analysed (a refusal would skip seq_mark)"
+            elif [ -z "$rss" ] || [ "$rss" -gt 100000 ]; then bad "wide/$sh: peak RSS ${rss:-unknown} kB over 100000"
+            else ok; fi
+        done
+    fi
     # cereal's own contracted helpers (g1): every goal the prover owes in these files is proved; the one allowlisted
     # exception (it may only shrink) is m61_mul's ensures, trusted at its calls and parked as k1 in PARKED.md
     for f in src/hash.h src/c/prove_fuzz.c; do

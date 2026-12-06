@@ -202,8 +202,8 @@ void seq_die(Ctx *x, St *s, uint32_t n)
 }
 
 /* The paths a waiting kill ends, as one disjunction of their guards (0: none): every kill but a foreign one (its guard means nothing
- * here, as for an access) and those whose cell is in u or d. */
-static PsT dead(Ctx *x, St *s, const uint64_t *u, const uint64_t *d)
+ * here, as for an access) and, for a node n (TN: none), those a sibling of n may run or, with opord, those under n. */
+static PsT dead(Ctx *x, St *s, uint32_t n, bool opord)
 {
     PsT any = 0;
     size_t i;
@@ -211,7 +211,7 @@ static PsT dead(Ctx *x, St *s, const uint64_t *u, const uint64_t *d)
         const Acc *a = &x->kills.data[i];
         size_t c = (size_t)a->cell;
         PsT g;
-        if (foreign(x, a) || (u && (u[c / 64] >> (c % 64) & 1)) || (d && (d[c / 64] >> (c % 64) & 1)))
+        if (foreign(x, a) || (n != TN && (seq_sib(x, n, c) || (opord && seq_under(x, n, c)))))
             continue;
         if (!(g = guard(s, x, a)))
             return ps_true(&x->ps);
@@ -225,11 +225,11 @@ static PsT dead(Ctx *x, St *s, const uint64_t *u, const uint64_t *d)
  * them).  Any other waiting kill is sequenced before n, whose operands are computed before it and whose value it never gets. */
 PsT seq_dead(Ctx *x, St *s, uint32_t n, bool opord)
 {
-    if (!x->kills.len || n == TN || !x->pois || !seqon(x))     /* a contract's tree: n is not this function's node */
+    if (!x->kills.len || n == TN || !x->pq || !seqon(x))       /* a contract's tree: n is not this function's node */
         return 0;
-    if (!x->live[n])                /* guard: seq_mark left this node's sibling set empty, which would excuse too much */
+    if (!x->live[n])                /* guard: seq_mark left this node out of G, so it has no siblings, which would excuse too much */
         unsup(x, "internal: a goal at node %u, which seq_mark took as dead", n);
-    return dead(x, s, x->pois + (size_t)n * x->pnw, opord ? x->pcw + (size_t)n * x->pnw : NULL);
+    return dead(x, s, n, opord);
 }
 
 /* The end of a full expression: each waiting kill ends the path where it ran.  It applies every waiting kill, so it relies on the
@@ -237,7 +237,7 @@ PsT seq_dead(Ctx *x, St *s, uint32_t n, bool opord)
  * would end a sibling's path before the sibling is checked. */
 static void seq_kill(Ctx *x, St *s)
 {
-    PsT t = x->kills.len ? dead(x, s, NULL, NULL) : 0;
+    PsT t = x->kills.len ? dead(x, s, TN, false) : 0;
     if (t)
         push_hy(s, notq(x, t));
     x->kills.len = 0;

@@ -2,47 +2,28 @@
  * sequenced neither before nor after the accesses of its sibling operands (6.5.2.2p10), and initializer elements run in any order
  * (6.7.9p23): either order is allowed, none is undefined.  So an access that a sibling may write is poisoned: it reads a fresh
  * value, a store to it is havoced after its goals, and a call's contract sees fresh arrays for what a sibling may write.  What then
- * proves holds in every order, with no goal and no refusal. */
+ * proves holds in every order, with no goal and no refusal.
+ *
+ * The questions are answered on demand (d1), from a numbering of the evaluated tree, so memory stays linear in its size. */
 #include "c/prove_int.h"
-
-typedef uint64_t Wd;
-
-static void set(Wd *b, size_t c) { b[c / 64] |= (Wd)1 << (c % 64); }
-
-/* The cells a call may write: every field array, as the state havocs after one (prove_call.c), since the callee may reach any
- * allocation through an alias it kept or an address stored earlier, not only through its arguments. */
-static void call_writes(Ctx *x, Wd *b)
-{
-    size_t i;
-    for (i = 0; i < x->fa.len; i++)
-        set(b, x->sl.len + i);
-}
-
-/* For each kid k of n: dst[k] |= the union of src over the other kids.  A bit only k holds is the one it must not get back. */
-static void others(Ctx *x, uint32_t n, const Wd *src, Wd *dst, size_t nw, Wd *seen, Wd *twice)
-{
-    uint32_t j, m = nd(x->L, n)->nkids;
-    size_t i;
-    memset(seen, 0, nw * sizeof *seen);
-    memset(twice, 0, nw * sizeof *twice);
-    for (j = 0; j < m; j++) {
-        uint32_t k = kid(x->L, n, j);
-        if (k != TN)
-            for (i = 0; i < nw; i++) {
-                twice[i] |= seen[i] & src[k * nw + i];
-                seen[i] |= src[k * nw + i];
-            }
-    }
-    for (j = 0; j < m; j++) {
-        uint32_t k = kid(x->L, n, j);
-        if (k != TN)
-            for (i = 0; i < nw; i++)
-                dst[k * nw + i] |= seen[i] & ~(src[k * nw + i] & ~twice[i]);
-    }
-}
 
 /* The roots the lowering made to fill each register (cfg_root_reg), as lists: register r's are rr[rs[r] .. rs[r + 1]). */
 typedef struct Roots { uint32_t *rs, *rr; uint32_t nreg; } Roots;
+
+/* The graph G: the live nodes, with an edge from each node to its kids, and from a register load to each root that fills the
+ * register (T3: the load stands for them).  A node's G-subtree is what evaluating it runs.  Each live node has at most one live
+ * kid-parent, so the kid edges form a forest, numbered in pre-order: kid-subtree m is the range [pre m, end m], and a node's kids'
+ * ranges tile the rest of its own.  A G-path from k down to w is kid steps joined by load-to-root steps, so w is in k's G-subtree
+ * iff one of w's positions (w, and every load among w's G-ancestors) lies in k's range.  Key k lists the positions of the writers
+ * it names, sorted: a cell c < nc its stores (a noreturn call's kill cell: that call), then every call, then every store whose
+ * cell is unknown (it may write any slot or field array). */
+struct Pq {
+    uint32_t *par, *pre, *end;      /* live kid-parent (TN: a root of the forest), pre-order number, last number under it */
+    uint32_t *ls, *ll;              /* the live loads of register r: ll[ls[r] .. ls[r + 1]) */
+    uint32_t *ks, *kp;              /* key k's positions: kp[ks[k] .. ks[k + 1]) */
+    uint32_t *stamp, *stk, ep;      /* walk scratch: a node is seen in this walk when stamp equals ep */
+    size_t nc;                      /* keys nc (calls) and nc + 1 (unknown stores) follow the cells */
+};
 
 /* The register a node n = TO_LOAD(TO_REG r) loads, r + 1; 0 for any other node. */
 static uint32_t loads_reg(Ctx *x, uint32_t n)
@@ -69,38 +50,156 @@ static void post(Ctx *x, const Roots *R, uint32_t n, uint8_t *seen, uint32_t *or
     ord[(*no)++] = n;
 }
 
-/* dst[n] |= src[k] for each kid k of n, and each root of the register n loads. */
-static void from_kids(Ctx *x, const Roots *R, uint32_t n, Wd *dst, const Wd *src, size_t nw, bool down)
+/* Pushes y onto the walk unless this walk has seen it. */
+static void visit(struct Pq *q, uint32_t y, uint32_t *out, size_t *no)
 {
-    uint32_t j, r, m = nd(x->L, n)->nkids, nr = (r = loads_reg(x, n)) && r <= R->nreg ? R->rs[r] - R->rs[r - 1] : 0;
-    size_t q;
-    for (j = 0; j < m + nr; j++) {
-        uint32_t k = j < m ? kid(x->L, n, j) : R->rr[R->rs[r - 1] + j - m];
-        if (k != TN)
-            for (q = 0; q < nw; q++) {
-                if (down)
-                    dst[k * nw + q] |= src[n * nw + q];
-                else
-                    dst[n * nw + q] |= src[k * nw + q];
-            }
+    if (q->stamp[y] != q->ep) {
+        q->stamp[y] = q->ep;
+        out[(*no)++] = y;
     }
 }
 
-/* Over the register graph (the roots that fill a register taken as kids of its load): extends x->eff through register loads, so
- * an initializer that only loads a register is evaluated when the roots that fill it store or call (T3), then fills x->pois: per
- * node, the cells an indeterminately sequenced sibling may write.  w (what a subtree may write: its stores'
- * cells, an unknown target meaning every cell, and its calls'), cw (what its calls may write) are built kids first; then each
- * operation with unsequenced operands marks every other operand with an operand's cw (sub: it reaches each node under the
- * operand) and the calls under each operand with the others' w (cm: a call's contract), and each initializer list marks every
- * other element with an element's w; the marks are pushed down parents first.  A register load stands for the roots that fill
- * it (T3): its sets are theirs, and a mark on it reaches them.  Only the nodes the walk evaluates take part (x->live).  A noreturn
- * call is one more cell, its kill, which it alone writes (r2): cw[n]'s kills are those under n, and sub[n]'s those a sibling may
- * run (seq_dead). */
+/* Pushes the live loads of the register root y fills, if any. */
+static void up_loads(Ctx *x, struct Pq *q, uint32_t y, uint32_t *out, size_t *no)
+{
+    bool sq;
+    uint32_t r = cfg_root_reg(x->L, y, &sq), j;
+    if (r && r <= x->L->nreg)
+        for (j = q->ls[r - 1]; j < q->ls[r]; j++)
+            visit(q, q->ll[j], out, no);
+}
+
+/* Writer w's positions into out (w, and the loads among its G-ancestors); returns their count. */
+static size_t positions(Ctx *x, struct Pq *q, uint32_t w, uint32_t *out)
+{
+    size_t no = 0, h = 0;
+    q->ep++;
+    visit(q, w, out, &no);
+    while (h < no) {
+        uint32_t y;
+        for (y = out[h++]; y != TN; y = q->par[y])
+            up_loads(x, q, y, out, &no);
+    }
+    return no;
+}
+
+static int cmpu(const void *a, const void *b)
+{
+    uint32_t u = *(const uint32_t *)a, v = *(const uint32_t *)b;
+    return u < v ? -1 : u > v;
+}
+
+/* The writer keys of node n into keys (at most 2); returns their count. */
+static int writer_keys(Ctx *x, uint32_t n, size_t nc, uint32_t *keys)
+{
+    const TNode *t = nd(x->L, n);
+    int k = 0;
+    if (t->op == TO_CALL) {
+        keys[k++] = (uint32_t)nc;
+        if (x->kcell[n])
+            keys[k++] = x->kcell[n] - 1;
+    } else if (t->op == TO_STORE) {
+        int c = store_cell(x, x->L->e->kids.data[t->kid0]);
+        if (c < 0)
+            keys[k++] = (uint32_t)nc + 1;
+        else if ((size_t)c >= x->sl.len || !x->sl.data[c].reg)     /* a register slot: no access reads it through seq_pois */
+            keys[k++] = (uint32_t)c;
+    }
+    return k;
+}
+
+/* Builds x->pq over the live nodes, ord (post order over G, no of them) and nc cells. */
+static void pq_build(Ctx *x, const uint32_t *ord, size_t no, size_t nc)
+{
+    El *e = x->L->e;
+    struct Pq *q = xa(x, sizeof *q);
+    size_t nn = e->nodes.len, p, a, nk = nc + 2;
+    uint32_t j, r, c = 0, sp, *it, *buf, *fill;
+    x->pq = q;
+    q->nc = nc;
+    q->par = xa(x, nn * sizeof *q->par);
+    q->pre = xa(x, nn * sizeof *q->pre);
+    q->end = xa(x, nn * sizeof *q->end);
+    q->stamp = xa(x, nn * sizeof *q->stamp);
+    q->stk = xa(x, nn * sizeof *q->stk);
+    it = xa(x, nn * sizeof *it);
+    buf = xa(x, nn * sizeof *buf);
+    for (p = 0; p < nn; p++)
+        q->par[p] = TN;
+    for (p = 0; p < no; p++)
+        for (j = 0; j < e->nodes.data[ord[p]].nkids; j++) {
+            uint32_t k = kid(x->L, ord[p], j);
+            if (k == TN)
+                continue;
+            if (q->par[k] != TN)    /* the ranges would no longer tile: a sibling set would be wrong */
+                unsup(x, "internal: node %u shared by two evaluated parents", k);
+            q->par[k] = ord[p];
+        }
+    for (p = 0; p < no; p++) {      /* pre-order over the kid forest */
+        if (q->par[ord[p]] != TN)
+            continue;
+        sp = 0;
+        q->stk[sp] = ord[p];
+        it[sp++] = 0;
+        q->pre[ord[p]] = c++;
+        while (sp) {
+            uint32_t n = q->stk[sp - 1];
+            if (it[sp - 1] < e->nodes.data[n].nkids) {
+                uint32_t k = kid(x->L, n, it[sp - 1]++);
+                if (k != TN) {
+                    q->pre[k] = c++;
+                    q->stk[sp] = k;
+                    it[sp++] = 0;
+                }
+            } else {
+                q->end[n] = c - 1;
+                sp--;
+            }
+        }
+    }
+    q->ls = xa(x, (x->L->nreg + 1) * sizeof *q->ls);       /* the live loads per register */
+    for (p = 0; p < no; p++)
+        if ((r = loads_reg(x, ord[p])) && r <= x->L->nreg)
+            q->ls[r]++;
+    for (r = 0; r < x->L->nreg; r++)
+        q->ls[r + 1] += q->ls[r];
+    q->ll = xa(x, (q->ls[x->L->nreg] + 1) * sizeof *q->ll);
+    fill = xa(x, (nk > x->L->nreg ? nk : x->L->nreg) * sizeof *fill);
+    for (p = 0; p < no; p++)
+        if ((r = loads_reg(x, ord[p])) && r <= x->L->nreg)
+            q->ll[q->ls[r - 1] + fill[r - 1]++] = ord[p];
+    q->ks = xa(x, (nk + 1) * sizeof *q->ks);
+    for (p = 0; p < no; p++) {      /* count each key's positions, then fill them */
+        uint32_t keys[2];
+        int i, m = writer_keys(x, ord[p], nc, keys);
+        size_t np = m ? positions(x, q, ord[p], buf) : 0;
+        for (i = 0; i < m; i++)
+            q->ks[keys[i] + 1] += (uint32_t)np;
+    }
+    for (a = 0; a < nk; a++)
+        q->ks[a + 1] += q->ks[a];
+    q->kp = xa(x, (q->ks[nk] + 1) * sizeof *q->kp);
+    memset(fill, 0, nk * sizeof *fill);
+    for (p = 0; p < no; p++) {
+        uint32_t keys[2];
+        int i, m = writer_keys(x, ord[p], nc, keys);
+        size_t np = m ? positions(x, q, ord[p], buf) : 0;
+        for (i = 0; i < m; i++)
+            for (a = 0; a < np; a++)
+                q->kp[q->ks[keys[i]] + fill[keys[i]]++] = q->pre[buf[a]];
+    }
+    for (a = 0; a < nk; a++)
+        qsort(q->kp + q->ks[a], q->ks[a + 1] - q->ks[a], sizeof *q->kp, cmpu);
+}
+
+/* Over G: extends x->eff through register loads, so an initializer that only loads a register is evaluated when the roots that
+ * fill it store or call (T3), numbers each noreturn call's kill cell (after the slots and field arrays: a cell it alone writes,
+ * r2), and builds x->pq when the function has a call or an initializer list, the only operations whose siblings are
+ * indeterminately sequenced.  Only the nodes the walk evaluates take part (x->live). */
 void seq_mark(Ctx *x)
 {
     El *e = x->L->e;
-    size_t nb = x->sl.len + x->fa.len, nc = nb, nw, nn = e->nodes.len, i, q, p, no = 0;
-    Wd *w, *cw, *sub, *cm, *t2;
+    size_t nc = x->sl.len + x->fa.len, nn = e->nodes.len, i, q, p, no = 0;
     uint32_t *ord, *cur, r1;
     uint8_t *seen;
     Roots R;
@@ -131,7 +230,7 @@ void seq_mark(Ctx *x)
         uint32_t n = ord[p], j;
         unsigned f = x->eff[n];
         if (e->nodes.data[n].op == TO_CALL && call_noret(x, &e->nodes.data[n]))
-            x->kcell[n] = (uint32_t)nc++ + 1;       /* a kill cell, after the slots and field arrays */
+            x->kcell[n] = (uint32_t)nc++ + 1;
         for (j = 0; j < e->nodes.data[n].nkids; j++)
             if (kid(x->L, n, j) != TN)
                 f |= x->eff[kid(x->L, n, j)];
@@ -146,66 +245,88 @@ void seq_mark(Ctx *x)
             }
         x->eff[n] = (uint8_t)f;
     }
-    for (p = 0; p < no; p++)        /* only a call or an initializer list has indeterminately sequenced siblings */
+    for (p = 0; p < no; p++)
         if (e->nodes.data[ord[p]].op == TO_CALL || (e->nodes.data[ord[p]].op == TO_LOCAL && e->nodes.data[ord[p]].nkids > 1))
             break;
-    if (!nc || p == no)
-        return;
-    nw = (nc + 63) / 64;
-    w = xa(x, nn * nw * sizeof *w);
-    cw = xa(x, nn * nw * sizeof *cw);
-    sub = xa(x, nn * nw * sizeof *sub);
-    cm = xa(x, nn * nw * sizeof *cm);
-    t2 = xa(x, 2 * nw * sizeof *t2);
-    for (p = 0; p < no; p++) {      /* kids, and a register's roots, before the node */
-        const TNode *t;
-        i = ord[p];
-        t = &e->nodes.data[i];
-        from_kids(x, &R, (uint32_t)i, w, w, nw, false);
-        from_kids(x, &R, (uint32_t)i, cw, cw, nw, false);
-        if (t->op == TO_CALL)
-            call_writes(x, cw + i * nw);
-        if (x->kcell[i])
-            set(cw + i * nw, x->kcell[i] - 1);
-        if (t->op == TO_STORE) {
-            int c = store_cell(x, e->kids.data[t->kid0]);
-            if (c >= 0)
-                set(w + i * nw, (size_t)c);
-            else
-                for (q = 0; q < nb; q++)
-                    set(w + i * nw, q);
-        }
-        for (q = 0; q < nw; q++)
-            w[i * nw + q] |= cw[i * nw + q];
-        if (t->op == TO_LOCAL)
-            others(x, (uint32_t)i, w, sub, nw, t2, t2 + nw);
-        else if (t->nkids > 1) {    /* every operation the walk evaluates with two operands runs them unsequenced (an extra mark only costs a proof) */
-            others(x, (uint32_t)i, cw, sub, nw, t2, t2 + nw);
-            others(x, (uint32_t)i, w, cm, nw, t2, t2 + nw);
-        }
+    if (nc && p < no)               /* else nothing is poisoned and no call can die */
+        pq_build(x, ord, no, nc);
+}
+
+/* Whether key k has a position in [lo, hi]. */
+static bool any(const struct Pq *q, size_t k, uint32_t lo, uint32_t hi)
+{
+    uint32_t a = q->ks[k], b = q->ks[k + 1];
+    if (lo > hi)
+        return false;
+    while (a < b) {
+        uint32_t m = a + (b - a) / 2;
+        if (q->kp[m] < lo)
+            a = m + 1;
+        else
+            b = m;
     }
-    for (p = no; p-- > 0;) {        /* the node before its kids and its register's roots */
-        i = ord[p];
-        from_kids(x, &R, (uint32_t)i, sub, sub, nw, true);
-        from_kids(x, &R, (uint32_t)i, cm, cm, nw, true);
-        if (e->nodes.data[i].op == TO_CALL)
-            for (q = 0; q < nw; q++)
-                sub[i * nw + q] |= cm[i * nw + q];
+    return a < q->ks[k + 1] && q->kp[a] <= hi;
+}
+
+/* Whether a call in pre-order range [lo, hi] may write cell c: any field array (the state havocs them all after one, prove_call.c:
+ * the callee may reach any allocation, not only through its arguments), and its own kill.  Never a slot. */
+static bool call_writes(Ctx *x, uint32_t lo, uint32_t hi, size_t c)
+{
+    const struct Pq *q = x->pq;
+    if (c < x->sl.len)
+        return false;
+    return any(q, c < x->sl.len + x->fa.len ? q->nc : c, lo, hi);
+}
+
+/* Whether something in [lo, hi] may write cell c: a call, a store to c, or a store whose cell is unknown. */
+static bool writes(Ctx *x, uint32_t lo, uint32_t hi, size_t c)
+{
+    const struct Pq *q = x->pq;
+    return call_writes(x, lo, hi, c) || (c < x->sl.len + x->fa.len && (any(q, q->nc + 1, lo, hi) || any(q, c, lo, hi)));
+}
+
+/* Whether an indeterminately sequenced sibling of node n may write cell c (or run kill cell c).  Walks n's G-ancestors m; under
+ * m's kid-parent p the other operands are the ranges either side of m's.  An initializer list's elements see each other's writes;
+ * any other operation with two operands (taken as unsequenced: an extra mark only costs a proof) shows an operand its siblings'
+ * calls' writes, and shows a call there everything its siblings write (its contract). */
+bool seq_sib(Ctx *x, uint32_t n, size_t c)
+{
+    struct Pq *q = x->pq;
+    bool call = nd(x->L, n)->op == TO_CALL;
+    size_t sp = 0;
+    q->ep++;
+    visit(q, n, q->stk, &sp);
+    while (sp) {
+        uint32_t m = q->stk[--sp], p = q->par[m];
+        if (p != TN) {
+            uint32_t lo1 = q->pre[p] + 1, hi1 = q->pre[m] - 1, lo2 = q->end[m] + 1, hi2 = q->end[p];
+            const TNode *t = nd(x->L, p);
+            if (t->op == TO_LOCAL ? writes(x, lo1, hi1, c) || writes(x, lo2, hi2, c)
+                : t->nkids > 1 && (call_writes(x, lo1, hi1, c) || call_writes(x, lo2, hi2, c) ||
+                                   (call && (writes(x, lo1, hi1, c) || writes(x, lo2, hi2, c)))))
+                return true;
+            visit(q, p, q->stk, &sp);
+        }
+        up_loads(x, q, m, q->stk, &sp);
     }
-    x->pois = sub;
-    x->pcw = cw;
-    x->pnw = nw;
+    return false;
+}
+
+/* Whether a call under node n may write cell c (or run kill cell c). */
+bool seq_under(Ctx *x, uint32_t n, size_t c)
+{
+    return call_writes(x, x->pq->pre[n], x->pq->end[n], c);
 }
 
 /* cur, the value of cell c at node n, or a fresh one when a sibling of n may write c. */
 PsT seq_pois(Ctx *x, uint32_t n, int c, PsT cur)
 {
     char nm[24];
-    if (!x->pois || !seqon(x) || c < 0)
+    if (!x->pq || !seqon(x) || c < 0)
         return cur;
-    if (!x->live[n])                /* guard: seq_mark left this node's marks empty */
+    if (!x->live[n])                /* guard: seq_mark took this node as dead and left it out of G */
         unsup(x, "internal: poison read at node %u, which seq_mark took as dead", n);
-    if (!(x->pois[n * x->pnw + (size_t)c / 64] >> (c % 64) & 1))
+    if (!seq_sib(x, n, (size_t)c))
         return cur;
     snprintf(nm, sizeof nm, "z%u", x->nfresh++);
     return (size_t)c < x->sl.len ? ps_var(&x->ps, nm, PS_BV, x->sl.data[c].w) : ps_var(&x->ps, nm, PS_ARR, x->fa.data[(size_t)c - x->sl.len].w);
