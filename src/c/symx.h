@@ -78,6 +78,7 @@ int sx_broken(const SxSolver *s);
 /* Ends the solver and starts the same command again, with the same wait, on a fresh pipe (nothing asserted or declared);
  * false, with the reason in err and the pipe broken, if the new one does not start. */
 bool sx_restart(SxSolver *s, char *err, size_t errn);
+const char *sx_cmd(const SxSolver *s);                  /* the command sx_open was given */
 /* One raw round trip for another client of the pipe (prove_smt.c): sends text, returns the answer up to the echo that
  * ends it, valid until the next call; NULL if the pipe broke. */
 const char *sx_raw(SxSolver *s, const char *text);

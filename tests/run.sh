@@ -37,6 +37,8 @@ set -u
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 CEREAL=${CEREAL:-$ROOT/cereal}
 REFCC=${REFCC:-gcc}
+# no --prove failure memo (src/c/prove_memo.h): every goal is decided by the solver, so a golden shows today's prover
+export CEREAL_PROVE_MEMO=
 TMP=${TMPDIR:-/tmp}/cereal-test.$$
 mkdir -p "$TMP"
 trap 'rm -rf "$TMP"' EXIT INT TERM

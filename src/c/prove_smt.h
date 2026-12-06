@@ -87,6 +87,7 @@ enum { PS_VALID, PS_INVALID, PS_UNKNOWN, PS_ERROR, PS_TIMEOUT };   /* PS_TIMEOUT
 PsSolver *ps_open(const char *cmd, char *err, size_t errn);   /* cmd as symx's sx_open takes it (`z3 -in -smt2`) */
 void ps_close(PsSolver *s);
 void ps_wait(PsSolver *s, int ms);                            /* the hang guard of every pipe s opens (sx_wait) */
+void ps_memo(PsSolver *s, const char *dir);                   /* keep and reuse `unknown` answers in dir (prove_memo.h); NULL: off */
 /* Is goal true whenever all n hyps are?  One pipe serves many queries; each starts from a (reset), so
  * variables are declared again, and a pipe that broke or hung is replaced before the next query.  rlimit is z3's deterministic budget (0: none).  A term with PS_B2I (a spec's exact arithmetic)
  * is PS_UNKNOWN here: only the Int tier reads it. */

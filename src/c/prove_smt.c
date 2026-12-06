@@ -5,6 +5,7 @@
 #include <string.h>
 
 #include "hash.h"
+#include "prove_memo.h"
 #include "symx.h"
 
 typedef VEC(PsT) PsVec;
@@ -438,6 +439,7 @@ struct PsSolver {
     const Ps *ps;               /* the DAG whose variables are declared on the pipe */
     VEC(uint8_t) declared;      /* per variable of ps */
     char *model;                /* z3's reply to get-value for the last query's bit-vector variables when it was `sat`, else NULL */
+    char *memo_dir, *memo_id;   /* the failure memo (prove_memo.h), both NULL when off */
 };
 
 PsSolver *ps_open(const char *cmd, char *err, size_t errn)
@@ -456,10 +458,18 @@ void ps_close(PsSolver *s)
     sx_close(s->sx);
     vec_free(&s->declared);
     free(s->model);
+    ps_memo(s, NULL);
     free(s);
 }
 
 void ps_wait(PsSolver *s, int ms) { sx_wait(s->sx, ms); }
+
+void ps_memo(PsSolver *s, const char *dir)
+{
+    free(s->memo_dir); free(s->memo_id);
+    s->memo_dir = s->memo_id = NULL;
+    if (dir && (s->memo_id = pm_solver_id(sx_cmd(s->sx))) != NULL) s->memo_dir = xstrdup(dir);
+}
 
 /* A working pipe for the next query: one that broke or hung (its solver killed) is restarted.  A hang would otherwise make
  * every later goal of the function a solver error. */
@@ -609,7 +619,7 @@ static bool beyond_abv(const Ps *ps, PsT t)
 
 static int valid_q(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, unsigned long rlimit)
 {
-    StrBuf q = {0};
+    StrBuf q = {0}, key = {0};
     bool full, pure_int;
     const char *a;
     size_t i;
@@ -621,13 +631,10 @@ static int valid_q(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, uns
     free(s->model);
     s->model = NULL;
     if (s->hung) return PS_TIMEOUT;
-    if (!live(s)) return PS_ERROR;
     full = beyond_abv(ps, goal);
     for (i = 0; i < n && !full; i++) full = beyond_abv(ps, hyps[i]);
-    a = sx_raw(s->sx, full ? "(reset)\n(set-option :produce-models true)\n(set-logic ALL)\n"
-                           : "(reset)\n(set-option :produce-models true)\n(set-logic QF_ABV)\n");
-    if (!a) return lost(s);
-    if (strstr(a, "(error")) return PS_ERROR;
+    sb_puts(&q, full ? "(reset)\n(set-option :produce-models true)\n(set-logic ALL)\n"
+                     : "(reset)\n(set-option :produce-models true)\n(set-logic QF_ABV)\n");
     s->ps = ps;
     s->declared.len = 0;
     for (i = 0; i < n; i++) mark_bound(s, ps, hyps[i]);
@@ -648,12 +655,20 @@ static int valid_q(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, uns
     for (i = 0; i < n && pure_int; i++) pure_int = !ps_has(ps, hyps[i], PS_FORALL) && !ps_has(ps, hyps[i], PS_SEL) && !ps_has(ps, hyps[i], PS_STORE);
     pure_int = pure_int && !ps_has(ps, goal, PS_FORALL) && !ps_has(ps, goal, PS_SEL) && !ps_has(ps, goal, PS_STORE);
     sb_puts(&q, pure_int ? "))\n(check-sat-using smt)\n" : "))\n(check-sat)\n");
-    a = sx_raw(s->sx, sb_cstr(&q));
+    if (s->memo_id) {
+        sb_printf(&key, "%s\n%s", s->memo_id, sb_cstr(&q));
+        if (pm_has(s->memo_dir, sb_cstr(&key))) { sb_free(&q); sb_free(&key); return PS_UNKNOWN; }
+    }
+    a = live(s) ? sx_raw(s->sx, sb_cstr(&q)) : NULL;
     sb_free(&q);
-    if (!a) return lost(s);
-    if (strstr(a, "(error")) return PS_ERROR;
-    while (*a == ' ' || *a == '\n' || *a == '\r') a++;
-    r = !strncmp(a, "unsat", 5) ? PS_VALID : !strncmp(a, "sat", 3) ? PS_INVALID : !strncmp(a, "unknown", 7) ? PS_UNKNOWN : PS_ERROR;
+    if (!a) r = lost(s);
+    else if (strstr(a, "(error")) r = PS_ERROR;
+    else {
+        while (*a == ' ' || *a == '\n' || *a == '\r') a++;
+        r = !strncmp(a, "unsat", 5) ? PS_VALID : !strncmp(a, "sat", 3) ? PS_INVALID : !strncmp(a, "unknown", 7) ? PS_UNKNOWN : PS_ERROR;
+    }
+    if (r == PS_UNKNOWN && s->memo_id) pm_put(s->memo_dir, sb_cstr(&key));
+    sb_free(&key);
     if (r == PS_INVALID) fetch_model(s, ps);
     return r;
 }

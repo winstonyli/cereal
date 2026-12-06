@@ -392,6 +392,7 @@ static bool rt(SxSolver *s, const char *text, bool *err) { (void)s; (void)text; 
 void sx_limit(SxSolver *s, unsigned long rlimit) { s->rlimit = rlimit; }
 void sx_wait(SxSolver *s, int ms) { s->wait_ms = ms; }
 int sx_broken(const SxSolver *s) { return s->broken; }
+const char *sx_cmd(const SxSolver *s) { return s->cmd; }
 
 const char *sx_raw(SxSolver *s, const char *text) {
     bool e = false;

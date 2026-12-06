@@ -5,6 +5,7 @@
  * (design decision e3); the code after it is a region analysed from a havoced state, under the requires and the
  * invariants of that cut point.  Reaching a cut point ends a path and yields that point's invariant goals. */
 #include "c/prove_int.h"
+#include "c/prove_memo.h"
 
 /* ---- the graph ---- */
 
@@ -624,6 +625,11 @@ void prove_func(Cfg *L, const uint32_t *ord, FILE *out)
     x.ord = ord;
     x.gnode = TN;
     sv = ps_open("z3 -in -smt2", err, sizeof err);
+    if (sv) {
+        char *memo = pm_dir();
+        ps_memo(sv, memo);
+        free(memo);
+    }
     if (!sv) {
         fprintf(out, "%s: unsupported: no solver: %s\n", fn, err);
         unsupported = 1;

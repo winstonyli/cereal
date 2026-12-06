@@ -1,8 +1,37 @@
 /* prove_smt_test.c - the self-test of the prover's term DAG and solver queries (`cereal selftest prove`; see prove_smt.h). */
 #include "prove_smt.h"
+#include "prove_memo.h"
 
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#ifdef PM_POSIX
+#include <dirent.h>
+#include <unistd.h>
+
+/* The memo files in dir (the name of the last in one, when given); with no one, removes them. */
+static int memo_files(const char *dir, char *one, size_t n)
+{
+    DIR *d = opendir(dir);
+    struct dirent *e;
+    int k = 0;
+    if (!d) return -1;
+    while ((e = readdir(d)) != NULL) {
+        if (e->d_name[0] == '.') continue;
+        k++;
+        if (one) snprintf(one, n, "%s", e->d_name);
+        else {
+            StrBuf p = {0};
+            sb_printf(&p, "%s/%s", dir, e->d_name);
+            unlink(sb_cstr(&p));
+            sb_free(&p);
+        }
+    }
+    closedir(d);
+    return k;
+}
+#endif
 
 static void expect(int *failures, const char *what, int got, int want)
 {
@@ -107,6 +136,57 @@ int prove_selftest(void)
             ps_close(t);
         }
     }
+
+#ifdef PM_POSIX
+    /* the failure memo (prove_memo.h): an `unknown` is kept and answered again without the solver; a proof is not kept; an
+     * entry counts only when its whole text matches the query */
+    {
+        char tmpl[] = "/tmp/cereal-memo-XXXXXX", ent[256], *dir = mkdtemp(tmpl);
+        PsSolver *t = ps_open("z3 -in -smt2", err, sizeof err);
+        PsT a = ps_resize(&ps, ps_var(&ps, "ma", PS_BV, 32), 64, false), b = ps_resize(&ps, ps_var(&ps, "mb", PS_BV, 32), 64, false);
+        PsT hf[3] = { ult(&ps, one, a), ult(&ps, one, b), ule(&ps, a, b) };
+        PsT prod = ps_op(&ps, PS_EQ, ps_op(&ps, PS_BVMUL, a, b), ps_bvc(&ps, 64, UINT64_C(2147483647) * UINT64_C(2147483629)));
+        PsT nf = ps_op(&ps, PS_NOT, prod, 0);
+        if (!dir || !t) { fprintf(stderr, "prove selftest: memo: %s\n", dir ? err : "mkdtemp"); failures++; }
+        else {
+            ps_memo(t, dir);
+            h[0] = ule(&ps, n, szD); h[1] = ult(&ps, i, n);
+            expect(&failures, "memo: a proof", ps_valid(t, &ps, h, 2, ult(&ps, i, szD), 0), PS_VALID);
+            expect(&failures, "memo: a proof is not kept", memo_files(dir, ent, sizeof ent), 0);
+            expect(&failures, "memo: factoring at a small rlimit", ps_valid(t, &ps, hf, 3, nf, 1000), PS_UNKNOWN);
+            expect(&failures, "memo: the unknown is kept", memo_files(dir, ent, sizeof ent), 1);
+            {
+                static const char lo[] = "(set-option :rlimit 1000)";
+                StrBuf path = {0}, k2 = {0}, k3 = {0};
+                char *key, *at, *p3;
+                size_t len;
+                sb_printf(&path, "%s/%s", dir, ent);
+                key = read_file(sb_cstr(&path), &len);
+                if (key && (at = strstr(key, lo)) != NULL) {
+                    /* the same query at a budget it cannot finish within the wait: answered from the memo, so not a timeout */
+                    sb_printf(&k2, "%.*s(set-option :rlimit 4000000000)%s", (int)(at - key), key, at + strlen(lo));
+                    pm_put(dir, sb_cstr(&k2));
+                    ps_wait(t, 300);
+                    expect(&failures, "memo: a kept unknown skips the solver", ps_valid(t, &ps, hf, 3, nf, 4000000000UL), PS_UNKNOWN);
+                    expect(&failures, "memo: kept", pm_has(dir, sb_cstr(&k2)), 1);
+                    /* a file at another key's place that holds k2's text is not that key's entry */
+                    sb_printf(&k3, "%sx", sb_cstr(&k2));
+                    p3 = pm_path(dir, sb_cstr(&k3));
+                    {
+                        FILE *f = fopen(p3, "w");
+                        if (f) { fputs(sb_cstr(&k2), f); fclose(f); }
+                    }
+                    expect(&failures, "memo: a text mismatch is a miss", pm_has(dir, sb_cstr(&k3)), 0);
+                    free(p3);
+                } else { fprintf(stderr, "prove selftest: memo: entry %s has no %s\n", sb_cstr(&path), lo); failures++; }
+                free(key); sb_free(&path); sb_free(&k2); sb_free(&k3);
+            }
+            memo_files(dir, NULL, 0);           /* empties it */
+            rmdir(dir);
+        }
+        ps_close(t);
+    }
+#endif
 
     /* the nested loop's write bound: nonlinear as bit-vectors, instant through the Int tier (S7) */
     h[0] = ule(&ps, r, lim); h[1] = ule(&ps, c, lim); h[2] = ult(&ps, i, r); h[3] = ult(&ps, j, c);
