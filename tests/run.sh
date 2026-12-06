@@ -1099,10 +1099,9 @@ done
 if command -v dash >/dev/null 2>&1; then
     if dash -n "$ROOT/tests/run.sh"; then ok; else bad "run.sh: not POSIX sh (dash -n)"; fi
 fi
-# size guard: no src/c/prove_*.c over 1000 lines; the allowlist (prove_smt.c, 1085 lines) may only shrink
+# size guard: no src/c/prove_*.c over 1000 lines (the last allowlist entry, prove_smt.c, went when its self-test moved out)
 for f in "$ROOT"/src/c/prove_*.c; do
-    case "$f" in */prove_smt.c) lim=1085 ;; *) lim=1000 ;; esac
-    if [ "$(wc -l <"$f")" -le "$lim" ]; then ok; else bad "size guard: ${f##*/} exceeds $lim lines"; fi
+    if [ "$(wc -l <"$f")" -le 1000 ]; then ok; else bad "size guard: ${f##*/} exceeds 1000 lines"; fi
 done
 if command -v z3 >/dev/null 2>&1; then   # the prover's term DAG and solver pipe (docs/PROVER_DESIGN.md)
     if "$CEREAL" selftest prove </dev/null; then ok; else bad "selftest prove"; fi
