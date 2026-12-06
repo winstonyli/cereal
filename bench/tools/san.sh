@@ -17,8 +17,11 @@ nice -n 10 make -j${SAN_JOBS:-8} CFLAGS="-O1 -g -fsanitize=address,undefined -fn
 # discards stderr, and the scan at the end fails on any file.  gcc's UBSan runtime has no
 # log_path, so UBSan traps (-fsanitize-undefined-trap-on-error) and ASan logs the SIGILL
 # (handle_sigill=1) with the frame of the failing line.  A seeded program built the same
-# way proves the detector sees a report; its logs go to a separate directory.
-LOGS=$(mktemp -d "${TMPDIR:-/tmp}/san-logs.XXXXXX")
+# way proves the detector sees a report; its logs go to a separate directory.  The logs live
+# beside the build, not in /tmp: WSL empties /tmp when its VM idles, which lost a report
+# before anyone read it (2026-12-06, docs/runs.md q1-suite2).
+mkdir -p "$DST-logs"
+LOGS=$(mktemp -d "$DST-logs/run.XXXXXX")
 mkdir "$LOGS/seed"
 export ASAN_OPTIONS=detect_leaks=${LEAKS:-0}:handle_sigill=1:log_path=$LOGS/asan
 nice -n 10 sh tests/run.sh 2>&1 | grep -E '^FAIL: |^[0-9]+ passed, [0-9]+ failed$' || true
@@ -32,7 +35,8 @@ if ! ls "$LOGS"/seed/* >/dev/null 2>&1; then
 fi
 n=$(find "$LOGS" -maxdepth 1 -type f -name 'asan.*' | wc -l)
 if [ "$n" != 0 ]; then
-    for f in "$LOGS"/asan.*; do head -6 "$f"; done
+    # each report's head, as "report: " lines that the gate keeps
+    for f in "$LOGS"/asan.*; do head -12 "$f" | sed 's/^/report: /'; done
     echo "reports kept in $LOGS"
 else
     rm -rf "$LOGS"
