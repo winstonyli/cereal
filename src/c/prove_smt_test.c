@@ -90,6 +90,23 @@ int prove_selftest(void)
         expect(&failures, "long names are distinct", ps_valid(s, &ps, h, 2, ult(&ps, l2, szD), 0), PS_INVALID);
     }
 
+    /* the hang guard: a query past the wait (factoring a 62-bit product of two primes) is PS_TIMEOUT, and the next query on
+     * the same solver gets a new pipe and its own answer */
+    {
+        PsSolver *t = ps_open("z3 -in -smt2", err, sizeof err);
+        PsT a = ps_resize(&ps, ps_var(&ps, "fa", PS_BV, 32), 64, false), b = ps_resize(&ps, ps_var(&ps, "fb", PS_BV, 32), 64, false);
+        PsT hf[3] = { ult(&ps, one, a), ult(&ps, one, b), ule(&ps, a, b) };
+        PsT prod = ps_op(&ps, PS_EQ, ps_op(&ps, PS_BVMUL, a, b), ps_bvc(&ps, 64, UINT64_C(2147483647) * UINT64_C(2147483629)));
+        if (!t) { fprintf(stderr, "prove selftest: %s\n", err); failures++; }
+        else {
+            ps_wait(t, 300);
+            expect(&failures, "factoring times out", ps_valid(t, &ps, hf, 3, ps_op(&ps, PS_NOT, prod, 0), 0), PS_TIMEOUT);
+            h[0] = ule(&ps, n, szD); h[1] = ult(&ps, i, n);
+            expect(&failures, "copy bound after a timeout", ps_valid(t, &ps, h, 2, ult(&ps, i, szD), 0), PS_VALID);
+            ps_close(t);
+        }
+    }
+
     /* the nested loop's write bound: nonlinear as bit-vectors, instant through the Int tier (S7) */
     h[0] = ule(&ps, r, lim); h[1] = ule(&ps, c, lim); h[2] = ult(&ps, i, r); h[3] = ult(&ps, j, c);
     h[4] = ule(&ps, ps_op(&ps, PS_BVMUL, r, c), szD);

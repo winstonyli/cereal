@@ -434,6 +434,7 @@ void ps_print(const Ps *ps, PsT t, StrBuf *sb)
 
 struct PsSolver {
     SxSolver *sx;
+    bool hung;                  /* a query of the current call (ps_valid, ps_valid_int, ps_prove) timed out: the rest answer PS_TIMEOUT */
     const Ps *ps;               /* the DAG whose variables are declared on the pipe */
     VEC(uint8_t) declared;      /* per variable of ps */
     char *model;                /* z3's reply to get-value for the last query's bit-vector variables when it was `sat`, else NULL */
@@ -456,6 +457,24 @@ void ps_close(PsSolver *s)
     vec_free(&s->declared);
     free(s->model);
     free(s);
+}
+
+void ps_wait(PsSolver *s, int ms) { sx_wait(s->sx, ms); }
+
+/* A working pipe for the next query: one that broke or hung (its solver killed) is restarted.  A hang would otherwise make
+ * every later goal of the function a solver error. */
+static bool live(PsSolver *s)
+{
+    char err[200];
+    return !sx_broken(s->sx) || sx_restart(s->sx, err, sizeof err);
+}
+
+/* The verdict when a round trip returned nothing; a timeout ends the current call's other queries (one wait per goal). */
+static int lost(PsSolver *s)
+{
+    if (sx_broken(s->sx) != SX_HUNG) return PS_ERROR;
+    s->hung = true;
+    return PS_TIMEOUT;
 }
 
 const char *ps_model(const PsSolver *s) { return s->model; }
@@ -601,11 +620,14 @@ static int valid_q(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, uns
     /* The logic picks z3's solver: QF_ABV answered the instantiated copy-loop goal in 0.09 s where ALL took 16 s. */
     free(s->model);
     s->model = NULL;
+    if (s->hung) return PS_TIMEOUT;
+    if (!live(s)) return PS_ERROR;
     full = beyond_abv(ps, goal);
     for (i = 0; i < n && !full; i++) full = beyond_abv(ps, hyps[i]);
     a = sx_raw(s->sx, full ? "(reset)\n(set-option :produce-models true)\n(set-logic ALL)\n"
                            : "(reset)\n(set-option :produce-models true)\n(set-logic QF_ABV)\n");
-    if (!a || strstr(a, "(error")) return PS_ERROR;
+    if (!a) return lost(s);
+    if (strstr(a, "(error")) return PS_ERROR;
     s->ps = ps;
     s->declared.len = 0;
     for (i = 0; i < n; i++) mark_bound(s, ps, hyps[i]);
@@ -628,16 +650,17 @@ static int valid_q(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, uns
     sb_puts(&q, pure_int ? "))\n(check-sat-using smt)\n" : "))\n(check-sat)\n");
     a = sx_raw(s->sx, sb_cstr(&q));
     sb_free(&q);
-    if (!a || strstr(a, "(error")) return PS_ERROR;
+    if (!a) return lost(s);
+    if (strstr(a, "(error")) return PS_ERROR;
     while (*a == ' ' || *a == '\n' || *a == '\r') a++;
     r = !strncmp(a, "unsat", 5) ? PS_VALID : !strncmp(a, "sat", 3) ? PS_INVALID : !strncmp(a, "unknown", 7) ? PS_UNKNOWN : PS_ERROR;
     if (r == PS_INVALID) fetch_model(s, ps);
     return r;
 }
 
-int ps_valid(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, unsigned long rlimit)
+static int valid(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, unsigned long rlimit)
 {
-    bool q = ps_has(ps, goal, PS_FORALL), b2i = ps_has(ps, goal, PS_B2I);
+    bool q =ps_has(ps, goal, PS_FORALL), b2i = ps_has(ps, goal, PS_B2I);
     size_t i;
     for (i = 0; i < n && !q; i++) q = ps_has(ps, hyps[i], PS_FORALL);
     for (i = 0; i < n && !b2i; i++) b2i = ps_has(ps, hyps[i], PS_B2I);
@@ -649,6 +672,12 @@ int ps_valid(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, unsigned 
      * `unknown` at the full budget and the full query proved it in 0.7 s. */
     if (q && valid_inst(s, ps, hyps, n, goal, rlimit / 10) == PS_VALID) return PS_VALID;
     return valid_q(s, ps, hyps, n, goal, rlimit);
+}
+
+int ps_valid(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, unsigned long rlimit)
+{
+    s->hung = false;
+    return valid(s, ps, hyps, n, goal, rlimit);
 }
 
 /* One goal over some hypotheses.  A hypothesis's image is faithful only when its own obligations hold, and proving them
@@ -691,7 +720,7 @@ static bool pq_hold(PsQ *q, size_t k)
     if (q->proved.data[k]) return true;
     if (q->failed.data[k] == q->set.len + 1) return false;
     pq_args(q);
-    if (ps_valid(q->s, q->c.ps, q->args.data, q->args.len, q->c.obl.data[k], q->rlimit) == PS_VALID) q->proved.data[k] = q->set.len + 1;
+    if (valid(q->s, q->c.ps, q->args.data, q->args.len, q->c.obl.data[k], q->rlimit) == PS_VALID) q->proved.data[k] = q->set.len + 1;
     else q->failed.data[k] = q->set.len + 1;
     return q->proved.data[k] != 0;
 }
@@ -767,10 +796,10 @@ static int valid_int_goal(PsQ *q, PsT goal)
     for (i = m; i < q->c.obl.len; i++)
         if (!pq_hold(q, i)) return PS_UNKNOWN;
     pq_args(q);
-    return ps_valid(q->s, q->c.ps, q->args.data, q->args.len, g, q->rlimit);
+    return valid(q->s, q->c.ps, q->args.data, q->args.len, g, q->rlimit);
 }
 
-int ps_valid_int(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, unsigned long rlimit)
+static int valid_int(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, unsigned long rlimit)
 {
     PsQ q = {0};
     PsVec h = {0};
@@ -785,6 +814,12 @@ int ps_valid_int(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, unsig
     vec_free(&q.c.facts); vec_free(&q.c.obl); vec_free(&q.c.lv); vec_free(&q.set); vec_free(&q.args); vec_free(&q.setk);
     vec_free(&q.himg); vec_free(&q.o0); vec_free(&q.o1); vec_free(&q.in); vec_free(&q.proved); vec_free(&q.failed);
     return r;
+}
+
+int ps_valid_int(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, unsigned long rlimit)
+{
+    s->hung = false;
+    return valid_int(s, ps, hyps, n, goal, rlimit);
 }
 
 /* Does t multiply two things neither of which is a constant?  Those are the goals bit-vectors cannot answer (S8). */
@@ -802,10 +837,11 @@ int ps_prove(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, unsigned 
     size_t i;
     int r;
     for (i = 0; i < n && !mul; i++) mul = var_mul(ps, hyps[i]);
+    s->hung = false;
     /* Over a multiply the bit-vector query spends its whole budget to no answer, so the Int tier goes first. */
-    if (mul && ps_valid_int(s, ps, hyps, n, goal, rlimit) == PS_VALID) return PS_VALID;
-    r = ps_valid(s, ps, hyps, n, goal, rlimit);
+    if (mul && valid_int(s, ps, hyps, n, goal, rlimit) == PS_VALID) return PS_VALID;
+    r = valid(s, ps, hyps, n, goal, rlimit);
     /* Only a proof is taken from the Int tier: with a hypothesis left out, its `sat` proves nothing. */
-    if (!mul && r == PS_UNKNOWN && ps_valid_int(s, ps, hyps, n, goal, rlimit) == PS_VALID) return PS_VALID;
+    if (!mul && r == PS_UNKNOWN && valid_int(s, ps, hyps, n, goal, rlimit) == PS_VALID) return PS_VALID;
     return r;
 }

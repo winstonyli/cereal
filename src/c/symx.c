@@ -6,6 +6,7 @@
 
 #if defined(__unix__) || defined(__APPLE__)
 #include <errno.h>
+#include <fcntl.h>
 #include <poll.h>
 #include <signal.h>
 #include <sys/wait.h>
@@ -68,15 +69,20 @@ uint32_t sx_tab(Sx *sx, uint32_t idx, const uint64_t *w, size_t n) {
 
 struct SxSolver {
     int to, from;               /* pipe ends: commands out, answers in */
-    long pid;
+    long pid;                   /* the running solver; 0 when none */
+    char *cmd;                  /* run by sh; sx_restart runs it again */
     const Sx *sx;
     VEC(uint8_t) def;           /* per node: 0 unseen, 1 reachable (being defined), 2 defined */
     VEC(uint8_t) declared;      /* per input offset: its constant is declared */
     VEC(uint32_t) syms;         /* the declared offsets, in order */
     unsigned long rlimit;
-    bool broken;
+    int wait_ms;                /* the longest a reply may take: past it the solver is killed (a hang guard; rlimit is the budget) */
+    int broken;                 /* 0, or SX_BROKE / SX_HUNG: no further round trip */
     StrBuf in;                  /* answer text */
 };
+
+/* An error reply or a failed round trip ends the pipe; a hang that rt already recorded stays one. */
+static void fail(SxSolver *s) { if (!s->broken) s->broken = SX_BROKE; }
 
 static void put_bits(StrBuf *sb, unsigned w, uint64_t v) {
     if (w < 64) v &= (1ull << w) - 1;
@@ -259,7 +265,7 @@ static bool rt(SxSolver *s, const char *text, bool *err) {
     while (off < len) {
         ssize_t w = write(s->to, cmd.data + off, len - off);
         if (w < 0 && errno == EINTR) continue;
-        if (w <= 0) { sb_free(&cmd); s->broken = true; return false; }
+        if (w <= 0) { sb_free(&cmd); fail(s); return false; }
         off += (size_t)w;
     }
     sb_free(&cmd);
@@ -267,13 +273,18 @@ static bool rt(SxSolver *s, const char *text, bool *err) {
     for (;;) {
         char buf[4096];
         struct pollfd p = { s->from, POLLIN, 0 };
-        int pr = poll(&p, 1, 120000);
+        int pr = poll(&p, 1, s->wait_ms);
         ssize_t r;
         if (pr < 0 && errno == EINTR) continue;
-        if (pr <= 0) { s->broken = true; return false; }
+        if (pr == 0) {                  /* hung: killed, so sx_close does not wait out the query */
+            kill((pid_t)s->pid, SIGKILL);
+            s->broken = SX_HUNG;
+            return false;
+        }
+        if (pr < 0) { fail(s); return false; }
         r = read(s->from, buf, sizeof buf);
         if (r < 0 && errno == EINTR) continue;
-        if (r <= 0) { s->broken = true; return false; }
+        if (r <= 0) { fail(s); return false; }
         sb_putn(&s->in, buf, (size_t)r);
         if (s->in.len >= 8 && memcmp(s->in.data + s->in.len - 8, eoq, 8) == 0) break;
     }
@@ -282,47 +293,82 @@ static bool rt(SxSolver *s, const char *text, bool *err) {
     return true;
 }
 
-SxSolver *sx_open(const char *cmd, char *err, size_t errn) {
+/* Ends the running solver, if any: its input closes (an idle solver exits; a hung one was killed) and it is reaped. */
+static void stop(SxSolver *s) {
+    int st;
+    if (!s->pid) return;
+    close(s->to);
+    close(s->from);
+    waitpid((pid_t)s->pid, &st, 0);
+    s->pid = 0;
+}
+
+/* Starts s->cmd and checks it with a probe query; false, with the reason in err and the pipe broken, if it does not start
+ * or answer.  sh execs the command, so s->pid is the solver itself (a simple command; a compound one keeps sh as its
+ * parent) and a hang's kill reaches it, while it stays in cereal's process group, where Ctrl-C reaches it too. */
+static bool start(SxSolver *s, char *err, size_t errn) {
     int a[2], b[2];
-    SxSolver *s;
     pid_t pid;
     bool e = false;
+    StrBuf c = {0};
     signal(SIGPIPE, SIG_IGN);
-    if (pipe(a) < 0 || pipe(b) < 0) { snprintf(err, errn, "pipe: %s", strerror(errno)); return NULL; }
+    s->broken = SX_BROKE;
+    if (pipe(a) < 0) { snprintf(err, errn, "pipe: %s", strerror(errno)); return false; }
+    if (pipe(b) < 0) { snprintf(err, errn, "pipe: %s", strerror(errno)); close(a[0]); close(a[1]); return false; }
+    /* close-on-exec, so no later solver holds this pipe open (its solver would never read end of input); dup2 clears it on 0 and 1 */
+    for (int i = 0; i < 2; i++) { fcntl(a[i], F_SETFD, FD_CLOEXEC); fcntl(b[i], F_SETFD, FD_CLOEXEC); }
+    sb_printf(&c, "exec %s", s->cmd);
     pid = fork();
-    if (pid < 0) { snprintf(err, errn, "fork: %s", strerror(errno)); return NULL; }
+    if (pid < 0) {
+        snprintf(err, errn, "fork: %s", strerror(errno));
+        close(a[0]); close(a[1]); close(b[0]); close(b[1]); sb_free(&c);
+        return false;
+    }
     if (pid == 0) {
         dup2(a[0], 0);
         dup2(b[1], 1);
         close(a[0]); close(a[1]); close(b[0]); close(b[1]);
-        execl("/bin/sh", "sh", "-c", cmd, (char *)NULL);
+        execl("/bin/sh", "sh", "-c", sb_cstr(&c), (char *)NULL);
         _exit(127);
     }
+    sb_free(&c);
     close(a[0]);
     close(b[1]);
-    s = xcalloc(1, sizeof *s);
     s->to = a[1];
     s->from = b[0];
     s->pid = pid;
-    s->rlimit = 0;
+    s->broken = 0;
     if (!rt(s, "(set-option :produce-models true)\n(set-logic QF_BV)\n"
                "(declare-const p (_ BitVec 8))\n(assert (= (bvmul p #x03) #x63))\n(check-sat)\n",
             &e) ||
         e || strncmp(s->in.data, "sat", 3) != 0) {
-        snprintf(err, errn, "solver '%s' does not answer an SMT-LIB2 query%s%.80s", cmd,
+        snprintf(err, errn, "solver '%s' does not answer an SMT-LIB2 query%s%.80s", s->cmd,
                  s->broken ? "" : ": ", s->broken ? "" : s->in.data);
-        sx_close(s);
-        return NULL;
+        stop(s);
+        s->broken = SX_BROKE;
+        return false;
     }
+    return true;
+}
+
+SxSolver *sx_open(const char *cmd, char *err, size_t errn) {
+    SxSolver *s = xcalloc(1, sizeof *s);
+    s->cmd = xstrdup(cmd);
+    s->wait_ms = SX_WAIT_MS;
+    if (!start(s, err, errn)) { sx_close(s); return NULL; }
     return s;
 }
 
+bool sx_restart(SxSolver *s, char *err, size_t errn) {
+    stop(s);
+    s->def.len = s->declared.len = s->syms.len = 0;
+    return start(s, err, errn);
+}
+
 void sx_close(SxSolver *s) {
-    int st;
     if (!s) return;
-    close(s->to);
-    close(s->from);
-    waitpid((pid_t)s->pid, &st, 0);
+    stop(s);
+    free(s->cmd);
     vec_free(&s->def);
     vec_free(&s->declared);
     vec_free(&s->syms);
@@ -338,11 +384,14 @@ SxSolver *sx_open(const char *cmd, char *err, size_t errn) {
     return NULL;
 }
 void sx_close(SxSolver *s) { (void)s; }
+bool sx_restart(SxSolver *s, char *err, size_t errn) { (void)s; snprintf(err, errn, "the solver pipe needs POSIX fork/pipe"); return false; }
 static bool rt(SxSolver *s, const char *text, bool *err) { (void)s; (void)text; (void)err; return false; }
 
 #endif
 
 void sx_limit(SxSolver *s, unsigned long rlimit) { s->rlimit = rlimit; }
+void sx_wait(SxSolver *s, int ms) { s->wait_ms = ms; }
+int sx_broken(const SxSolver *s) { return s->broken; }
 
 const char *sx_raw(SxSolver *s, const char *text) {
     bool e = false;
@@ -360,7 +409,7 @@ void sx_begin(SxSolver *s, const Sx *sx) {
     sb_puts(&sb, "(reset)\n(set-option :produce-models true)\n");
     if (s->rlimit) sb_printf(&sb, "(set-option :rlimit %lu)\n", s->rlimit);
     sb_puts(&sb, "(set-logic QF_BV)\n");
-    if (!rt(s, sb.data, &e) || e) s->broken = true;
+    if (!rt(s, sb.data, &e) || e) fail(s);
     sb_free(&sb);
 }
 
@@ -372,7 +421,7 @@ bool sx_assert(SxSolver *s, uint32_t a, bool want) {
     put_cond(s, &sb, a, want);
     ok = rt(s, sb.data, &e) && !e;
     sb_free(&sb);
-    if (!ok) s->broken = true;
+    if (!ok) fail(s);
     return ok;
 }
 
@@ -387,7 +436,7 @@ int sx_try(SxSolver *s, const SxCond *c, size_t n, SxModel *m) {
     sb_puts(&sb, "(push 1)\n");
     for (size_t i = 0; i < n; i++) put_cond(s, &sb, c[i].a, c[i].want);
     sb_puts(&sb, "(check-sat)\n");
-    if (!rt(s, sb.data, &e) || e) { sb_free(&sb); s->broken = true; return SX_ERROR; }
+    if (!rt(s, sb.data, &e) || e) { sb_free(&sb); fail(s); return SX_ERROR; }
     if (!strncmp(s->in.data, "sat", 3)) res = SX_SAT;
     else if (!strncmp(s->in.data, "unsat", 5)) res = SX_UNSAT;
     else res = SX_UNKNOWN;
@@ -397,7 +446,7 @@ int sx_try(SxSolver *s, const SxCond *c, size_t n, SxModel *m) {
         sb_puts(&sb, "(get-value (");
         for (size_t i = 0; i < s->syms.len; i++) sb_printf(&sb, "%ss%u", i ? " " : "", s->syms.data[i]);
         sb_puts(&sb, "))\n");
-        if (!rt(s, sb.data, &e) || e) { sb_free(&sb); s->broken = true; return SX_ERROR; }
+        if (!rt(s, sb.data, &e) || e) { sb_free(&sb); fail(s); return SX_ERROR; }
         for (const char *p = s->in.data; (p = strstr(p, "(s")) != NULL;) {
             char *q;
             unsigned long off = strtoul(p + 2, &q, 10);
@@ -415,7 +464,7 @@ int sx_try(SxSolver *s, const SxCond *c, size_t n, SxModel *m) {
         sb.len = 0;
     }
     sb_puts(&sb, "(pop 1)\n");
-    if (!rt(s, sb.data, &e) || e) s->broken = true;
+    if (!rt(s, sb.data, &e) || e) fail(s);
     sb_free(&sb);
     return s->broken ? SX_ERROR : res;
 }

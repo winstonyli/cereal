@@ -67,6 +67,17 @@ SxSolver *sx_open(const char *cmd, char *err, size_t errn);
 void sx_close(SxSolver *s);
 /* Resource limit per query for the next sx_begin (0: none); a deterministic budget, not time. */
 void sx_limit(SxSolver *s, unsigned long rlimit);
+/* The longest a reply may take (default SX_WAIT_MS): past it the solver is killed and the pipe is SX_HUNG.  A guard against a
+ * solver that never answers, far above what an rlimit takes, so an answer does not depend on the machine's speed. */
+#define SX_WAIT_MS 600000
+void sx_wait(SxSolver *s, int ms);
+enum { SX_BROKE = 1, SX_HUNG };
+/* 0 while the pipe works; SX_BROKE after a failed read or write (or an error reply to sx_begin, sx_assert or sx_try; sx_raw
+ * hands such a reply back), SX_HUNG after a reply took too long.  Either way every later call fails until sx_restart. */
+int sx_broken(const SxSolver *s);
+/* Ends the solver and starts the same command again, with the same wait, on a fresh pipe (nothing asserted or declared);
+ * false, with the reason in err and the pipe broken, if the new one does not start. */
+bool sx_restart(SxSolver *s, char *err, size_t errn);
 /* One raw round trip for another client of the pipe (prove_smt.c): sends text, returns the answer up to the echo that
  * ends it, valid until the next call; NULL if the pipe broke. */
 const char *sx_raw(SxSolver *s, const char *text);

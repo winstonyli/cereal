@@ -589,7 +589,8 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
             const Goal *g = &x->goals.data[k];
             int res = ps_prove(sv, &x->ps, x->base.data, x->base.len, g->conj, RLIMIT);
             const char *st = res == PS_VALID ? "proved" : res == PS_INVALID ? "not proved (sat)"
-                           : res == PS_UNKNOWN ? "not proved (unknown)" : "not proved (solver error)";
+                           : res == PS_UNKNOWN ? "not proved (unknown)" : res == PS_TIMEOUT ? "not proved (timeout)"
+                           : "not proved (solver error)";
             fputs("  ", out);
             put_loc(x->c, out, g->loc);
             fprintf(out, "  %-22s %s\n", st, g->label);
