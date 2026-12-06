@@ -240,13 +240,16 @@ bool param_rec(Ctx *x, int al) { return x->al.data[al].parent == PAR_PARAM && x-
 PsT ptr_isnull(Ctx *x, Val v)
 {
     char nm[48];
+    PsT b;
     if (x->al.data[v.al].nelem || param_rec(x, v.al))
         return notq(x, ps_true(&x->ps));
-    if (x->al.data[v.al].parent >= 0)
-        snprintf(nm, sizeof nm, "nf%u", x->nfresh++);
-    else
+    if (x->al.data[v.al].parent >= 0) {
+        b = ps_fresh(&x->ps, PS_BOOL, 0);
+    } else {
         snprintf(nm, sizeof nm, "nul%d", v.al);
-    return op2(x, PS_AND, ps_var(&x->ps, nm, PS_BOOL, 0), op2(x, PS_EQ, x->al.data[v.al].len, ps_bvc(&x->ps, 64, 0)));      /* a NULL has no elements: $len(p) >= 1 makes p non-null */
+        b = ps_var(&x->ps, nm, PS_BOOL, 0);
+    }
+    return op2(x, PS_AND, b, op2(x, PS_EQ, x->al.data[v.al].len, ps_bvc(&x->ps, 64, 0)));      /* a NULL has no elements: $len(p) >= 1 makes p non-null */
 }
 
 /* The path allocation of the pointer field at byte offset poff of allocation parent; -1 when there is none. */

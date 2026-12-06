@@ -40,12 +40,15 @@ PsT ps_var(Ps *ps, const char *name, int sort, unsigned w)
     size_t h, i;
     memset(&v, 0, sizeof v);
     snprintf(v.name, sizeof v.name, "%s", name);
-    if (2 * (ps->v.len + 1) > ps->vhcap) {          /* grow, and put every variable back */
+    if (!v.name[0] || (v.name[0] == 'f' && strspn(v.name + 1, "0123456789") == strlen(v.name + 1)))
+        fatal("internal: ps_var name '%s' is empty or a fresh variable's", v.name);
+    if (2 *(ps->v.len + 1) > ps->vhcap) {          /* grow, and put every variable back */
         free(ps->vh);
         ps->vhcap = ps->vhcap ? 2 * ps->vhcap : 64;
         ps->vh = xcalloc(ps->vhcap, sizeof *ps->vh);
         for (i = 0; i < ps->v.len; i++)
-            ps->vh[var_slot(ps, ps->v.data[i].name)] = (uint32_t)i + 1;
+            if (ps->v.data[i].name[0])
+                ps->vh[var_slot(ps, ps->v.data[i].name)] = (uint32_t)i + 1;
     }
     h = var_slot(ps, v.name);
     if (ps->vh[h]) {
@@ -57,6 +60,22 @@ PsT ps_var(Ps *ps, const char *name, int sort, unsigned w)
         ps->vh[h] = (uint32_t)i + 1;
     }
     return mk(ps, PS_VAR, ps->v.data[i].sort, ps->v.data[i].w, 0, 0, 0, i);
+}
+
+PsT ps_fresh(Ps *ps, int sort, unsigned w)
+{
+    PsVar v;
+    memset(&v, 0, sizeof v);
+    v.sort = (uint8_t)sort; v.w = (uint8_t)w;
+    vec_push(&ps->v, v);
+    return mk(ps, PS_VAR, v.sort, v.w, 0, 0, 0, ps->v.len - 1);
+}
+
+const char *ps_name(const Ps *ps, size_t i, char buf[24])
+{
+    if (ps->v.data[i].name[0]) return ps->v.data[i].name;
+    snprintf(buf, 24, "f%zu", i);
+    return buf;
 }
 
 PsT ps_op(Ps *ps, int op, PsT a, PsT b)
@@ -244,9 +263,10 @@ static PsT img_bv(PsImg *c, PsT t, int hint, int *view)
         *view = hint;
         return img_const(ps, n.w, n.k, hint);
     case PS_VAR: {
-        char nm[48];
-        if (n.sort != PS_BV || strlen(ps->v.data[n.k].name) + 2 >= sizeof ((PsVar *)0)->name) return 0;
-        snprintf(nm, sizeof nm, "%s.i", ps->v.data[n.k].name);
+        char nm[48], fb[24];
+        const char *vn = ps_name(ps, n.k, fb);
+        if (n.sort != PS_BV || strlen(vn) + 2 >= sizeof ((PsVar *)0)->name) return 0;
+        snprintf(nm, sizeof nm, "%s.i", vn);
         if (!(a = int_var(ps, nm))) return 0;
         while (c->lv.len <= n.k) vec_push(&c->lv, V_NONE);
         if (c->lv.data[n.k] == V_NONE) {            /* the first consumer picks the view; the range is a fact of the leaf */
@@ -366,16 +386,17 @@ static void put_sort(StrBuf *sb, int sort, unsigned w)
 void ps_print(const Ps *ps, PsT t, StrBuf *sb)
 {
     const PsNode *n = ps_at(ps, t);
+    char fb[24];
     switch (n->op) {
     case PS_TRUE: sb_puts(sb, "true"); return;
     case PS_FALSE: sb_puts(sb, "false"); return;
     case PS_BVC: sb_printf(sb, "(_ bv%llu %u)", (unsigned long long)n->k, (unsigned)n->w); return;
     case PS_INTC: sb_printf(sb, "%llu", (unsigned long long)n->k); return;
     case PS_P64: sb_puts(sb, "18446744073709551616"); return;
-    case PS_VAR: sb_puts(sb, ps->v.data[n->k].name); return;
+    case PS_VAR: sb_puts(sb, ps_name(ps, n->k, fb)); return;
     case PS_FORALL:
         sb_puts(sb, "(forall ((");
-        sb_puts(sb, ps->v.data[ps_at(ps, n->a)->k].name);
+        sb_puts(sb, ps_name(ps, ps_at(ps, n->a)->k, fb));
         sb_putc(sb, ' ');
         put_sort(sb, ps_at(ps, n->a)->sort, ps_at(ps, n->a)->w);
         sb_puts(sb, ")) ");
@@ -442,10 +463,11 @@ static void fetch_model(PsSolver *s, const Ps *ps)
 {
     StrBuf q = {0};
     const char *a;
+    char fb[24];
     size_t i;
     for (i = 0; i < s->declared.len && i < ps->v.len; i++)
         if (s->declared.data[i] && ps->v.data[i].sort == PS_BV)
-            sb_printf(&q, "%s%s", q.len ? " " : "(get-value (", ps->v.data[i].name);
+            sb_printf(&q, "%s%s", q.len ? " " : "(get-value (", ps_name(ps, i, fb));
     if (q.len) {
         sb_puts(&q, "))\n");
         a = sx_raw(s->sx, sb_cstr(&q));
@@ -462,7 +484,8 @@ static void declare(PsSolver *s, const Ps *ps, PsT t, StrBuf *sb)
         while (s->declared.len < ps->v.len) vec_push(&s->declared, 0);
         if (!s->declared.data[n->k]) {
             s->declared.data[n->k] = 1;
-            sb_printf(sb, "(declare-const %s ", ps->v.data[n->k].name);
+            char fb[24];
+            sb_printf(sb, "(declare-const %s ", ps_name(ps, n->k, fb));
             put_sort(sb, n->sort, n->w);
             sb_puts(sb, ")\n");
         }
@@ -844,6 +867,21 @@ int prove_selftest(void)
     h[0] = ule(&ps, n, szD); h[1] = ult(&ps, i, n);
     expect(&failures, "copy bound", ps_valid(s, &ps, h, 2, ult(&ps, i, szD), 0), PS_VALID);
     expect(&failures, "copy bound without n <= szD", ps_valid(s, &ps, h + 1, 1, ult(&ps, i, szD), 0), PS_INVALID);
+
+    /* fresh variables: printed by index, distinct, and declared and imaged (f<k>.i) like named ones in both tiers */
+    {
+        PsT f1 = ps_fresh(&ps, PS_BV, 64), f2 = ps_fresh(&ps, PS_BV, 64);
+        char want[64];
+        snprintf(want, sizeof want, "(bvadd f%u f%u)", (unsigned)ps_at(&ps, f1)->k, (unsigned)ps_at(&ps, f2)->k);
+        ps_print(&ps, ps_op(&ps, PS_BVADD, f1, f2), &sb);
+        if (ps_at(&ps, f1)->k == ps_at(&ps, f2)->k || strcmp(sb_cstr(&sb), want))
+            { fprintf(stderr, "prove selftest: fresh: %s, want %s\n", sb_cstr(&sb), want); failures++; }
+        sb_free(&sb);
+        h[0] = ule(&ps, n, szD); h[1] = ult(&ps, f1, n);
+        expect(&failures, "fresh copy bound", ps_valid(s, &ps, h, 2, ult(&ps, f1, szD), 0), PS_VALID);
+        expect(&failures, "fresh copy bound by Int", ps_valid_int(s, &ps, h, 2, ult(&ps, f1, szD), 0), PS_VALID);
+        expect(&failures, "fresh variables are distinct", ps_valid(s, &ps, h, 2, ult(&ps, f2, szD), 0), PS_INVALID);
+    }
 
     /* the nested loop's write bound: nonlinear as bit-vectors, instant through the Int tier (S7) */
     h[0] = ule(&ps, r, lim); h[1] = ule(&ps, c, lim); h[2] = ult(&ps, i, r); h[3] = ult(&ps, j, c);

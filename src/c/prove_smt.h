@@ -2,7 +2,7 @@
  *
  * Terms have four sorts: Bool, bit-vectors of 8, 16, 32 or 64 bits, unbounded Int and the array
  * (64-bit index, an element of 8, 16, 32 or 64 bits: the sort's w) that a per-allocation memory is made of.  Variables are
- * named; a quantifier binds one.  The rewrites the engine's tiers need are functions over the DAG
+ * named, or fresh (no name finds one; it prints by its index); a quantifier binds one.  The rewrites the engine's tiers need are functions over the DAG
  * (substitution, the bit-vector-to-Int rewrite with its no-wrap obligations); printing is SMT-LIB2.
  * symx.h's DAG stays the evaluator's; the two share only the solver pipe. */
 #ifndef CEREAL_PROVE_SMT_H
@@ -42,7 +42,7 @@ typedef struct PsNode {
 } PsNode;
 
 typedef struct PsVar {
-    char name[40];
+    char name[40];                      /* empty for a fresh variable: it prints as f<index> (ps_name) */
     uint8_t sort, w;
 } PsVar;
 
@@ -60,6 +60,8 @@ PsT ps_true(Ps *ps);
 PsT ps_bvc(Ps *ps, unsigned w, uint64_t v);
 PsT ps_intc(Ps *ps, uint64_t v);
 PsT ps_var(Ps *ps, const char *name, int sort, unsigned w);   /* the same name, the same variable */
+PsT ps_fresh(Ps *ps, int sort, unsigned w);                   /* a new variable no name finds; ps_var refuses a name of the form f<digits> */
+const char *ps_name(const Ps *ps, size_t i, char buf[24]);    /* variable i's name: its own, or f<i> formatted into buf */
 PsT ps_op(Ps *ps, int op, PsT a, PsT b);                      /* the binary and unary operations (b: 0 for PS_NOT) */
 PsT ps_resize(Ps *ps, PsT a, unsigned w, bool sign);          /* a bit-vector as w bits: zero- or sign-extended, or truncated */
 PsT ps_b2i(Ps *ps, PsT a, bool sign);                         /* the number a bit-vector's bits mean (exact arithmetic over it is Int) */

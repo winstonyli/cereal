@@ -319,17 +319,20 @@ bool seq_under(Ctx *x, uint32_t n, size_t c)
 }
 
 /* cur, the value of cell c at node n, or a fresh one when a sibling of n may write c. */
+void seq_live(Ctx *x, uint32_t n)
+{
+    if (x->pq && seqon(x) && !x->live[n])
+        unsup(x, "internal: poison read at node %u, which seq_mark took as dead", n);
+}
+
 PsT seq_pois(Ctx *x, uint32_t n, int c, PsT cur)
 {
-    char nm[24];
     if (!x->pq || !seqon(x) || c < 0)
         return cur;
-    if (!x->live[n])                /* guard: seq_mark took this node as dead and left it out of G */
-        unsup(x, "internal: poison read at node %u, which seq_mark took as dead", n);
+    seq_live(x, n);
     if (!seq_sib(x, n, (size_t)c))
         return cur;
-    snprintf(nm, sizeof nm, "z%u", x->nfresh++);
-    return (size_t)c < x->sl.len ? ps_var(&x->ps, nm, PS_BV, x->sl.data[c].w) : ps_var(&x->ps, nm, PS_ARR, x->fa.data[(size_t)c - x->sl.len].w);
+    return (size_t)c < x->sl.len ? ps_fresh(&x->ps, PS_BV, x->sl.data[c].w) : ps_fresh(&x->ps, PS_ARR, x->fa.data[(size_t)c - x->sl.len].w);
 }
 
 /* Call n's contract sees a fresh array for each field array a sibling may write: the first call swaps them in, keeping the state's

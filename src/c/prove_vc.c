@@ -119,7 +119,6 @@ static Val ev_slice(Ctx *x, St *s, uint32_t n)
     PsT lo, hi, lo2, hi2, a, b, d, k, bound, eq;
     const Alloc *A, *B;
     const FArr *FA, *FB;
-    char nm[24];
     int j;
     for (j = 0; j < 6; j++)
         v[j] = ev(x, s, kid(x->L, n, (uint32_t)j));
@@ -146,8 +145,7 @@ static Val ev_slice(Ctx *x, St *s, uint32_t n)
     bound = andq(x, bound, op2(x, PS_BVULE, lo2, hi2));
     bound = andq(x, bound, op2(x, PS_BVULE, hi2, B->len));
     bound = andq(x, bound, op2(x, PS_EQ, d, op2(x, PS_BVSUB, hi2, lo2)));
-    snprintf(nm, sizeof nm, "k%u", x->nfresh++);
-    k = ps_var(&x->ps, nm, PS_BV, 64);
+    k = ps_fresh(&x->ps, PS_BV, 64);
     a = op2(x, PS_SEL, s->mem[farr_of(x, v[0].al, 0)], op2(x, PS_BVADD, lo, k));
     b = op2(x, PS_SEL, s->mem[farr_of(x, v[3].al, 0)], op2(x, PS_BVADD, lo2, k));
     eq = ps_forall(&x->ps, k, op2(x, PS_IMP, op2(x, PS_BVULT, k, d), op2(x, PS_EQ, a, b)));
@@ -679,11 +677,8 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
             PsT e;
             if (a.al == b.al)
                 e = op2(x, PS_EQ, a.t, b.t);
-            else {
-                char nm[48];
-                snprintf(nm, sizeof nm, "peq%u", x->nfresh++);
-                e = ps_var(&x->ps, nm, PS_BOOL, 0);
-            }
+            else
+                e = ps_fresh(&x->ps, PS_BOOL, 0);
             return boolv(x, t->ty, t->pun == P_EQEQ ? e : notq(x, e));
         }
         if (a.k == V_PTR || b.k == V_PTR) {         /* only == and != against NULL (the one 64-bit zero of pointer type): the pointer's own test */

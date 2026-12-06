@@ -102,7 +102,6 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
     int ral;
     unsigned w = 0;
     size_t i;
-    char nm[24];
     const char *name;
     if (x->inspec)
         return unsup(x, "a call in a spec");
@@ -188,28 +187,27 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
             check(x, s, t->loc, fmt_a(x, "valid pointer for %s", name), op2(x, PS_BVULT, bp[j].t, x->al.data[bp[j].al].len));
     }
     keep = xa(x, (x->fa.len ? x->fa.len : 1) * sizeof *keep);
-    seq_hide(x, s, n, keep);        /* the contract sees fresh arrays where a sibling may store before or after the body (prove_pois.c) */
-    if (usable)
+    seq_live(x, n);
+    if (usable && k->req.len) {
+        seq_hide(x, s, n, keep);        /* the contract sees fresh arrays where a sibling may store before or after the body (prove_pois.c) */
         for (i = 0; i < k->req.len; i++) {
             x->args = a;
             check(x, s, t->loc, fmt_a(x, "requires of %s", name), spec_term(x, s, k->req.data[i], k));
         }
-    seq_hide(x, s, n, keep);
+        seq_hide(x, s, n, keep);
+    }
     if (usable && !noret)       /* a noreturn callee's ensures never holds after it: nothing follows, and a sibling may run before it */
         for (i = 0; i < k->ens.len; i++)
             ens_goals(x, s, t->loc, name, k, k->ens.data[i], a);
-    for (i = 0; i < x->fa.len; i++) {           /* the callee may store to anything it can reach: every field array is fresh */
-        snprintf(nm, sizeof nm, "H%zu_%u", i, x->nfresh++);
-        s->mem[i] = ps_var(&x->ps, nm, PS_ARR, x->fa.data[i].w);
-    }
+    for (i = 0; i < x->fa.len; i++)             /* the callee may store to anything it can reach: every field array is fresh */
+        s->mem[i] = ps_fresh(&x->ps, PS_ARR, x->fa.data[i].w);
     if (vd) {
         r = mkv(V_VOID, 0, 0, false);
     } else if (ral >= 0) {
         r = mkv(V_PTR, zero64(x), 64, false);
         r.al = ral;
     } else {
-        snprintf(nm, sizeof nm, "c%u", x->nfresh++);
-        r = mkv(V_BV, ps_var(&x->ps, nm, PS_BV, w), w, sg);
+        r = mkv(V_BV, ps_fresh(&x->ps, PS_BV, w), w, sg);
         if (tkind(x->c, t->ty) == TY_BOOL)
             push_hy(s, op2(x, PS_BVULT, r.t, ps_bvc(&x->ps, w, 2)));
     }

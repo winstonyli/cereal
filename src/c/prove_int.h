@@ -85,7 +85,7 @@ typedef struct Ctx {
     VEC(uint32_t) es, et;
     VEC(PsT) base;
     St **pend;              /* per block: the states that arrived and wait for the block to run */
-    unsigned cur, nfresh;
+    unsigned cur;
     bool inspec;
     const Contract *inh;    /* the prototype contract this function inherits: its specs are evaluated in its own pool (T6) */
     const Contract *pool;   /* set while one of them is: a local symbol of that pool means the parameter of the same position here */
@@ -179,6 +179,7 @@ PsT seq_dead(Ctx *x, St *s, uint32_t n, bool opord);
 void seq_mark(Ctx *x);
 bool seq_sib(Ctx *x, uint32_t n, size_t c);
 bool seq_under(Ctx *x, uint32_t n, size_t c);
+void seq_live(Ctx *x, uint32_t n);      /* guard: refuses the function when seq_mark took node n as dead and left it out of G */
 PsT seq_pois(Ctx *x, uint32_t n, int c, PsT cur);
 void seq_hide(Ctx *x, St *s, uint32_t n, PsT *keep);
 int store_cell(Ctx *x, uint32_t tg);     /* prove_scan.c */
