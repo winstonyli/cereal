@@ -318,13 +318,14 @@ bool seq_under(Ctx *x, uint32_t n, size_t c)
     return call_writes(x, x->pq->pre[n], x->pq->end[n], c);
 }
 
-/* cur, the value of cell c at node n, or a fresh one when a sibling of n may write c. */
+/* Guard: refuses the function when node n is evaluated though seq_mark took it as dead and left it out of G. */
 void seq_live(Ctx *x, uint32_t n)
 {
     if (x->pq && seqon(x) && !x->live[n])
-        unsup(x, "internal: poison read at node %u, which seq_mark took as dead", n);
+        unsup(x, "internal: node %u evaluated, which seq_mark took as dead", n);
 }
 
+/* cur, the value of cell c at node n, or a fresh one when a sibling of n may write c. */
 PsT seq_pois(Ctx *x, uint32_t n, int c, PsT cur)
 {
     if (!x->pq || !seqon(x) || c < 0)
