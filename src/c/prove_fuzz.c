@@ -103,7 +103,7 @@ static uint64_t eval(const Ps *ps, PsT t, uint64_t x, uint64_t y)
     case PS_TRUE: return 1;
     case PS_FALSE: return 0;
     case PS_BVC: return n->k & mask(w);
-    case PS_VAR: return ps->v.data[n->k].name[0] == 'x' ? x : y;
+    case PS_VAR: return n->k == 0 ? x : y;          /* x is variable 0: prove_fuzz makes it first */
     case PS_RESIZE: {
         unsigned from = ps_at(ps, n->a)->w, to = (unsigned)(n->k & 0xff);
         a = eval(ps, n->a, x, y);

@@ -11,7 +11,7 @@ typedef VEC(PsT) PsVec;
 
 /* ---- the DAG ---- */
 
-void ps_free(Ps *ps) { vec_free(&ps->n); vec_free(&ps->v); free(ps->vh); ps->vh = NULL; ps->vhcap = 0; }
+void ps_free(Ps *ps) { vec_free(&ps->n); vec_free(&ps->v); sb_free(&ps->names); free(ps->vh); ps->vh = NULL; ps->vhcap = 0; }
 
 static PsT mk(Ps *ps, int op, int sort, unsigned w, PsT a, PsT b, PsT c, uint64_t k)
 {
@@ -25,36 +25,38 @@ PsT ps_true(Ps *ps) { return mk(ps, PS_TRUE, PS_BOOL, 0, 0, 0, 0, 0); }
 PsT ps_bvc(Ps *ps, unsigned w, uint64_t v) { return mk(ps, PS_BVC, PS_BV, w, 0, 0, 0, v); }
 PsT ps_intc(Ps *ps, uint64_t v) { return mk(ps, PS_INTC, PS_INT, 0, 0, 0, 0, v); }
 
-/* The slot of name in the index: the one holding it, or the empty one where it would go.  name is compared as stored (truncated). */
-static size_t var_slot(const Ps *ps, const char *name)
+static const char *vname(const Ps *ps, size_t i) { return ps->names.data + ps->v.data[i].name; }
+
+/* The slot of name in the index: the one holding it, or the empty one where it would go. */
+static size_t var_slot(const Ps *ps, const char *name, size_t len)
 {
-    size_t m = ps->vhcap - 1, h = (size_t)hash64(name, strlen(name), 0) & m;
-    while (ps->vh[h] && strcmp(ps->v.data[ps->vh[h] - 1].name, name))
+    size_t m = ps->vhcap - 1, h = (size_t)hash64(name, len, 0) & m;
+    while (ps->vh[h] && strcmp(vname(ps, ps->vh[h] - 1), name))
         h = (h + 1) & m;
     return h;
 }
 
 PsT ps_var(Ps *ps, const char *name, int sort, unsigned w)
 {
-    PsVar v;
-    size_t h, i;
-    memset(&v, 0, sizeof v);
-    snprintf(v.name, sizeof v.name, "%s", name);
-    if (!v.name[0] || (v.name[0] == 'f' && strspn(v.name + 1, "0123456789") == strlen(v.name + 1)))
-        fatal("internal: ps_var name '%s' is empty or a fresh variable's", v.name);
+    size_t h, i, len = strlen(name);
+    if (!len || (name[0] == 'f' && strspn(name + 1, "0123456789") == len - 1))
+        fatal("internal: ps_var name '%s' is empty or a fresh variable's", name);
     if (2 *(ps->v.len + 1) > ps->vhcap) {          /* grow, and put every variable back */
         free(ps->vh);
         ps->vhcap = ps->vhcap ? 2 * ps->vhcap : 64;
         ps->vh = xcalloc(ps->vhcap, sizeof *ps->vh);
         for (i = 0; i < ps->v.len; i++)
-            if (ps->v.data[i].name[0])
-                ps->vh[var_slot(ps, ps->v.data[i].name)] = (uint32_t)i + 1;
+            if (ps->v.data[i].name)
+                ps->vh[var_slot(ps, vname(ps, i), strlen(vname(ps, i)))] = (uint32_t)i + 1;
     }
-    h = var_slot(ps, v.name);
+    h = var_slot(ps, name, len);
     if (ps->vh[h]) {
         i = ps->vh[h] - 1;
     } else {
-        v.sort = (uint8_t)sort; v.w = (uint8_t)w;
+        PsVar v = { 0, (uint8_t)sort, (uint8_t)w };
+        if (!ps->names.len) sb_putc(&ps->names, 0);
+        v.name = (uint32_t)ps->names.len;
+        sb_putn(&ps->names, name, len + 1);
         i = ps->v.len;
         vec_push(&ps->v, v);
         ps->vh[h] = (uint32_t)i + 1;
@@ -64,16 +66,14 @@ PsT ps_var(Ps *ps, const char *name, int sort, unsigned w)
 
 PsT ps_fresh(Ps *ps, int sort, unsigned w)
 {
-    PsVar v;
-    memset(&v, 0, sizeof v);
-    v.sort = (uint8_t)sort; v.w = (uint8_t)w;
+    PsVar v = { 0, (uint8_t)sort, (uint8_t)w };
     vec_push(&ps->v, v);
     return mk(ps, PS_VAR, v.sort, v.w, 0, 0, 0, ps->v.len - 1);
 }
 
 const char *ps_name(const Ps *ps, size_t i, char buf[24])
 {
-    if (ps->v.data[i].name[0]) return ps->v.data[i].name;
+    if (ps->v.data[i].name) return vname(ps, i);
     snprintf(buf, 24, "f%zu", i);
     return buf;
 }
@@ -263,11 +263,13 @@ static PsT img_bv(PsImg *c, PsT t, int hint, int *view)
         *view = hint;
         return img_const(ps, n.w, n.k, hint);
     case PS_VAR: {
-        char nm[48], fb[24];
-        const char *vn = ps_name(ps, n.k, fb);
-        if (n.sort != PS_BV || strlen(vn) + 2 >= sizeof ((PsVar *)0)->name) return 0;
-        snprintf(nm, sizeof nm, "%s.i", vn);
-        if (!(a = int_var(ps, nm))) return 0;
+        StrBuf nm = {0};
+        char fb[24];
+        if (n.sort != PS_BV) return 0;
+        sb_printf(&nm, "%s.i", ps_name(ps, n.k, fb));
+        a = int_var(ps, sb_cstr(&nm));
+        sb_free(&nm);
+        if (!a) return 0;
         while (c->lv.len <= n.k) vec_push(&c->lv, V_NONE);
         if (c->lv.data[n.k] == V_NONE) {            /* the first consumer picks the view; the range is a fact of the leaf */
             c->lv.data[n.k] = (uint8_t)hint;

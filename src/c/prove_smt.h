@@ -42,13 +42,14 @@ typedef struct PsNode {
 } PsNode;
 
 typedef struct PsVar {
-    char name[40];                      /* empty for a fresh variable: it prints as f<index> (ps_name) */
+    uint32_t name;                      /* the name's offset in Ps.names; 0 for a fresh variable: it prints as f<index> (ps_name) */
     uint8_t sort, w;
 } PsVar;
 
 typedef struct Ps {
     VEC(PsNode) n;
     VEC(PsVar) v;
+    StrBuf names;           /* the named variables' names, each NUL-terminated, after one NUL (offset 0 names no variable) */
     uint32_t *vh;           /* v by name: open addressing, a slot holds index + 1 (0: empty), at most half full */
     size_t vhcap;           /* a power of two, or 0 before the first variable */
 } Ps;

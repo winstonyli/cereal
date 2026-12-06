@@ -77,6 +77,19 @@ int prove_selftest(void)
         expect(&failures, "fresh variables are distinct", ps_valid(s, &ps, h, 2, ult(&ps, f2, szD), 0), PS_INVALID);
     }
 
+    /* names have no length limit: two that differ only past 40 characters are two variables, each with its own Int image */
+    {
+        const char *pre = "long_name_long_name_long_name_long_name_";
+        char a1[64], a2[64];
+        snprintf(a1, sizeof a1, "%sa", pre); snprintf(a2, sizeof a2, "%sb", pre);
+        PsT l1 = ps_var(&ps, a1, PS_BV, 64), l2 = ps_var(&ps, a2, PS_BV, 64);
+        if (ps_at(&ps, l1)->k == ps_at(&ps, l2)->k || ps_at(&ps, ps_var(&ps, a1, PS_BV, 64))->k != ps_at(&ps, l1)->k)
+            { fprintf(stderr, "prove selftest: long names: %s and %s\n", a1, a2); failures++; }
+        h[0] = ule(&ps, n, szD); h[1] = ult(&ps, l1, n);
+        expect(&failures, "long name bound by Int", ps_valid_int(s, &ps, h, 2, ult(&ps, l1, szD), 0), PS_VALID);
+        expect(&failures, "long names are distinct", ps_valid(s, &ps, h, 2, ult(&ps, l2, szD), 0), PS_INVALID);
+    }
+
     /* the nested loop's write bound: nonlinear as bit-vectors, instant through the Int tier (S7) */
     h[0] = ule(&ps, r, lim); h[1] = ule(&ps, c, lim); h[2] = ult(&ps, i, r); h[3] = ult(&ps, j, c);
     h[4] = ule(&ps, ps_op(&ps, PS_BVMUL, r, c), szD);
