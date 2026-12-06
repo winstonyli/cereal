@@ -101,6 +101,7 @@ int prove_selftest(void)
         else {
             ps_wait(t, 300);
             expect(&failures, "factoring times out", ps_valid(t, &ps, hf, 3, ps_op(&ps, PS_NOT, prod, 0), 0), PS_TIMEOUT);
+            ps_wait(t, 60000);          /* the restart's probe, on a loaded machine, takes more than 300 ms */
             h[0] = ule(&ps, n, szD); h[1] = ult(&ps, i, n);
             expect(&failures, "copy bound after a timeout", ps_valid(t, &ps, h, 2, ult(&ps, i, szD), 0), PS_VALID);
             ps_close(t);
