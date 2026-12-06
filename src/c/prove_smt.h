@@ -49,6 +49,8 @@ typedef struct PsVar {
 typedef struct Ps {
     VEC(PsNode) n;
     VEC(PsVar) v;
+    uint32_t *vh;           /* v by name: open addressing, a slot holds index + 1 (0: empty), at most half full */
+    size_t vhcap;           /* a power of two, or 0 before the first variable */
 } Ps;
 
 void ps_free(Ps *ps);

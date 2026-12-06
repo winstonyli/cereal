@@ -4,13 +4,14 @@
 #include <stdio.h>
 #include <string.h>
 
+#include "hash.h"
 #include "symx.h"
 
 typedef VEC(PsT) PsVec;
 
 /* ---- the DAG ---- */
 
-void ps_free(Ps *ps) { vec_free(&ps->n); vec_free(&ps->v); }
+void ps_free(Ps *ps) { vec_free(&ps->n); vec_free(&ps->v); free(ps->vh); ps->vh = NULL; ps->vhcap = 0; }
 
 static PsT mk(Ps *ps, int op, int sort, unsigned w, PsT a, PsT b, PsT c, uint64_t k)
 {
@@ -24,17 +25,36 @@ PsT ps_true(Ps *ps) { return mk(ps, PS_TRUE, PS_BOOL, 0, 0, 0, 0, 0); }
 PsT ps_bvc(Ps *ps, unsigned w, uint64_t v) { return mk(ps, PS_BVC, PS_BV, w, 0, 0, 0, v); }
 PsT ps_intc(Ps *ps, uint64_t v) { return mk(ps, PS_INTC, PS_INT, 0, 0, 0, 0, v); }
 
+/* The slot of name in the index: the one holding it, or the empty one where it would go.  name is compared as stored (truncated). */
+static size_t var_slot(const Ps *ps, const char *name)
+{
+    size_t m = ps->vhcap - 1, h = (size_t)hash64(name, strlen(name), 0) & m;
+    while (ps->vh[h] && strcmp(ps->v.data[ps->vh[h] - 1].name, name))
+        h = (h + 1) & m;
+    return h;
+}
+
 PsT ps_var(Ps *ps, const char *name, int sort, unsigned w)
 {
-    size_t i;
-    for (i = 0; i < ps->v.len; i++)
-        if (!strcmp(ps->v.data[i].name, name)) break;
-    if (i == ps->v.len) {
-        PsVar v;
-        memset(&v, 0, sizeof v);
-        snprintf(v.name, sizeof v.name, "%s", name);
+    PsVar v;
+    size_t h, i;
+    memset(&v, 0, sizeof v);
+    snprintf(v.name, sizeof v.name, "%s", name);
+    if (2 * (ps->v.len + 1) > ps->vhcap) {          /* grow, and put every variable back */
+        free(ps->vh);
+        ps->vhcap = ps->vhcap ? 2 * ps->vhcap : 64;
+        ps->vh = xcalloc(ps->vhcap, sizeof *ps->vh);
+        for (i = 0; i < ps->v.len; i++)
+            ps->vh[var_slot(ps, ps->v.data[i].name)] = (uint32_t)i + 1;
+    }
+    h = var_slot(ps, v.name);
+    if (ps->vh[h]) {
+        i = ps->vh[h] - 1;
+    } else {
         v.sort = (uint8_t)sort; v.w = (uint8_t)w;
+        i = ps->v.len;
         vec_push(&ps->v, v);
+        ps->vh[h] = (uint32_t)i + 1;
     }
     return mk(ps, PS_VAR, ps->v.data[i].sort, ps->v.data[i].w, 0, 0, 0, i);
 }

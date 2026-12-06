@@ -1160,13 +1160,17 @@ if command -v z3 >/dev/null 2>&1; then   # the prover's term DAG and solver pipe
     # wide functions (d1): the poison sets (prove_pois.c) take memory linear in the function, not nodes times cells.  8000
     # locals or field stores beside one call took 502 MB and 333 MB with per-node bit arrays, 32 MB and 28 MB answered on
     # demand (2026-12-05; the process alone is about 28 MB).  Peak RSS, so not under ASan, whose shadow memory it counts.
+    # calls (h1): each call beside a sibling call makes a fresh array per field array, so a linear name lookup in ps_var
+    # (prove_smt.c) made the run quadratic in variables (400 such calls over 200 fields ran past 5 minutes); the timeout pins it.
     if [ -z "${ASAN_OPTIONS:-}" ] && [ -x /usr/bin/time ]; then
-        for sh in locals fields; do
+        for sh in locals fields calls; do
             case $sh in
             locals) { printf 'int ext(int);\nint f(int n)\n{\n    int s = 0;\n'; rep 8000 '    int v%d = n + %d;\n'
                       rep 8000 '    s = s + v%d - %d;\n'; printf '    return s + ext(n);\n}\n'; } >"$TMP/wide.c" ;;
             fields) { printf 'int ext(int);\nstruct S {\n'; rep 8000 '    int f%d; /* %d */\n'; printf '};\nint g(struct S *p, int n)\n{\n'
                       rep 8000 '    p->f%d = n + %d;\n'; printf '    return ext(n);\n}\n'; } >"$TMP/wide.c" ;;
+            calls) { printf 'int ext(int);\nstruct S {\n'; rep 300 '    int f%d; /* %d */\n'; printf '};\nint g(struct S *p, int n)\n{\n'
+                     rep 300 '    p->f%d = ext(n) + ext(%d);\n'; printf '    return 0;\n}\n'; } >"$TMP/wide.c" ;;
             esac
             /usr/bin/time -f %M -o "$TMP/wide.rss" timeout 60 "$CEREAL" check --target=x86_64-linux-gnu --prove "$TMP/wide.c" \
                 >"$TMP/wide.out" 2>&1 </dev/null
