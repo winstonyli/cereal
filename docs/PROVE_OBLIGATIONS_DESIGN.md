@@ -136,7 +136,7 @@ My calls (change on a word): distinctness of pointer parameters is an assumption
 
 - Pointer parameters that alias: trigger stage 6 (the object table) or a function whose proof depends on distinctness.
 - a conversion of a spec value beyond signed 64 bits (such arithmetic is exact Int, `PS_B2I`, proved by the Int tier alone; `PARKED.md`, `docs/NARROW_INT_PLAN.md` "As built").
-- Signed-overflow and one-past-pointer goals: trigger the integer and pointer rules (`SPECS.md` UB list). A signed `<<` of a negative or unrepresentable value is in the same class: UB in C17, wrapped here, under the banner; so is `INT_MIN / -1` and `INT_MIN % -1` (the solver's signed division wraps them).
+- Signed-overflow and one-past-pointer goals: trigger the integer and pointer rules (`SPECS.md` UB list). A signed `<<` of a negative or unrepresentable value is in the same class: UB in C17, wrapped here, under the banner; so is `INT_MIN / -1` and `INT_MIN % -1` (the solver's signed division wraps them). A constant expression gcc folds with signed overflow (`-INT_MIN`, `INT_MIN / -1`, `__builtin_abs(INT_MIN)`) is in the class too: it folds with no `EF_KEEP` and owes nothing (f7, 2026-12-05; `tests/prove/fold_ub.c` `abs_min`), unlike a shift count or a zero divisor (c1/b1).
 - Walks (`pcopy`; pointer locals are built for the P1 shapes only, `docs/PROVE_POINTER_LOCALS_PLAN.md`), calls, loads in specs: each waits for its own rule (calls: contracts at call sites).
 - Counterexample replay (running the model): stage 5; printing the model is built (g2). Inference (Houdini T1-T5): stage 4.
 

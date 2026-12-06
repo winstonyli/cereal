@@ -50,7 +50,7 @@ Per-obligation status: `proved(T0..T3)` / `runtime-check` / `failed(counterexamp
 
 - **Integer semantics.** Spec arithmetic is **mathematical**: `a + b <= INT_MAX` is a meaningful precondition, not itself an overflow. Checked mode evaluates it with overflow-detecting widening.
 - **Well-definedness.** A spec expression must itself be UB-free: `p != 0 && p[0] > 0` passes, `p[0] > 0` alone fails. This is checked with the same machinery.
-- **Macro expansion.** Specs *are* macro-expanded, so they can use `BUF_SIZE` and friends. `return` and `$…` builtins are recognized before expansion, the same way `defined` is in `#if`.
+- **Macro expansion.** Specs are *not* macro-expanded: a spec is a `#pragma cereal` whose text is lexed as written, so `BUF_SIZE` in a spec is an undeclared name. Decided as a1 in `SPEC_DIRECTIVES_DESIGN.md`, parked there until the first contract needs a macro; if expansion comes, `return` and the `$…` builtins would be recognized before it, the way `defined` is in `#if`.
 
 ## 4. Memory: permission modes (the main fork)
 

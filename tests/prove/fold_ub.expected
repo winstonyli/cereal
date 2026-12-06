@@ -57,6 +57,8 @@ umul0: assuming pointer parameters are distinct allocations; proved provided no 
   fold_ub.c:31:55  not proved (sat)       divisor
       with n = 0
 umul0: 0 proved, 1 not proved, 0 unsupported
+abs_min: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+abs_min: 0 proved, 0 not proved, 0 unsupported
 cplx_comma: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
 cplx_comma: 0 proved, 0 not proved, 0 unsupported
 and_dead: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows

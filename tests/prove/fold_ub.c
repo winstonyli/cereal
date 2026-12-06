@@ -29,6 +29,7 @@ int clz0(void) { return __builtin_clz(0); }
 int clz_trunc(void) { return __builtin_clz(4294967296L); }     /* converts to 0: undefined as clz0 */
 int null_mul(void) { return *(int *)0 * 0; }
 unsigned umul0(unsigned x, int n) { return x * 0 + 10 / n; }
+int abs_min(void) { return __builtin_abs(-2147483647 - 1); }   /* signed overflow: the banner's, as -INT_MIN; folds, owes nothing */
 int cplx_comma(void) { return (1.0 + 2.0i, 5); }       /* a complex constant does not vary: folds to 5 */
 
 /* owe nothing: the operand is never evaluated */
