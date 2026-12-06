@@ -13,7 +13,9 @@
 #include "c/prove_sum.h"
 #include "c/tcfg_int.h"
 
-#define RLIMIT 100000000UL
+/* z3's rlimit per query: 2.5x the most any proved goal used (7.8 M, a golden; the corpus at most 0.33 M; run 2026-12-06-r2-rlimit2,
+ * t3).  It was 100 M, which only made each `unknown` (m61_mul's, re-proved per includer) five times dearer. */
+#define RLIMIT 20000000UL
 
 enum { V_BV, V_BOOL, V_PTR, V_INT, V_VOID };
 

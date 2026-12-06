@@ -682,9 +682,9 @@ static int valid(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, unsig
     /* A spec's exact arithmetic (PS_B2I) is for the Int tier: z3's bv2nat has no sound, stable spelling here (an equality of two
      * bv2nat terms of different widths is rejected at parse time, z3 4.13). */
     if (b2i) return PS_UNKNOWN;
-    /* The instantiation tier proves or says nothing, and gets a tenth of the budget: the copy loops' goals need
-     * between 1M and 3.3M of the 100M (measured), while the nodstlen golden's "preserved" goal ran 25 s to
-     * `unknown` at the full budget and the full query proved it in 0.7 s. */
+    /* The instantiation tier proves or says nothing, and gets a tenth of the budget: its proved goals peak at 1.57 M (run
+     * 2026-12-06-r2-rlimit2, under a 10 M tier; 2 M since t3 cut RLIMIT to 20 M, goldens unchanged), while the nodstlen
+     * golden's "preserved" goal ran 25 s to `unknown` at a 100 M budget and the full query proved it in 0.7 s. */
     if (q && valid_inst(s, ps, hyps, n, goal, rlimit / 10) == PS_VALID) return PS_VALID;
     return valid_q(s, ps, hyps, n, goal, rlimit);
 }
