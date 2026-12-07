@@ -92,11 +92,16 @@ void pm_put(const char *dir, const char *key, const char *val)
 {
     char *p = pm_path(dir, key);
     StrBuf tmp = {0};
-    FILE *f;
+    FILE *f = NULL;
     size_t len = strlen(key) + 1, vn = strlen(val);
+    int fd;
     mkdirs(dir);
-    sb_printf(&tmp, "%s.%ld.tmp", p, (long)getpid());
-    f = fopen(sb_cstr(&tmp), "wb");
+    /* a name of its own (mkstemp): two threads of one process writing the same key must not share a temporary file, or
+     * one's truncation lands in the other's renamed entry and a reader takes the prefix */
+    sb_printf(&tmp, "%s.XXXXXX", p);
+    sb_cstr(&tmp);
+    fd = mkstemp(tmp.data);
+    if (fd >= 0 && !(f = fdopen(fd, "wb"))) { close(fd); remove(sb_cstr(&tmp)); }
     if (f) {
         bool ok = fwrite(key, 1, len, f) == len && fwrite(val, 1, vn, f) == vn;
         ok = fclose(f) == 0 && ok;
