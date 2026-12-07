@@ -25,7 +25,7 @@ typedef struct Contract {
 void sum_retain(Checker *c, uint32_t root);
 /* The retained contract of the function with symbol ref sym, or NULL. */
 const Contract *sum_find(Checker *c, uint32_t sym);
-/* checker_free */
-void prove_sums_free(Checker *c);
+/* checker_free: the prover's per-run state (the retained contracts and the solver) */
+void prove_free(Checker *c);
 
 #endif

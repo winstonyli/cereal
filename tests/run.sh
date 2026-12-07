@@ -1116,6 +1116,17 @@ if command -v z3 >/dev/null 2>&1; then   # the prover's term DAG and solver pipe
         { "$CEREAL" check --target=x86_64-linux-gnu --prove "$f" 2>&1 </dev/null; echo "exit $?"; } >"$TMP/prove.out"
         if diff -u "$n.expected" "$TMP/prove.out" >"$TMP/prove.diff"; then ok; else bad "prove/$n"; sed 's/^/    /' "$TMP/prove.diff" | head -20; fi
     done
+    # one solver per run, started by the first goal (y2): array_member's 18 functions spawn z3 once, a file with no goal never
+    mkdir -p "$TMP/z3spawn"
+    printf '#!/bin/sh\necho x >>"%s/z3spawn/n"\nexec %s "$@"\n' "$TMP" "$(command -v z3)" >"$TMP/z3spawn/z3"
+    chmod +x "$TMP/z3spawn/z3"
+    printf 'int id(int a) { return a; }\n' >"$TMP/z3spawn/nogoal.c"
+    for p in array_member.c:1 "$TMP/z3spawn/nogoal.c:0"; do
+        rm -f "$TMP/z3spawn/n"
+        PATH="$TMP/z3spawn:$PATH" "$CEREAL" check --target=x86_64-linux-gnu --prove "${p%:*}" >/dev/null 2>&1 </dev/null
+        ns=$(cat "$TMP/z3spawn/n" 2>/dev/null | wc -l)
+        if [ "$ns" = "${p##*:}" ]; then ok; else bad "prove: ${p%:*} started z3 $ns times, want ${p##*:}"; fi
+    done
     # retained contracts (tests/prove_sum, docs/PROVE_CALLS_FIELDS_PLAN.md T5): `--prove --dump-sums` lists each function's contract
     cd "$ROOT/tests/prove_sum"
     for f in *.c; do

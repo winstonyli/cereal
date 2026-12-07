@@ -3,6 +3,7 @@
 
 #include "c/cexpr_int.h"
 #include "c/check_int.h"
+#include "c/prove_smt.h"
 
 struct ProveSums {
     Contract **by;          /* indexed by symbol ref (file-scope functions only) */
@@ -135,9 +136,11 @@ const Contract *sum_find(Checker *c, uint32_t sym)
     return p && sym < p->n ? p->by[sym] : NULL;
 }
 
-void prove_sums_free(Checker *c)
+void prove_free(Checker *c)
 {
     size_t i;
+    ps_close(c->psv);
+    c->psv = NULL;
     if (!c->psums)
         return;
     for (i = 0; i < c->psums->n; i++)

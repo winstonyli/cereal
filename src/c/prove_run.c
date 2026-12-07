@@ -526,7 +526,25 @@ static const char *const assume_txt[] = {
     "the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element",
     "the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does)"};
 
-static void analyse(Ctx *x, PsSolver *sv, FILE *out)
+/* The run's solver: one z3 per Checker, started by the first goal and closed by prove_free, so a function with no goal starts
+ * none.  Each query begins with (reset), so nothing carries from one function to the next. */
+static PsSolver *solver(Ctx *x)
+{
+    char err[200];
+    if (!x->c->psv) {
+        char *memo;
+        if (!(x->c->psv = ps_open("z3 -in -smt2", err, sizeof err))) {
+            snprintf(x->why, sizeof x->why, "no solver: %s", err);
+            longjmp(x->jb, 1);
+        }
+        memo = pm_dir();
+        ps_memo(x->c->psv, memo);
+        free(memo);
+    }
+    return x->c->psv;
+}
+
+static void analyse(Ctx *x, FILE *out)
 {
     Cfg *L = x->L;
     size_t i, r;
@@ -588,7 +606,8 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
         }
         for (k = g0; k < x->goals.len && !x->refs[0]; k++) {
             const Goal *g = &x->goals.data[k];
-            int res = ps_prove(sv, &x->ps, x->base.data, x->base.len, g->conj, RLIMIT);
+            PsSolver *sv = solver(x);
+            int res = ps_prove(sv,&x->ps, x->base.data, x->base.len, g->conj, RLIMIT);
             const char *st = res == PS_VALID ? "proved" : res == PS_INVALID ? "not proved (sat)"
                            : res == PS_UNKNOWN ? "not proved (unknown)" : res == PS_TIMEOUT ? "not proved (timeout)"
                            : "not proved (solver error)";
@@ -613,8 +632,6 @@ static void analyse(Ctx *x, PsSolver *sv, FILE *out)
 void prove_func(Cfg *L, const uint32_t *ord, FILE *out)
 {
     Ctx x;
-    PsSolver *sv;
-    char err[200];
     volatile unsigned unsupported = 0;
     size_t i;
     const char *fn = L->e->fsym ? cident(L->e->c, csym(L->e->c, L->e->fsym)->name) : "?";
@@ -624,16 +641,7 @@ void prove_func(Cfg *L, const uint32_t *ord, FILE *out)
     x.c = L->e->c;
     x.ord = ord;
     x.gnode = TN;
-    sv = ps_open("z3 -in -smt2", err, sizeof err);
-    if (sv) {
-        char *memo = pm_dir();
-        ps_memo(sv, memo);
-        free(memo);
-    }
-    if (!sv) {
-        fprintf(out, "%s: unsupported: no solver: %s\n", fn, err);
-        unsupported = 1;
-    } else {
+    {
         FILE *buf = tmpfile();
         long len;
         if (!buf)
@@ -644,7 +652,7 @@ void prove_func(Cfg *L, const uint32_t *ord, FILE *out)
             fprintf(out, "%s: unsupported: %s\n", fn, x.why);
             unsupported = 1;
         } else {
-            analyse(&x, sv, buf);
+            analyse(&x, buf);
             if (buf != out) {
                 char chunk[512];
                 size_t n;
@@ -662,7 +670,6 @@ void prove_func(Cfg *L, const uint32_t *ord, FILE *out)
             }
             fprintf(out, "%s: %u proved, %u not proved, 0 unsupported\n", fn, x.proved, x.bad);
         }
-        ps_close(sv);
     }
     if ((x.bad || unsupported) && x.c->opt.tast_bad)
         ++*x.c->opt.tast_bad;

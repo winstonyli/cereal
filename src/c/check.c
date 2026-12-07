@@ -815,7 +815,7 @@ void checker_free(Checker *c)
     cexpr_free_params(c);
     cparm_free(c);
     csum_free(c);
-    prove_sums_free(c);
+    prove_free(c);
     csx_free(c->sx);
     sb_free(&c->esb[0]);
     sb_free(&c->esb[1]);
