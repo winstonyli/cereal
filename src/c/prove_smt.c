@@ -439,7 +439,7 @@ struct PsSolver {
     const Ps *ps;               /* the DAG whose variables are declared on the pipe */
     VEC(uint8_t) declared;      /* per variable of ps */
     char *model;                /* z3's reply to get-value for the last query's bit-vector variables when it was `sat`, else NULL */
-    char *memo_dir, *memo_id;   /* the failure memo (prove_memo.h), both NULL when off */
+    char *memo_dir, *memo_id;   /* the memo (prove_memo.h), both NULL when off */
 };
 
 PsSolver *ps_open(const char *cmd, char *err, size_t errn)
@@ -662,8 +662,8 @@ static int valid_q(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, uns
     if (s->memo_id) {
         char *v;
         sb_printf(&key, "%s\n%s", s->memo_id, sb_cstr(&q));
-        if ((v = pm_get(s->memo_dir, sb_cstr(&key))) != NULL) {   /* `unknown`, or `sat` then the model */
-            r = !strcmp(v, "unknown") ? PS_UNKNOWN : !strncmp(v, "sat\n", 4) ? PS_INVALID : PS_ERROR;
+        if ((v = pm_get(s->memo_dir, sb_cstr(&key))) != NULL) {   /* `unknown`, `sat` then the model, or (this run's) `unsat` */
+            r = !strcmp(v, "unknown") ? PS_UNKNOWN : !strncmp(v, "sat\n", 4) ? PS_INVALID : !strcmp(v, "unsat") ? PS_VALID : PS_ERROR;
             if (r == PS_INVALID && v[4]) s->model = xstrdup(v + 4);
             free(v);
             if (r != PS_ERROR) { sb_free(&q); sb_free(&key); return r; }
@@ -677,6 +677,7 @@ static int valid_q(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, uns
         while (*a == ' ' || *a == '\n' || *a == '\r') a++;
         r = !strncmp(a, "unsat", 5) ? PS_VALID : !strncmp(a, "sat", 3) ? PS_INVALID : !strncmp(a, "unknown", 7) ? PS_UNKNOWN : PS_ERROR;
     }
+    if (r == PS_VALID && s->memo_id) pm_put(s->memo_dir, sb_cstr(&key), "unsat");     /* kept in memory only */
     if (r == PS_UNKNOWN && s->memo_id) pm_put(s->memo_dir, sb_cstr(&key), "unknown");
     if (r == PS_INVALID && fetch_model(s, ps) && s->memo_id) {
         StrBuf v = {0};

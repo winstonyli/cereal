@@ -10,6 +10,8 @@ lex tables_once  once-init flag
 srcmgr ps  once-init (ps_once): the page size
 srcmgr ps_once  once-init flag
 srcmgr lines_lock  a lock
+c/prove_memo mem  under mem_lock: the --prove memo's run tier (every solver answer of the process)
+c/prove_memo mem_lock  a lock
 # Fault injection (CEREAL_FAULT), tests only.
 thread fault_site  fault injection
 thread fault_at  fault injection

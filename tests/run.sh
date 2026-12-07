@@ -1142,6 +1142,26 @@ EOF
     PATH="$Z:$PATH" "$CEREAL" check --target=x86_64-linux-gnu --prove --eval-link --eval-sweep=24,1234 "$Z/la.c" "$Z/lb.c" >/dev/null 2>&1 </dev/null
     ns=$(cat "$Z/n" 2>/dev/null | wc -l); nl=$(cat "$Z/live" 2>/dev/null | wc -l)
     if [ "$ns" = 2 ] && [ "$nl" = 0 ]; then ok; else bad "prove --eval-link: z3 started $ns times (want 2), $nl alive at a start (want 0)"; fi
+    # the memo's run tier (a1): a header function checked by two files of one run is solved once; the second file's queries,
+    # proofs included, are answered from memory (the wrapper logs what z3 is sent; -j1, since -jN files may ask at once)
+    Q=$TMP/z3q
+    mkdir -p "$Q"
+    cat >"$Q/z3" <<EOF
+#!/bin/sh
+tee -a "$Q/q" | $(command -v z3) "\$@"
+EOF
+    chmod +x "$Q/z3"
+    printf 'static inline int hq(int a, int b) { return a / b; }\nstatic inline int hp(int a) { if (a > 0) return 10 / a; return 0; }\n' >"$Q/h.h"
+    printf '#include "h.h"\nint qa(int x) { return x; }\n' >"$Q/qa.c"
+    printf '#include "h.h"\nint qb(int x) { return x + 0; }\n' >"$Q/qb.c"
+    for p in "$Q/qa.c" "$Q/qa.c $Q/qb.c"; do
+        rm -rf "$Q/q" "$Q/memo"
+        # shellcheck disable=SC2086
+        PATH="$Q:$PATH" CEREAL_PROVE_MEMO="$Q/memo" "$CEREAL" check --target=x86_64-linux-gnu --prove -j1 $p >/dev/null 2>&1 </dev/null
+        n=$(grep -c 'set-option :rlimit' "$Q/q" 2>/dev/null); echo "${n:-0}"    # queries; each solver's start-up probe has no rlimit
+    done >"$Q/counts"
+    if [ "$(sed -n 1p "$Q/counts")" = "$(sed -n 2p "$Q/counts")" ] && [ "$(sed -n 1p "$Q/counts")" -gt 1 ]; then ok
+    else bad "prove: the memo's run tier: z3 asked $(tr '\n' ' ' <"$Q/counts")times for one file then two (want equal, over 1)"; fi
     # retained contracts (tests/prove_sum, docs/PROVE_CALLS_FIELDS_PLAN.md T5): `--prove --dump-sums` lists each function's contract
     cd "$ROOT/tests/prove_sum"
     for f in *.c; do

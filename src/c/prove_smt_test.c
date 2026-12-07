@@ -153,6 +153,24 @@ int prove_selftest(void)
             h[0] = ule(&ps, n, szD); h[1] = ult(&ps, i, n);
             expect(&failures, "memo: a proof", ps_valid(t, &ps, h, 2, ult(&ps, i, szD), 0), PS_VALID);
             expect(&failures, "memo: a proof is not kept", memo_files(dir, ent, sizeof ent), 0);
+            /* the run's tier: a proof is kept in memory for the process, never on disk, and an `unsat` read from disk is not
+             * believed (only this process's own z3 may claim a proof) */
+            {
+                StrBuf kd = {0};
+                char *vm, *vd, *pd;
+                FILE *f;
+                pm_put(dir, "memo selftest: run tier", "unsat");
+                vm = pm_get(dir, "memo selftest: run tier");
+                expect(&failures, "memo: a proof is kept for the run", vm && !strcmp(vm, "unsat"), 1);
+                expect(&failures, "memo: ... and not on disk", memo_files(dir, ent, sizeof ent), 0);
+                sb_puts(&kd, "memo selftest: unsat on disk");
+                pd = pm_path(dir, sb_cstr(&kd));
+                if ((f = fopen(pd, "wb")) != NULL) { fputs(sb_cstr(&kd), f); fputc(0, f); fputs("unsat", f); fclose(f); }
+                vd = pm_get(dir, sb_cstr(&kd));
+                expect(&failures, "memo: an unsat on disk is a miss", vd == NULL, 1);
+                remove(pd);
+                free(vm); free(vd); free(pd); sb_free(&kd);
+            }
             /* a counterexample: kept with its model, and a hit replays the kept model (a marker here, so not the solver's) */
             expect(&failures, "memo: a counterexample", ps_valid(t, &ps, h, 2, ult(&ps, n, i), 0), PS_INVALID);
             expect(&failures, "memo: the counterexample is kept", memo_files(dir, ent, sizeof ent), 1);

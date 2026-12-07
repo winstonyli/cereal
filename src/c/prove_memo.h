@@ -1,8 +1,10 @@
-/* prove_memo.h - the prover's memo of failed queries (docs/PROVE_OBLIGATIONS_DESIGN.md section 5, "The failure memo").
+/* prove_memo.h - the prover's memo (docs/PROVE_OBLIGATIONS_DESIGN.md section 5, "The memo").
  *
- * A query z3 answered `unknown`, or `sat` with the model fetched after it, is kept on disk, keyed on the whole text the pipe
- * was sent plus the solver's identity, and the same query is answered again without the solver.  Only failures are kept: a
- * wrong or stale entry can cost a proof, never claim one.  Why, and what it rests on: the design doc. */
+ * Every answer is keyed on the whole text the pipe was sent plus the solver's identity, and the same query is answered again
+ * without the solver.  Two tiers behind one get and put: the run's tier holds every answer this process's solvers gave,
+ * `unsat` included, in memory until exit; the disk tier holds only failures (`unknown`, or `sat` with the model fetched after
+ * it), so a wrong or stale file can cost a proof, never claim one: an `unsat` is never written there, and never believed when
+ * read.  Why, and what it rests on: the design doc. */
 #ifndef CEREAL_PROVE_MEMO_H
 #define CEREAL_PROVE_MEMO_H
 
@@ -19,8 +21,10 @@ char *pm_dir(void);
  * on PATH unless it holds a '/').  NULL when the program is not found or there is no POSIX: no memo.  Caller frees. */
 char *pm_solver_id(const char *cmd);
 char *pm_path(const char *dir, const char *key);       /* the entry's file: dir/<64-bit hash of key, hex>.  Caller frees. */
-/* The value kept for key, or NULL: key's file holds exactly key, a NUL byte, then the value.  Caller frees. */
+/* The value kept for key, or NULL: the run's tier first, then key's file, which holds exactly key, a NUL byte, then the
+ * value (`unsat` there is a miss).  Caller frees. */
 char *pm_get(const char *dir, const char *key);
-void pm_put(const char *dir, const char *key, const char *val);  /* keeps val for key (a temporary file, then renamed); best effort */
+/* Keeps val for key: in the run's tier, and unless val is `unsat` in dir too (a temporary file, then renamed; best effort). */
+void pm_put(const char *dir, const char *key, const char *val);
 
 #endif
