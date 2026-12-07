@@ -1228,24 +1228,22 @@ EOF
             else ok; fi
         done
     fi
-    # cereal's own contracted helpers (g1): every goal the prover owes in these files is proved; the one allowlisted
-    # exception (it may only shrink) is m61_mul's ensures, trusted at its calls and parked as k1 in PARKED.md
-    for f in src/hash.h src/c/prove_fuzz.c; do
+    # cereal's own code under --prove (g1; calls and fields, docs/PROVE_CALLS_FIELDS_PLAN.md T10): each file's proved and
+    # not-proved goal counts must equal its row. A function that stops translating lowers "proved"; a new failure raises
+    # "not proved"; a gain fails too until the row is updated, so the not-proved counts can only shrink. Known unproved:
+    # hash.h's 1 is m61_mul's ensures (k1 in PARKED.md); check_int.h's 44 are counterexamples in header helpers without a
+    # requires (34 bounds reads, 10 callee validity; 2026-12-07; its 33 proved were 0 at the plan's base 5abf6cf)
+    while read -r f wp wn; do
         "$CEREAL" check --target=x86_64-linux-gnu --prove -Isrc "$f" >"$TMP/prove.out" 2>&1 </dev/null
-        np=$(grep -c '^  .*not proved' "$TMP/prove.out"); okp=0
-        case "$f" in src/hash.h) okp=$(grep -c '^m61_mul: .* 1 not proved' "$TMP/prove.out") ;; esac
-        if [ "$np" -gt "$okp" ]; then bad "prove/self $f"; else ok; fi
-    done
-    # calls and fields on cereal's own header (docs/PROVE_CALLS_FIELDS_PLAN.md T10): these functions pass a struct pointer or
-    # its field to a call and must stay fully proved, and the file's proved goals may not drop below the floor (33 at
-    # 2026-12-07, 0 at the plan's base 5abf6cf; raise it when it grows); the file also has unproved goals, so the loop above cannot hold it
-    "$CEREAL" check --target=x86_64-linux-gnu --prove -Isrc src/c/check_int.h >"$TMP/prove.out" 2>&1 </dev/null
-    miss=
-    for fn in tkind is_err is_arr is_void is_func first_loc srcmgr_nfiles linecursor_line; do
-        grep -q "^$fn: [1-9][0-9]* proved, 0 not proved, 0 unsupported\$" "$TMP/prove.out" || miss="$miss $fn"
-    done
-    pg=$(grep '^  .* proved ' "$TMP/prove.out" | grep -vc 'not proved')
-    if [ -z "$miss" ] && [ "$pg" -ge 33 ]; then ok; else bad "prove/self src/c/check_int.h: not fully proved:${miss:- none}; $pg proved goals (floor 33)"; fi
+        np=$(grep -c '^  .*not proved' "$TMP/prove.out")
+        pg=$(grep '^  .* proved ' "$TMP/prove.out" | grep -vc 'not proved')
+        if [ "$pg" = "$wp" ] && [ "$np" = "$wn" ]; then ok
+        else bad "prove/self $f: $pg proved, $np not proved; the row says $wp, $wn"; fi
+    done <<'EOF'
+src/hash.h 19 1
+src/c/prove_fuzz.c 18 0
+src/c/check_int.h 33 44
+EOF
 fi
 # 24. presence conditions (S1c fold): the hidden CEREAL_PCDUMP hook against
 # tests/pc/NAME.pc; NAME.flags adds flags (host macros, a system directory),
