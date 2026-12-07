@@ -1,8 +1,8 @@
 /* prove_memo.h - the prover's memo of failed queries (docs/PROVE_OBLIGATIONS_DESIGN.md section 5, "The failure memo").
  *
- * A query z3 answered `unknown` is kept on disk, keyed on the whole text the pipe was sent plus the solver's identity, and
- * the same query is answered `unknown` again without the solver.  Only failures are kept: a wrong or stale entry can cost a
- * proof, never claim one.  Why, and what it rests on: the design doc. */
+ * A query z3 answered `unknown`, or `sat` with the model fetched after it, is kept on disk, keyed on the whole text the pipe
+ * was sent plus the solver's identity, and the same query is answered again without the solver.  Only failures are kept: a
+ * wrong or stale entry can cost a proof, never claim one.  Why, and what it rests on: the design doc. */
 #ifndef CEREAL_PROVE_MEMO_H
 #define CEREAL_PROVE_MEMO_H
 
@@ -19,7 +19,8 @@ char *pm_dir(void);
  * on PATH unless it holds a '/').  NULL when the program is not found or there is no POSIX: no memo.  Caller frees. */
 char *pm_solver_id(const char *cmd);
 char *pm_path(const char *dir, const char *key);       /* the entry's file: dir/<64-bit hash of key, hex>.  Caller frees. */
-bool pm_has(const char *dir, const char *key);          /* key is kept: its file exists and holds exactly key */
-void pm_put(const char *dir, const char *key);          /* keeps key (written to a temporary file, then renamed); best effort */
+/* The value kept for key, or NULL: key's file holds exactly key, a NUL byte, then the value.  Caller frees. */
+char *pm_get(const char *dir, const char *key);
+void pm_put(const char *dir, const char *key, const char *val);  /* keeps val for key (a temporary file, then renamed); best effort */
 
 #endif

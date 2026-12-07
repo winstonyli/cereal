@@ -32,16 +32,19 @@ char *pm_path(const char *dir, const char *key)
     return sb.data;
 }
 
-bool pm_has(const char *dir, const char *key)
+char *pm_get(const char *dir, const char *key)
 {
-    char *p = pm_path(dir, key), *t;
-    size_t len = 0;
-    bool hit;
+    char *p = pm_path(dir, key), *t, *v = NULL;
+    size_t len = 0, k = strlen(key);
     t = read_file(p, &len);
-    hit = t && len == strlen(key) && memcmp(t, key, len) == 0;
+    if (t && len > k && t[k] == 0 && memcmp(t, key, k) == 0 && !memchr(t + k + 1, 0, len - k - 1)) {
+        v = xmalloc(len - k);
+        memcpy(v, t + k + 1, len - k - 1);
+        v[len - k - 1] = 0;
+    }
     free(t);
     free(p);
-    return hit;
+    return v;
 }
 
 #ifdef PM_POSIX
@@ -85,17 +88,17 @@ static void mkdirs(const char *dir)
     free(d);
 }
 
-void pm_put(const char *dir, const char *key)
+void pm_put(const char *dir, const char *key, const char *val)
 {
     char *p = pm_path(dir, key);
     StrBuf tmp = {0};
     FILE *f;
-    size_t len = strlen(key);
+    size_t len = strlen(key) + 1, vn = strlen(val);
     mkdirs(dir);
     sb_printf(&tmp, "%s.%ld.tmp", p, (long)getpid());
     f = fopen(sb_cstr(&tmp), "wb");
     if (f) {
-        bool ok = fwrite(key, 1, len, f) == len;
+        bool ok = fwrite(key, 1, len, f) == len && fwrite(val, 1, vn, f) == vn;
         ok = fclose(f) == 0 && ok;
         if (!ok || rename(sb_cstr(&tmp), p) != 0) remove(sb_cstr(&tmp));
     }
@@ -106,6 +109,6 @@ void pm_put(const char *dir, const char *key)
 #else
 
 char *pm_solver_id(const char *cmd) { (void)cmd; return NULL; }
-void pm_put(const char *dir, const char *key) { (void)dir; (void)key; }
+void pm_put(const char *dir, const char *key, const char *val) { (void)dir; (void)key; (void)val; }
 
 #endif

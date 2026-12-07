@@ -489,22 +489,26 @@ static int lost(PsSolver *s)
 
 const char *ps_model(const PsSolver *s) { return s->model; }
 
-/* After a `sat` answer: the values of the query's bit-vector variables (arrays and Ints are left out), kept for ps_model. */
-static void fetch_model(PsSolver *s, const Ps *ps)
+/* After a `sat` answer: the values of the query's bit-vector variables (arrays and Ints are left out), kept for ps_model.
+ * False when there were some and the solver did not give them. */
+static bool fetch_model(PsSolver *s, const Ps *ps)
 {
     StrBuf q = {0};
     const char *a;
     char fb[24];
     size_t i;
+    bool ok = true;
     for (i = 0; i < s->declared.len && i < ps->v.len; i++)
         if (s->declared.data[i] && ps->v.data[i].sort == PS_BV)
             sb_printf(&q, "%s%s", q.len ? " " : "(get-value (", ps_name(ps, i, fb));
     if (q.len) {
         sb_puts(&q, "))\n");
         a = sx_raw(s->sx, sb_cstr(&q));
-        if (a && !strstr(a, "(error")) s->model = xstrdup(a);
+        ok = a && !strstr(a, "(error");
+        if (ok) s->model = xstrdup(a);
     }
     sb_free(&q);
+    return ok;
 }
 
 /* Declares, in text, the free variables of t that the pipe has not seen.  A variable a quantifier binds is not free. */
@@ -656,8 +660,14 @@ static int valid_q(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, uns
     pure_int = pure_int && !ps_has(ps, goal, PS_FORALL) && !ps_has(ps, goal, PS_SEL) && !ps_has(ps, goal, PS_STORE);
     sb_puts(&q, pure_int ? "))\n(check-sat-using smt)\n" : "))\n(check-sat)\n");
     if (s->memo_id) {
+        char *v;
         sb_printf(&key, "%s\n%s", s->memo_id, sb_cstr(&q));
-        if (pm_has(s->memo_dir, sb_cstr(&key))) { sb_free(&q); sb_free(&key); return PS_UNKNOWN; }
+        if ((v = pm_get(s->memo_dir, sb_cstr(&key))) != NULL) {   /* `unknown`, or `sat` then the model */
+            r = !strcmp(v, "unknown") ? PS_UNKNOWN : !strncmp(v, "sat\n", 4) ? PS_INVALID : PS_ERROR;
+            if (r == PS_INVALID && v[4]) s->model = xstrdup(v + 4);
+            free(v);
+            if (r != PS_ERROR) { sb_free(&q); sb_free(&key); return r; }
+        }
     }
     a = live(s) ? sx_raw(s->sx, sb_cstr(&q)) : NULL;
     sb_free(&q);
@@ -667,9 +677,14 @@ static int valid_q(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, uns
         while (*a == ' ' || *a == '\n' || *a == '\r') a++;
         r = !strncmp(a, "unsat", 5) ? PS_VALID : !strncmp(a, "sat", 3) ? PS_INVALID : !strncmp(a, "unknown", 7) ? PS_UNKNOWN : PS_ERROR;
     }
-    if (r == PS_UNKNOWN && s->memo_id) pm_put(s->memo_dir, sb_cstr(&key));
+    if (r == PS_UNKNOWN && s->memo_id) pm_put(s->memo_dir, sb_cstr(&key), "unknown");
+    if (r == PS_INVALID && fetch_model(s, ps) && s->memo_id) {
+        StrBuf v = {0};
+        sb_printf(&v, "sat\n%s", s->model ? s->model : "");
+        pm_put(s->memo_dir, sb_cstr(&key), sb_cstr(&v));
+        sb_free(&v);
+    }
     sb_free(&key);
-    if (r == PS_INVALID) fetch_model(s, ps);
     return r;
 }
 

@@ -138,8 +138,8 @@ int prove_selftest(void)
     }
 
 #ifdef PM_POSIX
-    /* the failure memo (prove_memo.h): an `unknown` is kept and answered again without the solver; a proof is not kept; an
-     * entry counts only when its whole text matches the query */
+    /* the failure memo (prove_memo.h): an `unknown`, and a `sat` with its model, are kept and answered again without the
+     * solver; a proof is not kept; an entry counts only when its whole text matches the query */
     {
         char tmpl[] = "/tmp/cereal-memo-XXXXXX", ent[256], *dir = mkdtemp(tmpl);
         PsSolver *t = ps_open("z3 -in -smt2", err, sizeof err);
@@ -153,6 +153,23 @@ int prove_selftest(void)
             h[0] = ule(&ps, n, szD); h[1] = ult(&ps, i, n);
             expect(&failures, "memo: a proof", ps_valid(t, &ps, h, 2, ult(&ps, i, szD), 0), PS_VALID);
             expect(&failures, "memo: a proof is not kept", memo_files(dir, ent, sizeof ent), 0);
+            /* a counterexample: kept with its model, and a hit replays the kept model (a marker here, so not the solver's) */
+            expect(&failures, "memo: a counterexample", ps_valid(t, &ps, h, 2, ult(&ps, n, i), 0), PS_INVALID);
+            expect(&failures, "memo: the counterexample is kept", memo_files(dir, ent, sizeof ent), 1);
+            {
+                StrBuf path = {0};
+                char *e, *v;
+                size_t len;
+                sb_printf(&path, "%s/%s", dir, ent);
+                e = read_file(sb_cstr(&path), &len);
+                v = e ? pm_get(dir, e) : NULL;
+                expect(&failures, "memo: the kept model is the solver's", v && !strncmp(v, "sat\n", 4) && ps_model(t) && !strcmp(v + 4, ps_model(t)), 1);
+                if (e) pm_put(dir, e, "sat\n(marker)");
+                expect(&failures, "memo: a kept counterexample", ps_valid(t, &ps, h, 2, ult(&ps, n, i), 0), PS_INVALID);
+                expect(&failures, "memo: its model is the kept one", ps_model(t) && !strcmp(ps_model(t), "(marker)"), 1);
+                free(e); free(v); sb_free(&path);
+            }
+            memo_files(dir, NULL, 0);
             expect(&failures, "memo: factoring at a small rlimit", ps_valid(t, &ps, hf, 3, nf, 1000), PS_UNKNOWN);
             expect(&failures, "memo: the unknown is kept", memo_files(dir, ent, sizeof ent), 1);
             {
@@ -165,19 +182,34 @@ int prove_selftest(void)
                 if (key && (at = strstr(key, lo)) != NULL) {
                     /* the same query at a budget it cannot finish within the wait: answered from the memo, so not a timeout */
                     sb_printf(&k2, "%.*s(set-option :rlimit 4000000000)%s", (int)(at - key), key, at + strlen(lo));
-                    pm_put(dir, sb_cstr(&k2));
+                    char *v2, *v3;
+                    pm_put(dir, sb_cstr(&k2), "unknown");
                     ps_wait(t, 300);
                     expect(&failures, "memo: a kept unknown skips the solver", ps_valid(t, &ps, hf, 3, nf, 4000000000UL), PS_UNKNOWN);
-                    expect(&failures, "memo: kept", pm_has(dir, sb_cstr(&k2)), 1);
-                    /* a file at another key's place that holds k2's text is not that key's entry */
-                    sb_printf(&k3, "%sx", sb_cstr(&k2));
+                    v2 = pm_get(dir, sb_cstr(&k2));
+                    expect(&failures, "memo: kept", v2 && !strcmp(v2, "unknown"), 1);
+                    /* planted at k3's place (k2 with its last byte changed, the same length): only k3, a NUL, then the value
+                     * is k3's entry; k2's entry there, or k3 with no NUL after it, is a miss */
+                    sb_printf(&k3, "%s", sb_cstr(&k2));
+                    k3.data[k3.len - 1] ^= 1;
                     p3 = pm_path(dir, sb_cstr(&k3));
                     {
-                        FILE *f = fopen(p3, "w");
-                        if (f) { fputs(sb_cstr(&k2), f); fclose(f); }
+                        static const struct { const char *name; int which, sep, hit; } pl[] = {
+                            {"memo: its own entry is a hit", 3, 0, 1},
+                            {"memo: a text mismatch is a miss", 2, 0, 0},
+                            {"memo: no NUL after the key is a miss", 3, 'X', 0},
+                        };
+                        size_t m;
+                        for (m = 0; m < sizeof pl / sizeof *pl; m++) {
+                            FILE *f = fopen(p3, "wb");
+                            if (f) { fputs(sb_cstr(pl[m].which == 3 ? &k3 : &k2), f); fputc(pl[m].sep, f); fputs("unknown", f); fclose(f); }
+                            v3 = pm_get(dir, sb_cstr(&k3));
+                            expect(&failures, pl[m].name, v3 != NULL && !strcmp(v3, "unknown"), pl[m].hit);
+                            free(v3);
+                        }
                     }
-                    expect(&failures, "memo: a text mismatch is a miss", pm_has(dir, sb_cstr(&k3)), 0);
-                    free(p3);
+                    remove(p3);
+                    free(v2); free(p3);
                 } else { fprintf(stderr, "prove selftest: memo: entry %s has no %s\n", sb_cstr(&path), lo); failures++; }
                 free(key); sb_free(&path); sb_free(&k2); sb_free(&k3);
             }
