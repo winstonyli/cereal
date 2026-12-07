@@ -785,6 +785,7 @@ void checker_finish(Checker *c)
         eval_finish(c);
     for (k = 0; k < c->tentative.len; k++)
         cdecl_finish_object(c, c->tentative.data[k]);
+    prove_end(c);
     if (c->opt.dump)
         fflush(c->opt.dump);
 }

@@ -136,11 +136,16 @@ const Contract *sum_find(Checker *c, uint32_t sym)
     return p && sym < p->n ? p->by[sym] : NULL;
 }
 
+void prove_end(Checker *c)
+{
+    ps_close(c->psv);
+    c->psv = NULL;
+}
+
 void prove_free(Checker *c)
 {
     size_t i;
-    ps_close(c->psv);
-    c->psv = NULL;
+    prove_end(c);
     if (!c->psums)
         return;
     for (i = 0; i < c->psums->n; i++)

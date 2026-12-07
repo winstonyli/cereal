@@ -1116,17 +1116,32 @@ if command -v z3 >/dev/null 2>&1; then   # the prover's term DAG and solver pipe
         { "$CEREAL" check --target=x86_64-linux-gnu --prove "$f" 2>&1 </dev/null; echo "exit $?"; } >"$TMP/prove.out"
         if diff -u "$n.expected" "$TMP/prove.out" >"$TMP/prove.diff"; then ok; else bad "prove/$n"; sed 's/^/    /' "$TMP/prove.diff" | head -20; fi
     done
-    # one solver per run, started by the first goal (y2): array_member's 18 functions spawn z3 once, a file with no goal never
-    mkdir -p "$TMP/z3spawn"
-    printf '#!/bin/sh\necho x >>"%s/z3spawn/n"\nexec %s "$@"\n' "$TMP" "$(command -v z3)" >"$TMP/z3spawn/z3"
-    chmod +x "$TMP/z3spawn/z3"
-    printf 'int id(int a) { return a; }\n' >"$TMP/z3spawn/nogoal.c"
-    for p in array_member.c:1 "$TMP/z3spawn/nogoal.c:0"; do
-        rm -f "$TMP/z3spawn/n"
-        PATH="$TMP/z3spawn:$PATH" "$CEREAL" check --target=x86_64-linux-gnu --prove "${p%:*}" >/dev/null 2>&1 </dev/null
-        ns=$(cat "$TMP/z3spawn/n" 2>/dev/null | wc -l)
+    # one solver per run, started by the first goal (y2): array_member's 18 functions spawn z3 once, a file with no goal never;
+    # the wrapper counts starts (n) and earlier solvers still alive at a start (live)
+    Z=$TMP/z3spawn
+    mkdir -p "$Z"
+    cat >"$Z/z3" <<EOF
+#!/bin/sh
+for q in \$(cat "$Z/pids" 2>/dev/null); do kill -0 \$q 2>/dev/null && echo x >>"$Z/live"; done
+echo \$\$ >>"$Z/pids"; echo x >>"$Z/n"
+exec $(command -v z3) "\$@"
+EOF
+    chmod +x "$Z/z3"
+    printf 'int id(int a) { return a; }\n' >"$Z/nogoal.c"
+    for p in array_member.c:1 "$Z/nogoal.c:0"; do
+        rm -f "$Z/n" "$Z/pids" "$Z/live"
+        PATH="$Z:$PATH" "$CEREAL" check --target=x86_64-linux-gnu --prove "${p%:*}" >/dev/null 2>&1 </dev/null
+        ns=$(cat "$Z/n" 2>/dev/null | wc -l)
         if [ "$ns" = "${p##*:}" ]; then ok; else bad "prove: ${p%:*} started z3 $ns times, want ${p##*:}"; fi
     done
+    # a link run keeps every file's Checker to the end, so a file's solver closes when the file is done: two files, two
+    # starts, and no earlier solver alive at the second
+    printf 'int qa(int a, int b) { return a / b; }\n' >"$Z/la.c"
+    printf 'int qb(int a, int b) { return a %% b; }\n' >"$Z/lb.c"
+    rm -f "$Z/n" "$Z/pids" "$Z/live"
+    PATH="$Z:$PATH" "$CEREAL" check --target=x86_64-linux-gnu --prove --eval-link --eval-sweep=24,1234 "$Z/la.c" "$Z/lb.c" >/dev/null 2>&1 </dev/null
+    ns=$(cat "$Z/n" 2>/dev/null | wc -l); nl=$(cat "$Z/live" 2>/dev/null | wc -l)
+    if [ "$ns" = 2 ] && [ "$nl" = 0 ]; then ok; else bad "prove --eval-link: z3 started $ns times (want 2), $nl alive at a start (want 0)"; fi
     # retained contracts (tests/prove_sum, docs/PROVE_CALLS_FIELDS_PLAN.md T5): `--prove --dump-sums` lists each function's contract
     cd "$ROOT/tests/prove_sum"
     for f in *.c; do
