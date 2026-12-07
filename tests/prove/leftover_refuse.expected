@@ -1,0 +1,13 @@
+post_field: unsupported: a post-increment of something but a local
+postdec_field: unsupported: a post-increment of something but a local
+pre_field: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+pre_field: 0 proved, 0 not proved, 0 unsupported
+add_field: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+add_field: 0 proved, 0 not proved, 0 unsupported
+param_inc: unsupported: a post-increment of something but a local
+param_add: unsupported: a comparison or pointer used as a value
+addr_local: unsupported: the addr operation
+addr_param: unsupported: the addr operation
+spec_load: unsupported: a load through a pointer in a spec
+spec_ens_load: unsupported: a load through a pointer in a spec
+exit 1

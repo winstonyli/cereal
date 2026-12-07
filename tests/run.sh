@@ -1236,6 +1236,16 @@ EOF
         case "$f" in src/hash.h) okp=$(grep -c '^m61_mul: .* 1 not proved' "$TMP/prove.out") ;; esac
         if [ "$np" -gt "$okp" ]; then bad "prove/self $f"; else ok; fi
     done
+    # calls and fields on cereal's own header (docs/PROVE_CALLS_FIELDS_PLAN.md T10): these functions pass a struct pointer or
+    # its field to a call and must stay fully proved, and the file's proved goals may not drop below the floor (33 at
+    # 2026-12-07, 0 at the plan's base 5abf6cf; raise it when it grows); the file also has unproved goals, so the loop above cannot hold it
+    "$CEREAL" check --target=x86_64-linux-gnu --prove -Isrc src/c/check_int.h >"$TMP/prove.out" 2>&1 </dev/null
+    miss=
+    for fn in tkind is_err is_arr is_void is_func first_loc srcmgr_nfiles linecursor_line; do
+        grep -q "^$fn: [1-9][0-9]* proved, 0 not proved, 0 unsupported\$" "$TMP/prove.out" || miss="$miss $fn"
+    done
+    pg=$(grep '^  .* proved ' "$TMP/prove.out" | grep -vc 'not proved')
+    if [ -z "$miss" ] && [ "$pg" -ge 33 ]; then ok; else bad "prove/self src/c/check_int.h: not fully proved:${miss:- none}; $pg proved goals (floor 33)"; fi
 fi
 # 24. presence conditions (S1c fold): the hidden CEREAL_PCDUMP hook against
 # tests/pc/NAME.pc; NAME.flags adds flags (host macros, a system directory),
