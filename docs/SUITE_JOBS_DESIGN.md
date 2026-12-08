@@ -42,13 +42,16 @@ scenarios, eval_lazy's groups) become rows, so one pool caps the suite's process
   layout check's kept file live there. A spike in WSL's dash ran 6 one-second rows on 3 tokens in 2 s, never more than 3
   at once (2026-12-08).
 - **Output.** The job line, `job <name>: start <s> s, <s> s, <pass> passed, <fail> failed` (`0 passed, 1 failed, did
-  not finish` with no `r<k>`), goes to stdout as each row ends, so a hung row is the one with no line. After the last
-  row the runner waits, prints every `o<k>` in table order, then sums the rows into the total; a row with no `r<k>`
+  not finish` with no `r<k>`), goes to stdout as each row ends, so a hung row is the one with no line; a row that failed
+  prints its `o<k>` with it, so a killed run still names its failures. After the last row the runner waits, prints the
+  other `o<k>` in table order, then sums the rows into the total; a row with no `r<k>`
   counts as one failure. `CEREAL_BG_TIMES` goes; `san.sh` filters
   `^job ` instead of `^bg `.
 - **Signals.** The INT/TERM trap ignores further INT/TERM (`trap '' INT TERM`; without it `kill 0` re-enters the
   handler, checked in dash), kills the process group and exits 130; `$TMP` is removed on EXIT. The group includes a
-  caller started in it (`san.sh`, gate.sh's stages).
+  caller started in it (`san.sh`, gate.sh's stages). A run started with `&` by a non-interactive shell (gate.sh) has
+SIGINT ignored from the start, which dash cannot trap and its rows inherit: there Ctrl-C does not stop the run (as
+before l1); a TERM to run.sh takes the trap.
 - **Guards.** After the last row, before summing the rows, the runner fails the run if any check ran in the main shell
   (its own `pass`/`fail` are not 0) or if a `j_*` function in the script is in no row (`sed` over `$ROOT/tests/run.sh`).
 
@@ -63,6 +66,22 @@ pass count and peak memory sampled from `/proc/meminfo` every 5 s (`run.ps1`'s c
 `peak_commit_mb` 120 in j1). The same runs show whether the wall-clock checks (`timeout 5` and `timeout 60` in 23,
 proj_test's 1.5 s deadline) hold under the load. `SUITE_JOBS` defaults to what they show; gate.sh sets it per stage and
 its "12 busy threads" line is rewritten from the measured peak.
+
+**Measured (2026-12-08, `e5cb8fe`, docs/runs.md `l1-plain-j4b`, `l1-san-j4`, `l1-san-j8`; Windows load 39-62% from
+other sessions at the starts):**
+
+| run | wall | passed, failed | peak memory over idle | WSL busy |
+|---|---|---|---|---|
+| plain, 4 | 125 s | 2718, 1 | 263 MB | 25% |
+| ASan, 4 | 446 s (652 s serial, j1) | 2715, 1 | 1753 MB | 29% |
+| ASan, 8 | 377 s | 2715, 1 | 2035 MB | 49% |
+
+The ASan rows sum to about 1740 s, so 4 slots (bound 435 s) are nearly full; at 8 the chain groups ran 1.5x slower
+(contention), buying 15%. The longest rows are eval_lazy's chain groups (143-212 s), then sv, check goldens, asm_exec,
+par, own-source parse and 23 (81-95 s); the table follows that order. `SUITE_JOBS` defaults to 4; the gate passes 3 to
+run.sh and 4 to san.sh (12 threads with verify's 4 and callgrind's 1). The one failure, `proj_test rename`, predates
+l1: 22c's substring match hid it (`ok renamecfg` contains `ok rename`); see PARKED. The wall-clock checks (23's
+`timeout 5`, proj_test's deadlines) held in all three runs.
 
 ## 5. Hazards
 

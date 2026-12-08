@@ -1277,17 +1277,22 @@ done
 
 # The runner (docs/SUITE_JOBS_DESIGN.md 3): SUITE_JOBS tokens, one line each, in a FIFO on fd 3.  `row NAME CMD...`
 # takes a token, then a wrapper runs CMD in an inner subshell (own TMP, counts and output, fd 3 closed) and, however
-# that ended, prints the job line and gives the token back.  A row with no r<k> did not finish and counts one failure.
+# that ended, prints the job line (and at once the output of a row that failed, so a hung or killed run still names its
+# failures) and gives the token back.  A row with no r<k> did not finish and counts one failure.
 SUITE_JOBS=${SUITE_JOBS:-4}
+case $SUITE_JOBS in '' | *[!0-9]* | 0) echo "run.sh: SUITE_JOBS must be a number >= 1, not '$SUITE_JOBS'"; exit 2 ;; esac
 mkfifo "$JD/tok"
 exec 3<>"$JD/tok"
 i=0
 while [ "$i" -lt "$SUITE_JOBS" ]; do echo >&3; i=$((i + 1)); done
 t0=$(date +%s.%N)
 nrow=0
+gfail=0
 row() {
     row_name=$1
     shift
+    # a row naming no command would pass with nothing checked
+    command -v "$1" >/dev/null 2>&1 || { echo "FAIL: guard: row $row_name: no command $1"; gfail=$((gfail + 1)); return; }
     read -r _ <&3
     nrow=$((nrow + 1))
     echo "$1" >>"$JD/ran"
@@ -1304,9 +1309,13 @@ row() {
             echo "$pass $fail" >"$JD/r$k"
         ) >"$JD/o$k" 2>&1 </dev/null
         e=$(date +%s.%N)
-        if [ -f "$JD/r$k" ]; then read -r p f <"$JD/r$k"; r="$p passed, $f failed"; else r="0 passed, 1 failed, did not finish"; fi
-        awk -v n="$row_name" -v t0="$t0" -v s="$s" -v e="$e" -v r="$r" \
-            'BEGIN { printf "job %s: start %.0f s, %.0f s, %s\n", n, s - t0, e - s, r }'
+        if [ -f "$JD/r$k" ]; then read -r p f <"$JD/r$k"; r="$p passed, $f failed"; else f=1 r="0 passed, 1 failed, did not finish"; fi
+        {
+            awk -v n="$row_name" -v t0="$t0" -v s="$s" -v e="$e" -v r="$r" \
+                'BEGIN { printf "job %s: start %.0f s, %.0f s, %s\n", n, s - t0, e - s, r }'
+            if [ "$f" != 0 ]; then cat "$JD/o$k"; : >"$JD/shown$k"; fi
+        } >"$JD/l$k"
+        cat "$JD/l$k"
         echo >&3
     ) &
 }
@@ -1361,9 +1370,10 @@ row posix j_posix
 row size j_size
 wait
 k=1
-while [ "$k" -le "$nrow" ]; do cat "$JD/o$k"; k=$((k + 1)); done
-# guards: no check runs in the main shell, and every job is in the table
-[ "$pass" = 0 ] && [ "$fail" = 0 ] || { echo "FAIL: guard: $pass passed, $fail failed in the main shell, outside any row"; fail=1; }
+while [ "$k" -le "$nrow" ]; do [ -f "$JD/shown$k" ] || cat "$JD/o$k"; k=$((k + 1)); done
+# guards: no check runs in the main shell, every job is in the table, every row names a command (gfail, in row)
+[ "$pass" = 0 ] && [ "$fail" = 0 ] || { echo "FAIL: guard: $pass passed, $fail failed in the main shell, outside any row"; pass=0 fail=1; }
+fail=$((fail + gfail))
 for j in $(sed -n 's/^\(j_[a-z0-9_]*\)() *{.*/\1/p' "$ROOT/tests/run.sh"); do
     grep -qx "$j" "$JD/ran" || { echo "FAIL: guard: $j is in no row"; fail=$((fail + 1)); }
 done
@@ -1374,5 +1384,4 @@ while [ "$k" -le "$nrow" ]; do
     k=$((k + 1))
 done
 echo "$pass passed, $fail failed"
-[ "$fail" = 0 ]
 [ "$fail" -eq 0 ]
