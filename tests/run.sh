@@ -1311,27 +1311,27 @@ row() {
     ) &
 }
 
-# The table, longest row first (by hand, from the job lines of a full run)
-row sv j_sv
-row asm_exec j_asm_exec
+# The table, longest row first: the order of the ASan job lines in docs/runs.md 2026-12-08-l1-san-j4 (eval_lazy's
+# four chain groups, 143-212 s, lead its list; the rows sum to about 1740 s there)
 for g in $(sh "$ROOT/tests/eval_lazy.sh" --groups); do row "eval_lazy $g" j_eval_lazy "$g"; done
-row eval j_eval
-row selftest j_selftest
-row fix_cases j_fix_cases
-row par j_par
+row sv j_sv
 row check_goldens j_check_goldens
+row asm_exec j_asm_exec
+row par j_par
 row parse_self j_parse_self
+row selftest j_selftest
+row eval j_eval
 row fuzz_cells run_check "cell cache fuzz (random edits vs full rebuilds)" python3 "$ROOT/tests/fuzz_cells.py" "$CEREAL" "${FUZZ_N:-40}" "${FUZZ_SEED:-1}"
-row deps j_deps
 row lsp j_lsp
-row fuzz_par run_check "parallel fuzz" python3 "$ROOT/tests/fuzz_par.py" "$CEREAL" "${FUZZ_N:-40}" "${FUZZ_SEED:-1}"
+row fix_cases j_fix_cases
 row diff j_diff
 for sc in $proj_scs; do row "proj $sc" j_proj "$sc"; done
-row eval_sweep j_eval_sweep
+row deps j_deps
+row fuzz_par run_check "parallel fuzz" python3 "$ROOT/tests/fuzz_par.py" "$CEREAL" "${FUZZ_N:-40}" "${FUZZ_SEED:-1}"
 row graph j_graph
+row eval_sweep j_eval_sweep
+row query j_query
 row fuzz_gcc j_fuzz_gcc
-row eval_link j_eval_link
-row eval_state j_eval_state
 row lib_oracle j_lib_oracle
 row solve j_solve
 row parse_goldens j_parse_goldens
@@ -1339,13 +1339,14 @@ row stale j_stale
 row symidx j_symidx
 row ccdb j_ccdb
 row index j_index
+row eval_link j_eval_link
+row eval_state j_eval_state
 row fix_edits j_fix_edits
 row fixit_cols j_fixit_cols
 row graph_fuzz j_graph_fuzz
 row jobs j_jobs
 row halt j_halt
 row lint j_lint
-row query j_query
 row errcases j_errcases
 row layout j_layout
 row summary j_summary

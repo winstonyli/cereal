@@ -7,7 +7,7 @@
 # serially for 202 s under ASan).  `eval_lazy.sh CEREAL GROUP[:ARG]` runs one group; with no GROUP it runs them
 # all and prints their output in order.  A group exits 1 on its first failure.  `eval_lazy.sh --groups` prints the
 # list (tests/run.sh makes one row of each).
-GROUPS_ALL="chain:1234 chain:1 chain:7 chaingcc solver downcast guard stop paralias list size selfptr igoto free realloc addr uninit"
+GROUPS_ALL="chain:7 chain:1 chaingcc chain:1234 solver downcast guard stop paralias list size selfptr igoto free realloc addr uninit"
 if [ "${1:-}" = --groups ]; then echo "$GROUPS_ALL"; exit 0; fi
 C=${1:?cereal binary}
 D=$(cd "$(dirname "$0")" && pwd)
