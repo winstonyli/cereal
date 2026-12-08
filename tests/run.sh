@@ -52,8 +52,10 @@ bad() { fail=$((fail + 1)); echo "FAIL: $*"; }
 # overlaps the rest of the suite; join_bg [FROM] waits for the jobs started at or after number FROM (default: all
 # not yet joined) and merges their output and counts in start order.  FUNC must be self-contained (absolute paths,
 # no state the rest of the suite reads).  A job that is not joined by the end of the run is lost, so the last line
-# of the file joins them all.
+# of the file joins them all.  CEREAL_BG_TIMES=1 prints, at the end, each job's start, length and how long its join
+# held the suite up: the jobs that set the run's wall time.
 bg_n=0
+bg_t0=$(date +%s.%N)
 bg() {
     bg_n=$((bg_n + 1))
     bg_k=$bg_n
@@ -61,8 +63,11 @@ bg() {
         TMP=$bg_dir/b$bg_k
         mkdir -p "$TMP"
         pass=0 fail=0
+        bg_s=$(date +%s.%N)
         "$@"
         echo "$pass $fail" >"$bg_dir/r$bg_k"
+        if [ "$1" = run_check ]; then bg_name=$2; else bg_name=$1; fi
+        echo "$bg_s $(date +%s.%N) $bg_name" >"$bg_dir/t$bg_k"
     ) >"$bg_dir/o$bg_k" 2>&1 &
     eval "bg_pid$bg_k=\$!"
 }
@@ -70,7 +75,9 @@ join_bg() {
     bg_i=${1:-1}
     while [ "$bg_i" -le "$bg_n" ]; do
         if [ ! -e "$bg_dir/j$bg_i" ]; then
+            bg_w=$(date +%s.%N)
             eval "wait \$bg_pid$bg_i"
+            echo "$bg_w $(date +%s.%N)" >"$bg_dir/w$bg_i"
             cat "$bg_dir/o$bg_i"
             read -r bg_p bg_f <"$bg_dir/r$bg_i"
             pass=$((pass + bg_p))
@@ -1267,5 +1274,16 @@ for f in *.c; do
 done
 cd "$ROOT"
 join_bg
+if [ "${CEREAL_BG_TIMES:-}" = 1 ]; then
+    bg_i=1
+    while [ "$bg_i" -le "$bg_n" ]; do
+        read -r bg_w0 bg_w1 <"$bg_dir/w$bg_i"
+        read -r bg_s bg_e bg_name <"$bg_dir/t$bg_i"
+        awk -v t0="$bg_t0" -v w0="$bg_w0" -v w1="$bg_w1" -v s="$bg_s" -v e="$bg_e" -v k="$bg_i" -v n="$bg_name" 'BEGIN {
+            printf "bg %d %s: started +%.0f s, ran %.0f s, ended +%.0f s; its join waited %.0f s\n", k, n, s - t0, e - s, e - t0, w1 - w0 }'
+        bg_i=$((bg_i + 1))
+    done
+    awk -v t0="$bg_t0" -v t1="$(date +%s.%N)" 'BEGIN { printf "bg suite: %.0f s\n", t1 - t0 }'
+fi
 echo "$pass passed, $fail failed"
 [ "$fail" -eq 0 ]
