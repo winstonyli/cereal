@@ -3,11 +3,14 @@
 # (docs/LAZY_BLOBS_DESIGN.md).  tests/cfg_lazy/lazy_downcast.c is the shape of Lua's luaV_execute: a
 # pointer cast to the larger struct it starts, and a pointer inside it that decides the result.  The
 # sweep must print calls with the five results of lz_run past the first pointer (the first four result bytes, hex; -1, the call's NULL path, may or may not show and is left out).
-C=${1:?cereal binary}
-D=$(cd "$(dirname "$0")" && pwd)
 # Each group below is independent, so they run in parallel (EVAL_LAZY_JOBS at a time, default 4; the file ran
 # serially for 202 s under ASan).  `eval_lazy.sh CEREAL GROUP[:ARG]` runs one group; with no GROUP it runs them
-# all and prints their output in order.  A group exits 1 on its first failure.
+# all and prints their output in order.  A group exits 1 on its first failure.  `eval_lazy.sh --groups` prints the
+# list (tests/run.sh makes one row of each).
+GROUPS_ALL="chain:1234 chain:1 chain:7 chaingcc solver downcast guard stop paralias list size selfptr igoto free realloc addr uninit"
+if [ "${1:-}" = --groups ]; then echo "$GROUPS_ALL"; exit 0; fi
+C=${1:?cereal binary}
+D=$(cd "$(dirname "$0")" && pwd)
 g_downcast() {
 got=$("$C" check --target=x86_64-linux-gnu --eval-sweep=24,1234 "$D/cfg_lazy/lazy_downcast.c" 2>/dev/null </dev/null |
     awk '$1 == "call" && $2 == "lz_run" && $4 == "=>" { print substr($5, 1, 8) }' | grep -v ffffffff | sort -u | tr '\n' ' ')
@@ -228,7 +231,6 @@ g_chaingcc() {
 sh "$D/eval_sweep.sh" "$C" "$D/cfg_lazy/lazy_chain.c" >/dev/null 2>&1 || { echo "eval_lazy: lazy_chain.c differs from gcc"; exit 1; }
 echo "eval_lazy: lazy chain agrees with gcc"
 }
-GROUPS_ALL="chain:1234 chain:1 chain:7 chaingcc solver downcast guard stop paralias list size selfptr igoto free realloc addr uninit"
 if [ -n "${2:-}" ]; then "g_${2%%:*}" "${2#*:}"; exit $?; fi
 O=$(mktemp -d "${TMPDIR:-/tmp}/eval_lazy.XXXXXX") || exit 1
 trap 'rm -rf "$O"' EXIT

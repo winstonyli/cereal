@@ -41,58 +41,32 @@ REFCC=${REFCC:-gcc}
 export CEREAL_PROVE_MEMO=
 TMP=${TMPDIR:-/tmp}/cereal-test.$$
 mkdir -p "$TMP"
-trap 'rm -rf "$TMP"' EXIT INT TERM
+JD=$TMP
+trap 'rm -rf "$JD"' EXIT
+# Ctrl-C or a kill stops every row: ignore further signals (else `kill 0` re-enters this handler), signal the group
+trap 'trap "" INT TERM; kill 0; exit 130' INT TERM
 pass=0
 fail=0
 
 ok() { pass=$((pass + 1)); }
 bad() { fail=$((fail + 1)); echo "FAIL: $*"; }
 
-# bg FUNC ARGS...: run FUNC in a background subshell with its own scratch dir and its own pass/fail counts, so it
-# overlaps the rest of the suite; join_bg [FROM] waits for the jobs started at or after number FROM (default: all
-# not yet joined) and merges their output and counts in start order.  FUNC must be self-contained (absolute paths,
-# no state the rest of the suite reads).  A job that is not joined by the end of the run is lost, so the last line
-# of the file joins them all.  CEREAL_BG_TIMES=1 prints, at the end, each job's start, length and how long its join
-# held the suite up: the jobs that set the run's wall time.
-bg_n=0
-bg_t0=$(date +%s.%N)
-bg() {
-    bg_n=$((bg_n + 1))
-    bg_k=$bg_n
-    (
-        TMP=$bg_dir/b$bg_k
-        mkdir -p "$TMP"
-        pass=0 fail=0
-        bg_s=$(date +%s.%N)
-        "$@"
-        echo "$pass $fail" >"$bg_dir/r$bg_k"
-        if [ "$1" = run_check ]; then bg_name=$2; else bg_name=$1; fi
-        echo "$bg_s $(date +%s.%N) $bg_name" >"$bg_dir/t$bg_k"
-    ) >"$bg_dir/o$bg_k" 2>&1 &
-    eval "bg_pid$bg_k=\$!"
-}
-join_bg() {
-    bg_i=${1:-1}
-    while [ "$bg_i" -le "$bg_n" ]; do
-        if [ ! -e "$bg_dir/j$bg_i" ]; then
-            bg_w=$(date +%s.%N)
-            eval "wait \$bg_pid$bg_i"
-            echo "$bg_w $(date +%s.%N)" >"$bg_dir/w$bg_i"
-            cat "$bg_dir/o$bg_i"
-            read -r bg_p bg_f <"$bg_dir/r$bg_i"
-            pass=$((pass + bg_p))
-            fail=$((fail + bg_f))
-            : >"$bg_dir/j$bg_i"
-        fi
-        bg_i=$((bg_i + 1))
-    done
-}
-bg_dir=$TMP
+# The suite is a table of rows (at the end of the file), each a job: a `j_<name>` function, or a command, run in a
+# subshell with its own scratch dir ($TMP), its own pass/fail counts and its own output, starting in $ROOT.
+# SUITE_JOBS rows run at once, in table order (docs/SUITE_JOBS_DESIGN.md).  A job sets every global it reads.
 # run_check MSG CMD...: CMD is one check (a failure scores one `bad MSG` with the last 10 lines of its output)
 run_check() {
     rc_msg=$1
     shift
     if "$@" >"$TMP/rc.out" 2>&1 </dev/null; then ok; else bad "$rc_msg"; sed 's/^/    /' "$TMP/rc.out" | tail -10; fi
+}
+# goldens FUNC: FUNC NAME, then FUNC NAME from cells, for each *.c in the current directory
+goldens() {
+    for f in *.c; do
+        [ -f "$f" ] || continue
+        "$1" "${f%.c}"
+        "$1" "${f%.c}" --cells -fparallel-chunk=1 -fparallel-threads=2
+    done
 }
 
 diff_pp() { # diff_pp NAME FILE FLAGS...  (ALLOW_ERRORS=1: erroneous input)
@@ -111,6 +85,7 @@ diff_pp() { # diff_pp NAME FILE FLAGS...  (ALLOW_ERRORS=1: erroneous input)
     fi
 }
 
+j_diff() {
 if command -v "$REFCC" >/dev/null 2>&1; then
     for f in "$ROOT"/tests/pp/*.c; do
         n=$(basename "$f")
@@ -160,8 +135,10 @@ if command -v "$REFCC" >/dev/null 2>&1; then
 else
     echo "note: $REFCC not found, skipping differential tests"
 fi
+}
 
 # error cases must be diagnosed (not crash)
+j_errcases() {
 for f in "$ROOT"/tests/pp/err_*.c; do
     [ -f "$f" ] || continue
     PEDX=; case "${f##*/}" in err_recovery.c) PEDX=-pedantic;; esac
@@ -172,7 +149,9 @@ for f in "$ROOT"/tests/pp/err_*.c; do
         sed 's/^/    /' "$TMP/v"
     fi
 done
+}
 
+j_lint() {
 for f in "$ROOT"/tests/lint/*.c; do
     [ -f "$f" ] || continue
     if (cd "$ROOT/tests/lint" && python3 "$ROOT/tests/verify.py" "$CEREAL" lint "$(basename "$f")") >"$TMP/v" 2>&1; then
@@ -182,7 +161,9 @@ for f in "$ROOT"/tests/lint/*.c; do
         sed 's/^/    /' "$TMP/v"
     fi
 done
+}
 
+j_query() {
 for t in "$ROOT"/tests/query/*.cmd; do
     [ -f "$t" ] || continue
     exp=${t%.cmd}.expected
@@ -194,6 +175,7 @@ for t in "$ROOT"/tests/query/*.cmd; do
         sed 's/^/    /' "$TMP/qd" | head -40
     fi
 done
+}
 
 par_same() { # par_same NAME FILE FLAGS...  (MODE: -E, lint or index)
     name=$1 file=$2
@@ -218,6 +200,7 @@ par_same() { # par_same NAME FILE FLAGS...  (MODE: -E, lint or index)
     ok
 }
 
+j_par() {
 for f in "$ROOT"/tests/pp/*.c "$ROOT"/tests/lint/*.c; do
     cd "$(dirname "$f")"
     par_same "${f#$ROOT/tests/}" "$(basename "$f")"
@@ -236,11 +219,11 @@ for h in stdio.h stdlib.h pthread.h; do
     echo "#include <$h>" >"$TMP/h.c"
     par_same "<$h>" "$TMP/h.c" -D_GNU_SOURCE -O2
 done
-if command -v "$REFCC" >/dev/null 2>&1; then
-    bg run_check "gcc fuzz (reduced cases kept)" python3 "$ROOT/tests/fuzz_gcc.py" "$CEREAL" "${FUZZ_GCC_N:-40}" "${FUZZ_SEED:-1}"
-fi
-bg run_check "parallel fuzz" python3 "$ROOT/tests/fuzz_par.py" "$CEREAL" "${FUZZ_N:-40}" "${FUZZ_SEED:-1}"
-bg run_check "cell cache fuzz (random edits vs full rebuilds)" python3 "$ROOT/tests/fuzz_cells.py" "$CEREAL" "${FUZZ_N:-40}" "${FUZZ_SEED:-1}"
+}
+j_fuzz_gcc() {
+    command -v "$REFCC" >/dev/null 2>&1 || return 0
+    run_check "gcc fuzz (reduced cases kept)" python3 "$ROOT/tests/fuzz_gcc.py" "$CEREAL" "${FUZZ_GCC_N:-40}" "${FUZZ_SEED:-1}"
+}
 
 jobs_same() { # jobs_same NAME DIR ARGS...
     name=$1 dir=$2
@@ -255,6 +238,7 @@ jobs_same() { # jobs_same NAME DIR ARGS...
         diff "$TMP/j1.e" "$TMP/j8.e" | head -5 | sed 's/^/    /'
     fi
 }
+j_jobs() {
 jobs_same "lint tests/lint" "$ROOT/tests/lint" lint ./*.c
 jobs_same "lint fix-its tests/lint" "$ROOT/tests/lint" lint \
     -fdiagnostics-parseable-fixits ./*.c
@@ -263,6 +247,7 @@ jobs_same "check fix-its tests/check" "$ROOT/tests/check" -fsyntax-only \
     ./fixit-*.c
 jobs_same "-E tests/pp" "$ROOT/tests/pp" -E -fparallel=on -fparallel-chunk=64 ./*.c
 jobs_same "-E dogfood" "$ROOT" -E -Isrc -D_POSIX_C_SOURCE=200809L src/*.c src/analysis/*.c src/lsp/*.c
+}
 
 graph_ok() { # graph_ok NAME DIR ARGS...
     name=$1 dir=$2
@@ -276,23 +261,28 @@ graph_ok() { # graph_ok NAME DIR ARGS...
         grep '^graph:' "$TMP/g" | head -5 | sed 's/^/    /'
     fi
 }
+j_graph() {
 for f in "$ROOT"/tests/pp/*.c "$ROOT"/tests/lint/*.c; do
     graph_ok "${f#$ROOT/tests/}" "$(dirname "$f")" "$(basename "$f")"
 done
 for f in "$ROOT"/src/*.c "$ROOT"/src/analysis/*.c "$ROOT"/src/lsp/*.c; do
     graph_ok "dogfood ${f#$ROOT/}" "$ROOT" -Isrc -D_POSIX_C_SOURCE=200809L "$f"
 done
+}
+j_graph_fuzz() {
 if python3 "$ROOT/tests/fuzz_graph.py" "$CEREAL" "${FUZZ_N:-40}" "${FUZZ_SEED:-1}" >"$TMP/fz" 2>&1; then
     ok
 else
     bad "graph fuzz (reduced cases kept)"
     sed 's/^/    /' "$TMP/fz" | tail -5
 fi
+}
 
 # A halt (an LSP cancel) inside an #if expression's expansion ends at the
 # expansion's barrier; it used to loop pushing EOFs until memory ran out
 # (Round 189).  CEREAL_FAULT halts at the first #if; the VM cap bounds a
 # regression (not under ASan, which reserves terabytes).
+j_halt() {
 printf '#define A 1\n#if A + 1\nx\n#endif\ny\n' >"$TMP/halt.c"
 if (if [ -z "${ASAN_OPTIONS:-}" ]; then ulimit -v 6000000; fi
     CEREAL_FAULT=pp-halt-in-if timeout 60 "$CEREAL" -E "$TMP/halt.c") \
@@ -307,7 +297,9 @@ else
     bad "halt inside #if: did not end cleanly"
     head -5 "$TMP/halt.out" | sed 's/^/    /'
 fi
+}
 
+j_lsp() {
 for t in "$ROOT"/tests/lsp/*.json; do
     [ -f "$t" ] || continue
     # as is, then with the parallel path and cells forced: same transcript
@@ -321,6 +313,7 @@ for t in "$ROOT"/tests/lsp/*.json; do
         fi
     done
 done
+}
 
 parse_golden() { # parse_golden NAME FLAGS...  (in tests/parse)
     name=$1
@@ -334,32 +327,8 @@ parse_golden() { # parse_golden NAME FLAGS...  (in tests/parse)
         diff "$name.expected" "$TMP/p" | head -20 | sed 's/^/    /'
     fi
 }
-# par_goldens FUNC: run FUNC NAME and FUNC NAME <cells flags> over *.c in the
-# current directory, sharded over $GOLDEN_JOBS background jobs (bg); returns once they are joined.
-pg_shard() { # pg_shard FUNC K N
-    i=0
-    for f in *.c; do
-        [ -f "$f" ] || continue
-        i=$((i + 1))
-        [ $((i % $3)) -eq "$2" ] || continue
-        "$1" "${f%.c}"
-        "$1" "${f%.c}" --cells -fparallel-chunk=1 -fparallel-threads=2
-    done
-}
-par_goldens() {
-    pg_n=${GOLDEN_JOBS:-4}
-    pg_from=$((bg_n + 1))
-    pg_k=0
-    while [ "$pg_k" -lt "$pg_n" ]; do
-        bg pg_shard "$1" "$pg_k" "$pg_n"
-        pg_k=$((pg_k + 1))
-    done
-    join_bg "$pg_from"
-}
-
-cd "$ROOT/tests/parse"
-par_goldens parse_golden
-cd "$ROOT"
+j_parse_goldens() { cd "$ROOT/tests/parse" && goldens parse_golden; }
+j_parse_self() {
 for f in "$ROOT"/src/*.c "$ROOT"/src/analysis/*.c "$ROOT"/src/lsp/*.c \
     "$ROOT"/src/c/*.c; do
     if "$CEREAL" parse --dump -Isrc -D_POSIX_C_SOURCE=200809L "$f" \
@@ -373,6 +342,7 @@ for f in "$ROOT"/src/*.c "$ROOT"/src/analysis/*.c "$ROOT"/src/lsp/*.c \
         head -5 "$TMP/e1" | sed 's/^/    /'
     fi
 done
+}
 
 check_golden() { # check_golden NAME FLAGS...  (in tests/check)
     name=$1
@@ -389,11 +359,7 @@ check_golden() { # check_golden NAME FLAGS...  (in tests/check)
         diff "$name.expected" "$TMP/c" | head -20 | sed 's/^/    /'
     fi
 }
-if [ -d "$ROOT/tests/check" ]; then
-    cd "$ROOT/tests/check"
-    par_goldens check_golden
-    cd "$ROOT"
-fi
+j_check_goldens() { cd "$ROOT/tests/check" && goldens check_golden; }
 
 layout_ok() { # layout_ok SEED TARGET CC
     if ! python3 "$ROOT/tests/gen_layout.py" --seed "$1" --count 40 \
@@ -411,6 +377,7 @@ layout_ok() { # layout_ok SEED TARGET CC
         head -10 "$TMP/lo" | sed 's/^/    /'
     fi
 }
+j_layout() {
 if command -v "$REFCC" >/dev/null 2>&1; then
     seed=1
     while [ $seed -le "${LAYOUT_N:-4}" ]; do
@@ -422,9 +389,11 @@ if command -v "$REFCC" >/dev/null 2>&1; then
         layout_ok 2 i386 "$REFCC -m32"
     fi
 fi
+}
 
 # 12. summaries: golden dumps of per-unit summaries and read sets, and the
 #     relational checks (context independence, body edits, validity)
+j_summary() {
 if [ -d "$ROOT/tests/summary" ]; then
     for f in "$ROOT"/tests/summary/*.c; do
         n=${f%.c}
@@ -447,10 +416,12 @@ if [ -d "$ROOT/tests/summary" ]; then
         sed 's/^/    /' "$TMP/sum.rel" | head -20
     fi
 fi
+}
 
 # 13. build options: the ones cereal skips (driver.c ignored_opts) leave the
 #     diagnostics of an erroneous file and the exit status exactly as without
 #     them, and so do they for $REFCC
+j_options() {
 printf 'int x = ;
 int f(void) { return y; }
 ' >"$TMP/bo.c"
@@ -472,6 +443,7 @@ done
 printf 'int x;\n' >"$TMP/dOne.c"
 "$CEREAL" check "$TMP/dOne.c" >/dev/null 2>&1 && ok || bad "an input file named dOne.c"
 (cd "$TMP" && "$CEREAL" check dOne.c >/dev/null 2>&1) && ok || bad "a relative input named dOne.c"
+}
 
 # 13b. response files: every tests/rsp/*.rsp passed as `@file` (gcc's quoting,
 #     nesting relative to the working directory, empty and blank files)
@@ -479,6 +451,7 @@ printf 'int x;\n' >"$TMP/dOne.c"
 #     quoting changed since, gcc 15 keeps a backslash inside quotes); the
 #     failures gcc papers over with a literal argument are errors here
 #     (A4_DESIGN section 5)
+j_rsp() {
 RSPCC=${RSPCC:-gcc-13}
 rsp_run() { # rsp_run PROG ARGS...: stdout without blank lines, exit class
     (
@@ -523,9 +496,11 @@ printf 'check -Wall\n' >"$TMP/mode.rsp"
 printf 'int f(void) { int y; return 0; }\n' >"$TMP/m.c"
 (cd "$TMP" && "$CEREAL" @mode.rsp m.c 2>&1 </dev/null) | grep -q "unused variable 'y'" &&
     ok || bad "mode word from a response file"
+}
 
 # 13c. typed AST (docs/TAST_T1_PLAN.md): golden `--verify-tast` dumps, plain
 #      and from cells; a verifier finding shows up as a "verify:" line
+j_tast() {
 if [ -d "$ROOT/tests/tast" ]; then
     cd "$ROOT/tests/tast"
     for f in *.c; do
@@ -579,9 +554,11 @@ if [ -d "$ROOT/tests/tast" ]; then
         fi
     fi
 fi
+}
 
 # 13d. control-flow graph (docs/TAST_T8_PLAN.md): golden `--verify-cfg` dumps;
 #      a verifier finding shows up as a "verify-cfg:" line
+j_cfg() {
 if [ -d "$ROOT/tests/cfg" ]; then
     cd "$ROOT/tests/cfg"
     for f in *.c; do
@@ -596,31 +573,38 @@ if [ -d "$ROOT/tests/cfg" ]; then
     done
     cd "$ROOT"
 fi
+}
 
 # 13e. evaluator sweep (tests/eval_sweep.sh): the scalar, pointer and record functions of
-#      tests/cfg_exec/*.c run in the evaluator and compared with gcc, plus --verify-cfg
-if command -v gcc >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
-    bg run_check "eval_sweep" sh -c 'cd "$1/tests/cfg_exec" && sh ../eval_sweep.sh "$2" *.c' _ "$ROOT" "$CEREAL"
-    # 13e1. the files of tests/cfg_link as one program (--eval-link, docs/MULTITU_DESIGN.md): calls
-    #       across files, a static of the same name in both, a function pointer, records by value;
-    #       compared with gcc's link of the same files, and the guarded branch in link_b.c must be
-    #       reached from link_a.c (12345 = 0x3039)
-    chk_link() {
-        (cd "$ROOT/tests/cfg_link" && EVAL_SWEEP_LINK=1 sh ../eval_sweep.sh "$CEREAL" link_a.c link_b.c) &&
-        (cd "$ROOT/tests/cfg_link" && "$CEREAL" check --target=x86_64-linux-gnu --eval-link --eval-sweep=24,1234 "$PWD/link_a.c" "$PWD/link_b.c" 2>&1 | grep -q '^call a_call_guard 0000000039300000')
-    }
-    bg run_check "eval_sweep --eval-link" chk_link
-    # 13e1s. built state (--eval-state): tests/cfg_state/state.c's functions take the record its
-    #        constructor builds; compared with gcc, which runs the constructor afresh per call, and
-    #        the state functions must have been compared (ctx_check__st0, the first of the states of a type)
-    chk_state() {
-        (cd "$ROOT/tests/cfg_state" && EVAL_SWEEP_STATE=1 sh ../eval_sweep.sh "$CEREAL" state.c) &&
-        (cd "$ROOT/tests/cfg_state" && "$CEREAL" check --target=x86_64-linux-gnu --eval-state --eval-sweep=24,1234 "$PWD/state.c" 2>&1 | grep -q '^call ctx_check__st0 ')
-    }
-    bg run_check "eval_sweep --eval-state" chk_state
-    # 13e1l. lazy blobs (docs/LAZY_BLOBS_DESIGN.md): the fixture shaped like Lua's luaV_execute must give its
-    #        results, with the solver where the environment has one (tests/eval_lazy.sh)
-    bg run_check "eval_lazy" sh "$ROOT/tests/eval_lazy.sh" "$CEREAL"
+#      tests/cfg_exec/*.c run in the evaluator and compared with gcc, plus --verify-cfg.  Every 13e-13g job needs
+#      gcc and python3 (evalenv) and skips without them.
+evalenv() { command -v gcc >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; }
+j_eval_sweep() {
+    evalenv || return 0
+    run_check "eval_sweep" sh -c 'cd "$1/tests/cfg_exec" && sh ../eval_sweep.sh "$2" *.c' _ "$ROOT" "$CEREAL"
+}
+# 13e1. the files of tests/cfg_link as one program (--eval-link, docs/MULTITU_DESIGN.md): calls
+#       across files, a static of the same name in both, a function pointer, records by value;
+#       compared with gcc's link of the same files, and the guarded branch in link_b.c must be
+#       reached from link_a.c (12345 = 0x3039)
+chk_link() {
+    (cd "$ROOT/tests/cfg_link" && EVAL_SWEEP_LINK=1 sh ../eval_sweep.sh "$CEREAL" link_a.c link_b.c) &&
+    (cd "$ROOT/tests/cfg_link" && "$CEREAL" check --target=x86_64-linux-gnu --eval-link --eval-sweep=24,1234 "$PWD/link_a.c" "$PWD/link_b.c" 2>&1 | grep -q '^call a_call_guard 0000000039300000')
+}
+j_eval_link() { evalenv || return 0; run_check "eval_sweep --eval-link" chk_link; }
+# 13e1s. built state (--eval-state): tests/cfg_state/state.c's functions take the record its
+#        constructor builds; compared with gcc, which runs the constructor afresh per call, and
+#        the state functions must have been compared (ctx_check__st0, the first of the states of a type)
+chk_state() {
+    (cd "$ROOT/tests/cfg_state" && EVAL_SWEEP_STATE=1 sh ../eval_sweep.sh "$CEREAL" state.c) &&
+    (cd "$ROOT/tests/cfg_state" && "$CEREAL" check --target=x86_64-linux-gnu --eval-state --eval-sweep=24,1234 "$PWD/state.c" 2>&1 | grep -q '^call ctx_check__st0 ')
+}
+j_eval_state() { evalenv || return 0; run_check "eval_sweep --eval-state" chk_state; }
+# 13e1l. lazy blobs (docs/LAZY_BLOBS_DESIGN.md): the fixture shaped like Lua's luaV_execute must give its
+#        results, with the solver where the environment has one (tests/eval_lazy.sh); one row per group
+j_eval_lazy() { evalenv || return 0; run_check "eval_lazy $1" sh "$ROOT/tests/eval_lazy.sh" "$CEREAL" "$1"; }
+j_lib_oracle() {
+    evalenv || return 0
     # 13e1z. library oracle (bench/tools/lib_oracle.sh): zstd, with state, N=2, each gcc call in a forked child;
     #        only where the corpus is (~/corpus).  Passes when gcc never crashes and the only differing functions are
     #        the two that read the machine (cpuid, the alignment of a raw address).  Opt-in (LIB_ORACLE=1): it took
@@ -637,6 +621,9 @@ if command -v gcc >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
             tail -5 "$TMP/libz.out" | cut -c1-200 | sed 's/^/    /'
         fi
     fi
+}
+j_solve() {
+    evalenv || return 0
     # 13e2. the same sweep, also solving for inputs (docs/CONCOLIC_DESIGN.md); only when
     #       EVAL_SWEEP_SOLVE names an SMT-LIB2 solver command, e.g. 'z3 -in -smt2'
     if [ -n "${EVAL_SWEEP_SOLVE:-}" ]; then
@@ -668,17 +655,21 @@ if command -v gcc >/dev/null 2>&1 && command -v python3 >/dev/null 2>&1; then
             head -10 "$TMP/asm.out" | sed 's/^/    /'
         fi
     fi
-    # 13f. native oracle (tests/asm_exec.py): --dump-asm output assembled,
-    #      linked and run against gcc on the same random arguments
-    bg run_check "asm_exec" sh -c 'cd "$1/tests/cfg_exec" && python3 -P ../asm_exec.py "$2" *.c ../asm_exec/*.c' _ "$ROOT" "$CEREAL"
-    # 13g. evaluator (tests/eval.sh, src/c/eval.c): main() run in the
-    #      evaluator against the gcc build, and UB stopping with its reason
-    bg run_check "eval" sh "$ROOT/tests/eval.sh" "$CEREAL"
-fi
+}
+# 13f. native oracle (tests/asm_exec.py): --dump-asm output assembled,
+#      linked and run against gcc on the same random arguments
+j_asm_exec() {
+    evalenv || return 0
+    run_check "asm_exec" sh -c 'cd "$1/tests/cfg_exec" && python3 -P ../asm_exec.py "$2" *.c ../asm_exec/*.c' _ "$ROOT" "$CEREAL"
+}
+# 13g. evaluator (tests/eval.sh, src/c/eval.c): main() run in the
+#      evaluator against the gcc build, and UB stopping with its reason
+j_eval() { evalenv || return 0; run_check "eval" sh "$ROOT/tests/eval.sh" "$CEREAL"; }
 
 # 14. C symbol index: golden `--dump-symbols` (plain and from cells), and
 #     `--verify-symbols` (every resolved identifier has its event, the index
 #     is well formed) over the checker and parser cases and cereal's sources
+j_symidx() {
 if [ -d "$ROOT/tests/symidx" ]; then
     cd "$ROOT/tests/symidx"
     for f in *.c; do
@@ -712,6 +703,7 @@ if [ -d "$ROOT/tests/symidx" ]; then
     done
     cd "$ROOT"
 fi
+}
 sym_verify() { # sym_verify LABEL FILES...: one verdict for the lot
     label=$1
     shift
@@ -730,13 +722,12 @@ sym_verify() { # sym_verify LABEL FILES...: one verdict for the lot
         ok
     fi
 }
-sv_all() {
+j_sv() {
     cd "$ROOT/tests/check" && sym_verify tests/check ./*.c
     cd "$ROOT/tests/parse" && sym_verify tests/parse ./*.c
     cd "$ROOT/tests/symidx" && sym_verify tests/symidx ./*.c
     cd "$ROOT" && sym_verify sources src/*.c src/analysis/*.c src/lsp/*.c src/c/*.c
 }
-bg sv_all
 
 # 16. compile-commands replay: `check --compile-commands DB` per case
 # (tests/ccdb/NAME.cmd: the arguments), stdout, stderr and exit status against
@@ -754,7 +745,7 @@ ccdb_run() { # ccdb_run NAME JOBS
             sed "s|$ROOT|ROOT|g"
     )
 }
-ccdb_all() {
+j_ccdb() {
     for f in "$ROOT"/tests/ccdb/*.cmd; do
         n=$(basename "$f" .cmd)
         ccdb_run "$n" 1 >"$TMP/cc.1"
@@ -777,7 +768,6 @@ ccdb_all() {
         ok
     fi
 }
-bg ccdb_all
 
 # 17. -M family: every tests/deps/NAME.cmd (the arguments; run in a scratch
 # copy of tests/deps by deps_case.sh) prints the rule, every file it writes
@@ -785,6 +775,7 @@ bg ccdb_all
 # DEPS_UPDATE=1); when $DEPSCC (default gcc-13)
 # exists it must print the same itself.  The .d file of -MD with -fparallel=on
 # and a __COUNTER__ divergence is byte-identical to the sequential one.
+j_deps() {
 DEPSCC=${DEPSCC:-gcc-13}
 if command -v "$DEPSCC" >/dev/null 2>&1; then have_depscc=1; else have_depscc=0; fi
 for f in "$ROOT"/tests/deps/*.cmd; do
@@ -817,9 +808,11 @@ for f in "$ROOT/tests/check/misc_240.c" "$ROOT"/src/lex.c "$ROOT"/src/pp.c; do
         bad "deps parallel ${f#$ROOT/}: the .d files differ"
     fi
 done
+}
 
 # 15. builtin table: every row's signature is "ret|arg|..." (a missing '|'
 # made strchr(sig, '|') + 1 dereference NULL)
+j_builtin() {
 if awk -F'"' '/^    \{"/ && $6 !~ /\|/ {print FILENAME ":" NR ": " $0; bad = 1} END {exit bad}'     "$ROOT/src/c/cbuiltin_tab.h" >"$TMP/bt" 2>&1; then
     ok
 else
@@ -834,9 +827,11 @@ else
     bad "cbuiltin_tab.h rows without the pure, nonnull, fmt columns"
     head -5 "$TMP/bt" | sed 's/^/    /'
 fi
+}
 
 # 18. a UTF-8 byte order mark is dropped for small (read) and large (mmap'd,
 # >= 64 KiB) files alike
+j_bom() {
 for pad in 0 70000; do
     {
         printf '\357\273\277int x = 1;\n'
@@ -849,10 +844,11 @@ for pad in 0 70000; do
         head -3 "$TMP/bom.out" | sed 's/^/    /'
     fi
 done
+}
 
 # 19. the edit builder: tests/fix/NAME.edits (`cereal fix --edits=F --diff`
 # in that directory); stdout, stderr and exit status against NAME.expected
-fix_edits_all() {
+j_fix_edits() {
     for f in "$ROOT"/tests/fix/*.edits; do
         [ -f "$f" ] || continue
         n=$(basename "$f" .edits)
@@ -870,10 +866,10 @@ fix_edits_all() {
         fi
     done
 }
-bg fix_edits_all
 
 # 20. fix-it columns are physical bytes: a byte order mark, CRLF line ends and
 # a file past 64 KiB (mmap'd) leave cereal's fix-its identical to gcc-13's
+j_fixit_cols() {
 FIXITCC=${FIXITCC:-gcc-13}
 if command -v "$FIXITCC" >/dev/null 2>&1; then
     for pad in 0 70000; do
@@ -900,10 +896,11 @@ if command -v "$FIXITCC" >/dev/null 2>&1; then
         done
     done
 fi
+}
 
 # 21. cereal fix on files: tests/fix/NAME.sh (run by tests/fix_case.sh in a
 # scratch directory) against NAME.expected, at -j1 and -j12 (the same output)
-fix_cases_all() {
+j_fix_cases() {
     for f in "$ROOT"/tests/fix/*.sh; do
         n=$(basename "$f" .sh)
         [ "$n" = lib ] && continue
@@ -920,12 +917,12 @@ fix_cases_all() {
         fi
     done
 }
-bg fix_cases_all
 
 # 22. project index records (docs/B5_DESIGN.md 14.2, 14.4): `index-summary
 # --dump` goldens (tests/index/*.cmd); two --cache runs write the same bytes
 # (the records and the manifest name; the manifest holds timings); --check accepts them and rejects a truncated,
 # bit-flipped, version-changed or foreign-build copy of each file
+j_index() {
 for t in "$ROOT"/tests/index/*.cmd; do
     exp=${t%.cmd}.expected
     (cd "$ROOT/tests/index" && sh "$t" "$CEREAL") >"$TMP/q" 2>&1
@@ -970,10 +967,12 @@ for f in $(find "$TMP/ic1" -type f \( -name '*.tu' -o -name '*.rec' -o -name '*.
     done
     rm -f "$TMP"/ix/*
 done
+}
 
 # 22b. invalidation (B5_DESIGN 7, 8.2): `index-summary --stale` over a small
 # generated project.  Each step edits the tree and lists what the cache has
 # fresh; unit lines are `<why> <main file> [file]`.
+j_stale() {
 IP="$TMP/ip"
 rm -rf "$IP"
 mkdir -p "$IP/src" "$IP/inc" "$IP/sysinc"
@@ -1074,16 +1073,13 @@ iwrite 0
 unset CEREAL_FAULT
 icheck cfg-race "file src/c.c .cereal;"
 rm -rf "$IP/cache"
+}
 # 22c. the scheduler (B5_DESIGN 8, 9, 13): proj_test.py drives `cereal lsp` over a
-# generated project; one line per scenario.
-# Each scenario has its own project and cache, so PROJ_JOBS (default 4) of them run at once, one process each.
+# generated project; one row per scenario (each has its own project and cache), passing on the script's exit status
 proj_scs="restart invalidate cancel fault memory readers progress paths wsym takeover spin corrupt config evict private wpos xref rename configs badoverlay renamecfg renamehdr"
-# shellcheck disable=SC2086
-got=$(printf '%s\n' $proj_scs | xargs -P "${PROJ_JOBS:-4}" -I{} sh -c 'python3 -P tests/proj_test.py "$1" {} </dev/null 2>&1' _ "$CEREAL")
-for sc in $proj_scs; do
-    case $got in *"ok $sc"*) ok;; *) bad "proj_test $sc: $(echo "$got" | grep "$sc" | head -1)";; esac
-done
-# 23. unit self-tests (hidden `selftest` subcommand)
+j_proj() { run_check "proj_test $1" python3 -P "$ROOT/tests/proj_test.py" "$CEREAL" "$1"; }
+# 23. unit self-tests (hidden `selftest` subcommand), long chains and the --prove block, one job (they share rep)
+j_selftest() {
 for t in bdd pcq diag punct intarith fparith idxset srcmgr; do   # the table in src/main.c, less prove (needs z3, below)
     if "$CEREAL" selftest $t </dev/null; then ok; else bad "selftest $t"; fi
 done
@@ -1103,14 +1099,6 @@ for ch in "and 40000" "elif 8000"; do
     # shellcheck disable=SC2086
     chain $ch >"$TMP/chain.c"
     if timeout 5 "$CEREAL" check --target=x86_64-linux-gnu "$TMP/chain.c" >/dev/null 2>&1 </dev/null; then ok; else bad "long chain $ch: over 5 s or failed"; fi
-done
-# POSIX guard: the gate runs `sh tests/run.sh` (dash), where a bashism aborts the script before its count; under bash it would pass unseen
-if command -v dash >/dev/null 2>&1; then
-    if dash -n "$ROOT/tests/run.sh"; then ok; else bad "run.sh: not POSIX sh (dash -n)"; fi
-fi
-# size guard: no src/c/prove_*.c over 1000 lines (the last allowlist entry, prove_smt.c, went when its self-test moved out)
-for f in "$ROOT"/src/c/prove_*.c; do
-    if [ "$(wc -l <"$f")" -le 1000 ]; then ok; else bad "size guard: ${f##*/} exceeds 1000 lines"; fi
 done
 # z3 runs the block below; look where the census scripts install it too. A machine without it fails here unless
 # CEREAL_NO_Z3=1 says to skip the block: the gate once skipped all of it silently, having no z3 on PATH (2026-12-07)
@@ -1259,9 +1247,22 @@ src/c/prove_fuzz.c 18 0
 src/c/check_int.h 33 44
 EOF
 fi
+}
+# POSIX guard: the gate runs `sh tests/run.sh` (dash), where a bashism aborts the script before its count; under bash it would pass unseen
+j_posix() {
+    command -v dash >/dev/null 2>&1 || return 0
+    if dash -n "$ROOT/tests/run.sh"; then ok; else bad "run.sh: not POSIX sh (dash -n)"; fi
+}
+# size guard: no src/c/prove_*.c over 1000 lines (the last allowlist entry, prove_smt.c, went when its self-test moved out)
+j_size() {
+    for f in "$ROOT"/src/c/prove_*.c; do
+        if [ "$(wc -l <"$f")" -le 1000 ]; then ok; else bad "size guard: ${f##*/} exceeds 1000 lines"; fi
+    done
+}
 # 24. presence conditions (S1c fold): the hidden CEREAL_PCDUMP hook against
 # tests/pc/NAME.pc; NAME.flags adds flags (host macros, a system directory),
 # NAME.dump the hook words (default 1; "why" lists the cheapest ways to enable).
+j_pc() {
 cd "$ROOT/tests/pc"
 for f in *.c; do
     n=${f%.c} fl= dw=1
@@ -1272,18 +1273,105 @@ for f in *.c; do
         grep '^pc:' >"$TMP/pc.out"
     if diff -u "$n.pc" "$TMP/pc.out" >"$TMP/pc.diff"; then ok; else bad "pc/$n"; sed 's/^/    /' "$TMP/pc.diff" | head -20; fi
 done
-cd "$ROOT"
-join_bg
-if [ "${CEREAL_BG_TIMES:-}" = 1 ]; then
-    bg_i=1
-    while [ "$bg_i" -le "$bg_n" ]; do
-        read -r bg_w0 bg_w1 <"$bg_dir/w$bg_i"
-        read -r bg_s bg_e bg_name <"$bg_dir/t$bg_i"
-        awk -v t0="$bg_t0" -v w0="$bg_w0" -v w1="$bg_w1" -v s="$bg_s" -v e="$bg_e" -v k="$bg_i" -v n="$bg_name" 'BEGIN {
-            printf "bg %d %s: started +%.0f s, ran %.0f s, ended +%.0f s; its join waited %.0f s\n", k, n, s - t0, e - s, e - t0, w1 - w0 }'
-        bg_i=$((bg_i + 1))
-    done
-    awk -v t0="$bg_t0" -v t1="$(date +%s.%N)" 'BEGIN { printf "bg suite: %.0f s\n", t1 - t0 }'
-fi
+}
+
+# The runner (docs/SUITE_JOBS_DESIGN.md 3): SUITE_JOBS tokens, one line each, in a FIFO on fd 3.  `row NAME CMD...`
+# takes a token, then a wrapper runs CMD in an inner subshell (own TMP, counts and output, fd 3 closed) and, however
+# that ended, prints the job line and gives the token back.  A row with no r<k> did not finish and counts one failure.
+SUITE_JOBS=${SUITE_JOBS:-4}
+mkfifo "$JD/tok"
+exec 3<>"$JD/tok"
+i=0
+while [ "$i" -lt "$SUITE_JOBS" ]; do echo >&3; i=$((i + 1)); done
+t0=$(date +%s.%N)
+nrow=0
+row() {
+    row_name=$1
+    shift
+    read -r _ <&3
+    nrow=$((nrow + 1))
+    echo "$1" >>"$JD/ran"
+    (
+        k=$nrow
+        s=$(date +%s.%N)
+        (
+            exec 3>&-
+            cd "$ROOT" || exit 1
+            TMP=$JD/j$k
+            mkdir -p "$TMP"
+            pass=0 fail=0
+            "$@"
+            echo "$pass $fail" >"$JD/r$k"
+        ) >"$JD/o$k" 2>&1 </dev/null
+        e=$(date +%s.%N)
+        if [ -f "$JD/r$k" ]; then read -r p f <"$JD/r$k"; r="$p passed, $f failed"; else r="0 passed, 1 failed, did not finish"; fi
+        awk -v n="$row_name" -v t0="$t0" -v s="$s" -v e="$e" -v r="$r" \
+            'BEGIN { printf "job %s: start %.0f s, %.0f s, %s\n", n, s - t0, e - s, r }'
+        echo >&3
+    ) &
+}
+
+# The table, longest row first (by hand, from the job lines of a full run)
+row sv j_sv
+row asm_exec j_asm_exec
+for g in $(sh "$ROOT/tests/eval_lazy.sh" --groups); do row "eval_lazy $g" j_eval_lazy "$g"; done
+row eval j_eval
+row selftest j_selftest
+row fix_cases j_fix_cases
+row par j_par
+row check_goldens j_check_goldens
+row parse_self j_parse_self
+row fuzz_cells run_check "cell cache fuzz (random edits vs full rebuilds)" python3 "$ROOT/tests/fuzz_cells.py" "$CEREAL" "${FUZZ_N:-40}" "${FUZZ_SEED:-1}"
+row deps j_deps
+row lsp j_lsp
+row fuzz_par run_check "parallel fuzz" python3 "$ROOT/tests/fuzz_par.py" "$CEREAL" "${FUZZ_N:-40}" "${FUZZ_SEED:-1}"
+row diff j_diff
+for sc in $proj_scs; do row "proj $sc" j_proj "$sc"; done
+row eval_sweep j_eval_sweep
+row graph j_graph
+row fuzz_gcc j_fuzz_gcc
+row eval_link j_eval_link
+row eval_state j_eval_state
+row lib_oracle j_lib_oracle
+row solve j_solve
+row parse_goldens j_parse_goldens
+row stale j_stale
+row symidx j_symidx
+row ccdb j_ccdb
+row index j_index
+row fix_edits j_fix_edits
+row fixit_cols j_fixit_cols
+row graph_fuzz j_graph_fuzz
+row jobs j_jobs
+row halt j_halt
+row lint j_lint
+row query j_query
+row errcases j_errcases
+row layout j_layout
+row summary j_summary
+row options j_options
+row rsp j_rsp
+row tast j_tast
+row cfg j_cfg
+row builtin j_builtin
+row bom j_bom
+row pc j_pc
+row posix j_posix
+row size j_size
+wait
+k=1
+while [ "$k" -le "$nrow" ]; do cat "$JD/o$k"; k=$((k + 1)); done
+# guards: no check runs in the main shell, and every job is in the table
+[ "$pass" = 0 ] && [ "$fail" = 0 ] || { echo "FAIL: guard: $pass passed, $fail failed in the main shell, outside any row"; fail=1; }
+for j in $(sed -n 's/^\(j_[a-z0-9_]*\)() *{.*/\1/p' "$ROOT/tests/run.sh"); do
+    grep -qx "$j" "$JD/ran" || { echo "FAIL: guard: $j is in no row"; fail=$((fail + 1)); }
+done
+k=1
+while [ "$k" -le "$nrow" ]; do
+    if [ -f "$JD/r$k" ]; then read -r p f <"$JD/r$k"; else p=0 f=1; fi
+    pass=$((pass + p)) fail=$((fail + f))
+    k=$((k + 1))
+done
 echo "$pass passed, $fail failed"
+[ "$fail" = 0 ]
 [ "$fail" -eq 0 ]
