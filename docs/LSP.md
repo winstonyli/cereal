@@ -321,7 +321,20 @@ is freed with it (replacing the carried index, below).
   without the matching `refreshSupport`) always. After the timeout
   a request answers from what is there: the carried index, or the macros
   alone if there is none. Rename uses only a fresh index: with a carried
-  one it is refused ("retry").
+  one it is refused ("retry"). If the snapshot is still older than the
+  request's document when the wait ends (its newest text, `Doc.gen`; an
+  edit or open of another file of the unit does not count), a request with
+  a `position` or `range` is refused with ContentModified (-32801). LSP 3.17
+  ("Implementation Considerations", checked 2026-12-08): a client should not
+  show the error and "can resend the request if they know how to do so",
+  which the spec notes is hard for position requests, so expect no answer
+  until the user asks again. Read against the older snapshot's text, the position would name
+  something else (the `proj_test xref` flake, 2026-12-07: a build later
+  than 1.5 s under ASan and load gave `[]`). Only foldingRange waits for
+  nothing (`CP_NONE`); `cereal/expandMacro` waits for the snapshot
+  (`CP_SNAP`). A request without a position (documentSymbol, semantic
+  tokens) still answers from the older snapshot, in its text's
+  positions (PARKED.md).
 - **What the client sees of a carried answer:** completion is
   `isIncomplete: true`; hover adds "(rechecking: its declaration was
   edited)" when the entity's declaration was edited (a lost DECL/DEF event,
@@ -474,7 +487,8 @@ is still being typed). The C parts follow docs/B3_DESIGN.md.
     diagnostic's fixes drops the whole group and keeps the diagnostic.
   - *Request policy `CP_SNAP`:* waits (1.5 s) only for the snapshot of the
     newest edit, never for its check; a snapshot still older than the
-    document answers `[]`.
+    document is refused (ContentModified, "Waiting" above), and so is a
+    fix-all whose document changed while it was computed.
   - *One action per diagnostic* that meets the request range and has a fix
     group: `quickfix`, `isPreferred` only if every edit is SAFE, MAYBE and
     INFO groups offered without it. The title is `Insert 'X'`, `Replace
@@ -708,7 +722,8 @@ applies it and compares the text with `cereal fix` on a copy, a MAYBE fix,
 a fix the gate refuses), `fixit_carry` (checks held: fixes moved by an edit
 above them, one dropped with its group by an edit at its edge, the
 diagnostic kept; a document that needs two passes), `fixit_stale` (builds
-held: `[]`), `fixit_nolit` (no `codeActionProvider` without literal support)
+held: code action, hover, references, definition and expandMacro refused
+with ContentModified; documentSymbol answered from the older snapshot), `fixit_nolit` (no `codeActionProvider` without literal support)
 and `fixall_async` (checks held: a fix-all is not answered, a hover and a
 quick fix are, the fix-all follows the release; steps `defer`, `await`,
 `unanswered`).

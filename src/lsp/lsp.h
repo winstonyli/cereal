@@ -221,7 +221,6 @@ typedef struct Req {
     WsDocText doc_text;      /* ... and the text of an open document, to place its entries */
     bool c_carried;          /* cidx is carried over an edit (may be stale) */
     bool c_fresh;            /* snap has the newest edit and its own index */
-    bool stale;              /* the document has an edit snap lacks */
     bool doc_changes;        /* the client takes documentChanges */
     bool on_builder;         /* running on the builder thread or a worker (a
                                 deferred request): lsp_fix_all and lsp_rename

@@ -367,12 +367,23 @@ def sc_xref(root, cache):
     expect(locs(got) == [("file://" + h,) + where(h, "h01_f2(")], "declaration: the header", got)
     # an edit above the use: the open unit's places move, the others' do not.  The check of the
     # edit is held, so the request is answered from the carried index (a request waits only 1.5 s
-    # for a check, and a slow one, under TSan and load, made this test race it)
-    s.req("cereal/holdChecks", {"hold": True})
+    # for a check, and a slow one, under TSan and load, made this test race it).  While the edit's
+    # build is held too, the position (in the edited text) would be read against the old one: the
+    # request is refused; then the build is released, and a build later than the 1.5 s wait (under
+    # ASan and load) is a refusal again, which a client retries
+    s.req("cereal/holdChecks", {"hold": True, "builds": True})
     s.note("textDocument/didChange", {"textDocument": {"uri": "file://" + t0, "version": 2},
                                        "contentChanges": [{"text": "/* one\n two */\n" + text}]})
     ctx = dict(at(t0, line + 2, ch), context={"includeDeclaration": False})
-    got = locs(s.req("textDocument/references", ctx)["result"])
+    got = s.req("textDocument/references", ctx)
+    expect(got.get("error", {}).get("code") == -32801,
+           "references: refused while the edit is not built", got)
+    s.req("cereal/holdChecks", {"hold": True})
+    for _ in range(20):
+        got = s.req("textDocument/references", ctx)
+        if got.get("error", {}).get("code") != -32801:
+            break
+    got = locs(got["result"])
     s.req("cereal/holdChecks", {})
     s.req("cereal/waitIdle")
     mine = [g for g in got if g[0] == "file://" + t0]

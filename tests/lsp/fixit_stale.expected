@@ -32,13 +32,122 @@
 }
 >> initialized
 >> didOpen fixit/typo.c
+>> didOpen fixit/st.c
 >> (idle)
-## builds held (test hook), then an edit: the snapshot is older than the document for the whole wait, so positions would not match: []
+## builds held (test hook), then st.c's header opened: its unit has a newer generation, but st.c's text is the snapshot's, so a position request is answered
+>> cereal/holdChecks
+null
+>> didOpen fixit/st.h
+>> textDocument/hover
+{
+ "contents": {
+  "kind": "markdown",
+  "value": "```c\nvar st: int\n```"
+ },
+ "range": {
+  "end": {
+   "character": 6,
+   "line": 1
+  },
+  "start": {
+   "character": 4,
+   "line": 1
+  }
+ }
+}
+## then an edit of typo.c: its snapshot is older than the document for the whole wait, so a position or range would be read against the old text: every such request is refused with ContentModified (-32801)
 >> cereal/holdChecks
 null
 >> textDocument/didChange
 >> textDocument/codeAction
-[]
+{
+ "error": {
+  "code": -32801,
+  "message": "the document changed; its edit is not built yet"
+ }
+}
+>> textDocument/hover
+{
+ "error": {
+  "code": -32801,
+  "message": "the document changed; its edit is not built yet"
+ }
+}
+>> textDocument/references
+{
+ "error": {
+  "code": -32801,
+  "message": "the document changed; its edit is not built yet"
+ }
+}
+>> textDocument/definition
+{
+ "error": {
+  "code": -32801,
+  "message": "the document changed; its edit is not built yet"
+ }
+}
+>> cereal/expandMacro
+{
+ "error": {
+  "code": -32801,
+  "message": "the document changed; its edit is not built yet"
+ }
+}
+## no position or range: answered from the snapshot there is
+>> textDocument/documentSymbol
+[
+ {
+  "detail": "var counter: int tentative",
+  "kind": 13,
+  "name": "counter",
+  "range": {
+   "end": {
+    "character": 12,
+    "line": 0
+   },
+   "start": {
+    "character": 0,
+    "line": 0
+   }
+  },
+  "selectionRange": {
+   "end": {
+    "character": 11,
+    "line": 0
+   },
+   "start": {
+    "character": 4,
+    "line": 0
+   }
+  }
+ },
+ {
+  "detail": "func h: int(void) defined",
+  "kind": 12,
+  "name": "h",
+  "range": {
+   "end": {
+    "character": 30,
+    "line": 1
+   },
+   "start": {
+    "character": 0,
+    "line": 1
+   }
+  },
+  "selectionRange": {
+   "end": {
+    "character": 5,
+    "line": 1
+   },
+   "start": {
+    "character": 4,
+    "line": 1
+   }
+  }
+ }
+]
 ## released: the snapshot of the edit is built and the fix is at its new line
 >> cereal/holdChecks
 null

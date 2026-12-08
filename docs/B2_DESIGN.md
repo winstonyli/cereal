@@ -665,7 +665,7 @@ claims against the code (grep or read in `~/cereal-t`).
      and struct sizes) and the ≤ 10% time overhead target.
 
 ## Decisions (user, 2026-10-09)
-D1: a C query during a running check waits up to about 1.5 s (`cond_timedwait`), then answers from macros only.
+D1: a C query during a running check waits up to about 1.5 s (`cond_timedwait`), then answers from macros only. (Refined by B3_DESIGN.md 12.6 and, 2026-12-08, by a ContentModified refusal of position requests against a snapshot older than the document: docs/LSP.md "Waiting".)
 D2: the LSP check is non-fatal on a missing include; compiler diagnostics after the first missing include are dropped so the index covers the whole file.
 D3: rename only names with no or internal linkage, or used only in the main file, until B5.
 D4: renaming a name written in a macro argument is allowed.

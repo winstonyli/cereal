@@ -3590,7 +3590,7 @@ void lsp_code_action(Req *r, JsonWriter *w)
     bool any_safe = false;
     size_t i, k;
     json_begin_array(w);
-    if (r->stale || !rg) {
+    if (!rg) {
         json_end_array(w);
         return;
     }

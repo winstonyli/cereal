@@ -53,6 +53,7 @@ typedef struct Doc {
     char *text;
     size_t len;
     long long version;        /* -1: the last didOpen/didChange had none */
+    long long gen;            /* the build generation that first has this text */
     Unit *unit;
 } Doc;
 
@@ -1453,7 +1454,8 @@ typedef enum {
  * the newest edit, so that positions match; the policies differ in when they
  * also wait for its check. */
 typedef enum {
-    CP_NONE,    /* reads no C index */
+    CP_NONE,    /* waits for nothing: reads neither the C index nor a
+                   position (foldingRange) */
     CP_ANY,     /* only if the snapshot has no index at all; else answers from
                    its own or the carried index */
     CP_POS,     /* CP_ANY, and when the position is in a carried index's damage */
@@ -1462,8 +1464,7 @@ typedef enum {
                    a refresh of the view (the server asks again after the
                    check), else CP_WAIT */
     CP_SNAP     /* the newest edit's snapshot only, never its check (code
-                   actions: carried fix-its are valid); a snapshot still
-                   older after the wait answers [] */
+                   actions: carried fix-its are valid; a macro expansion) */
 } CPolicy;
 
 static const struct {
@@ -1490,7 +1491,7 @@ static const struct {
     {"callHierarchy/incomingCalls", R_IN_CALLS, CP_WAIT},
     {"callHierarchy/outgoingCalls", R_OUT_CALLS, CP_WAIT},
     {"textDocument/signatureHelp", R_SIGHELP, CP_ANY},
-    {"cereal/expandMacro", R_EXPAND, CP_NONE},
+    {"cereal/expandMacro", R_EXPAND, CP_SNAP},
     {"cereal/configExplain", R_CONFIG_EXPLAIN, CP_POS},
     {"textDocument/codeAction", R_CODE_ACTION, CP_SNAP},
     {NULL, R_DEF, CP_NONE}};
@@ -1640,6 +1641,17 @@ static bool handle_request(const JsonValue *id, ReqKind k, CPolicy pol,
             if (!cond_timedwait(&S.done, &S.m, &dl))
                 break;
     }
+    /* the document has an edit the snapshot lacks: a position or range in
+     * the request is in text the snapshot never saw, and read against the
+     * old text it would name something else (docs/LSP.md "Waiting") */
+    if (u->snap && u->snap->gen < d->gen &&
+        (json_get(params, "position") || json_get(params, "range"))) {
+        mutex_unlock(&S.m);
+        arena_free(&a);
+        respond_error(id, -32801 /* ContentModified */,
+                      "the document changed; its edit is not built yet");
+        return false;
+    }
     r.snap = snapshot_ref(u->snap);
     if (r.snap) {
         cx = cindex_ref(r.snap->cidx);
@@ -1647,9 +1659,8 @@ static bool handle_request(const JsonValue *id, ReqKind k, CPolicy pol,
         r.c_carried = cx && r.snap->cidx_carried;
         r.c_fresh = cx && !r.c_carried && r.snap->gen == u->want &&
                     r.snap->check_state == CHECK_DONE;
-        r.stale = r.snap->gen < u->want;
         r.doc_changes = S.doc_changes;
-        if (k == R_CODE_ACTION && !r.stale)
+        if (k == R_CODE_ACTION)
             lsp_cdiags_copy(r.snap, &r);
         if (view && !(cx && !r.c_carried && r.snap->gen == u->want) &&
             (r.snap->check_state == CHECK_PENDING || r.snap->gen < u->want))
@@ -1777,9 +1788,8 @@ static bool doc_unchanged(const Req *r)
 
 /* A deferred request, answered on the builder thread (r.on_builder): the
  * request again, now with the fix-all computed or the rename checked.  If
- * the document has changed since the request, a code action answers [] (as
- * for a stale snapshot) and a rename fails with ContentModified: its edits
- * are for the old text. */
+ * the document has changed since the request, both fail with ContentModified:
+ * their edits are for the old text. */
 static void deferred_run(DeferredReq *d)
 {
     Req *r = &d->r;
@@ -1809,8 +1819,10 @@ static void deferred_run(DeferredReq *d)
             json_end_object(&w);
             send_json(&sb);
         }
+    } else if (!doc_unchanged(r)) {
+        respond_error(d->id, -32801 /* ContentModified */,
+                      "the document changed while the fix-all was computed");
     } else {
-        r->stale = !doc_unchanged(r);
         lsp_code_action(r, &w);
         json_end_object(&w);
         send_json(&sb);
@@ -1901,6 +1913,7 @@ static void did_open(const JsonValue *params)
         d->version = json_int_of(json_get(td, "version"), -1);
         d->unit = unit_for(path);
         schedule(d->unit);
+        d->gen = d->unit->want;
         mutex_unlock(&S.m);
         project_doc(path, true);
     }
@@ -1940,6 +1953,7 @@ static void did_change(const JsonValue *params)
         d->version = json_int_of(json_path(params, "textDocument.version"),
                                  -1);
         schedule(d->unit);
+        d->gen = d->unit->want;
     }
     mutex_unlock(&S.m);
     project_edit();

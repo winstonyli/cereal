@@ -661,6 +661,8 @@ The `cidx` boolean of `REQS` becomes a policy:
 | `CP_POS` | hover, definition, declaration, typeDefinition | as `CP_ANY`; then the check too if the request's position is in the carried index's damage | own or carried |
 | `CP_WAIT` | references, prepareRename, rename; semantic tokens without `refreshSupport` | the check, as D1 today | own; after a timeout carried (references and tokens); rename refuses ("retry") |
 
+Superseded in part (2026-12-08): call hierarchy follow-ups wait as `CP_WAIT`, `cereal/expandMacro` as `CP_SNAP`, and a request with a position or range is refused with ContentModified when the snapshot is still older than its document after the wait. The current rules are in docs/LSP.md "Waiting".
+
 - **Why these.** Completion, signature help and highlight run while
   typing, with the cursor in the damage, and blocking them stalls the
   loop. They answer well from a carried index: completion's scope test
