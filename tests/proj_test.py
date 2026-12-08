@@ -473,12 +473,14 @@ def sc_rename(root, cache):
     # a name that collides (R6) is refused by the gate
     r = rename(t0, "h01_f2(", "h01_f3")
     expect("error" in r and r["error"]["code"] == -32803, "a colliding name", r)
-    # R4, R7: h03_f4 is spelled in a macro body
+    # R4, R7: h03_f4 is spelled in a macro body; one mechanism (B5_DESIGN 11.5) that names the first blocked record,
+    # here MB_CALL's invocation in t0000.c (R7) before mb.h's body (R4)
     line3, ch3 = where(t0, "h03_f4(")
     r = s.req("textDocument/prepareRename", at(t0, line3, ch3))
-    expect("error" in r and "#define body" in r["error"]["message"], "prepareRename: macro body", r)
+    expect("error" in r and r["error"]["code"] == -32803 and "renaming would change the macro" in r["error"]["message"],
+           "prepareRename: macro body", r)
     r = rename(t0, "h03_f4(", "h03_renamed")
-    expect("error" in r and "#define body" in r["error"]["message"] and "mb.h" in r["error"]["message"],
+    expect("error" in r and r["error"]["code"] == -32803 and "renaming would change the macro" in r["error"]["message"],
            "rename: macro body", r)
     # R2: a unit that is not indexed could use the name
     s.req("cereal/indexHold", {"hold": True})
