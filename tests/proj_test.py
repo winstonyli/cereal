@@ -152,7 +152,7 @@ def project():
 
 def expect(cond, what, st=None):
     if not cond:
-        raise AssertionError(what + (" " + json.dumps(st) if st else ""))
+        raise AssertionError(what + (" " + json.dumps(st) if st is not None else ""))   # [] too: an empty answer is evidence
 
 
 def sc_restart(root, cache):
