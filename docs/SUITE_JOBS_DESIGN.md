@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 ---
 # The suite as jobs (l1)
 
@@ -80,7 +80,7 @@ The ASan rows sum to about 1740 s, so 4 slots (bound 435 s) are nearly full; at 
 (contention), buying 15%. The longest rows are eval_lazy's chain groups (143-212 s), then sv, check goldens, asm_exec,
 par, own-source parse and 23 (81-95 s); the table follows that order. `SUITE_JOBS` defaults to 4; the gate passes 3 to
 run.sh and 4 to san.sh (12 threads with verify's 4 and callgrind's 1). The one failure, `proj_test rename`, predates
-l1: 22c's substring match hid it (`ok renamecfg` contains `ok rename`); see PARKED. The wall-clock checks (23's
+l1: 22c's substring match hid it (`ok renamecfg` contains `ok rename`); its test pinned which of two equal blockers is named, fixed in `a6b9aa8`. The wall-clock checks (23's
 `timeout 5`, proj_test's deadlines) held in all three runs.
 
 ## 5. Hazards

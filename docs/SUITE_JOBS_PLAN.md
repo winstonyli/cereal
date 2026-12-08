@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 ---
 # The suite as jobs: plan (l1)
 
