@@ -1105,7 +1105,14 @@ fi
 for f in "$ROOT"/src/c/prove_*.c; do
     if [ "$(wc -l <"$f")" -le 1000 ]; then ok; else bad "size guard: ${f##*/} exceeds 1000 lines"; fi
 done
-if command -v z3 >/dev/null 2>&1; then   # the prover's term DAG and solver pipe (docs/PROVER_DESIGN.md)
+# z3 runs the block below; look where the census scripts install it too. A machine without it fails here unless
+# CEREAL_NO_Z3=1 says to skip the block: the gate once skipped all of it silently, having no z3 on PATH (2026-12-07)
+[ -x "$HOME/tools/z3/z3" ] && PATH=$HOME/tools/z3:$PATH
+if [ "${CEREAL_NO_Z3:-}" = 1 ]; then
+    echo "note: CEREAL_NO_Z3=1, the --prove tests are skipped"
+elif ! command -v z3 >/dev/null 2>&1; then
+    bad "z3 not found on PATH or in ~/tools/z3 (CEREAL_NO_Z3=1 skips the --prove tests)"
+else   # the prover's term DAG and solver pipe (docs/PROVER_DESIGN.md)
     if "$CEREAL" selftest prove </dev/null; then ok; else bad "selftest prove"; fi
     # differential soundness check of the tiers against brute force (src/c/prove_fuzz.c); 200 goals, about 15 s; sweep more seeds by hand
     if "$CEREAL" selftest prove-fuzz 200 1 </dev/null; then ok; else bad "selftest prove-fuzz"; fi

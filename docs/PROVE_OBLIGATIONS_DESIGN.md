@@ -68,7 +68,7 @@ Status: `proved`; `not proved (sat)` (a counterexample exists in the abstraction
 
 ## 6. Checks
 
-New tests in `tests/prove/` (need z3; run by `tests/run.sh` only when z3 is on `PATH`, like `selftest prove`). Goldens:
+New tests in `tests/prove/` (need z3, like `selftest prove`: `tests/run.sh` finds it on `PATH` or in `~/tools/z3` and fails without it unless `CEREAL_NO_Z3=1`). Goldens:
 
 (Built 2026-11-15 as slice 4a, see section 7; items 5 to 7 are built as `mixed_sign`, `loop_while`, `loop_do`, `loop_continue`, `loop_badentry`, `div_idx`, `div_zero`, `div_signed` (each with a `_bad`, replacing `unsup_div`, 2026-11-23), `unsup_call`, `unsup_addr` and `ternary_max` (`unsup_ternary` until v1, 2026-11-23); a `signed char` index and a negative slice bound are built as `schar_index`, `schar_index_ok`, `slice_negbound` and `slice_negbound_ok`.)
 
