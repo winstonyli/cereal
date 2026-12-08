@@ -86,7 +86,12 @@ bool pq_hash(PqFiles *fs, PqFile *f, uint64_t *out);
  * 0, 0 if it has none. */
 void pq_linecol(PqFiles *fs, PqFile *f, size_t off, uint32_t *line, uint32_t *ch);
 
+/* The offset in f's client text of an LSP line and character (the client's
+ * encoding); false: it has no text. */
+bool pq_offset(PqFiles *fs, PqFile *f, uint32_t line, uint32_t ch, uint32_t *off);
+
 /* LSP positions, ranges and locations in the client's text of f. */
+void pq_pos(JsonWriter *w, PqFiles *fs, PqFile *f, size_t off);
 void pq_range(JsonWriter *w, PqFiles *fs, PqFile *f, size_t off, size_t len);
 void pq_location(JsonWriter *w, PqFiles *fs, PqFile *f, size_t off, size_t len);
 
@@ -112,10 +117,12 @@ void pq_locs_write(JsonWriter *w, PqFiles *fs, const PqLocs *v);
 /* ---- keys ------------------------------------------------------------------- */
 
 /* The key of the open unit's decl d (cindex_key), its strings in fs's arena and
- * its anchor in the disk's text, which is what the records have.  False: the
- * anchor is in an edited stretch, so the project has nothing under it (the key
- * is still usable for the open unit). */
-bool pq_key(PqFiles *fs, const CIndex *ix, uint32_t d, CIdxKey *out);
+ * its anchor in the disk's text, which is what the records have (snap: the
+ * unit's snapshot, whose text the anchor is in; to the client's text, then to
+ * the disk's).  False: the anchor is in an edited stretch or in a file snap
+ * lacks, so the project has nothing under it (the key is still usable for the
+ * open unit). */
+bool pq_key(PqFiles *fs, const CIndex *ix, uint32_t d, SrcMgr *snap, CIdxKey *out);
 /* A key as hex text (item data) and back; false: not one. */
 const char *pq_key_hex(PqFiles *fs, const CIdxKey *k);
 bool pq_key_parse(PqFiles *fs, const char *hex, CIdxKey *out);

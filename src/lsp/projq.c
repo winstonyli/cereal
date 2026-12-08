@@ -221,7 +221,15 @@ void pq_linecol(PqFiles *fs, PqFile *f, size_t off, uint32_t *line, uint32_t *ch
     line_table_pos(&f->lines, f->cur, f->curlen, off, fs->enc, line, ch);
 }
 
-static void pq_pos(JsonWriter *w, PqFiles *fs, PqFile *f, size_t off)
+bool pq_offset(PqFiles *fs, PqFile *f, uint32_t line, uint32_t ch, uint32_t *off)
+{
+    if (!load(fs, f))
+        return false;
+    *off = (uint32_t)pos_to_offset(f->cur, f->curlen, line, ch, fs->enc);
+    return true;
+}
+
+void pq_pos(JsonWriter *w, PqFiles *fs, PqFile *f, size_t off)
 {
     uint32_t line, ch;
     pq_linecol(fs, f, off, &line, &ch);
@@ -320,16 +328,22 @@ static void key_copy(PqFiles *fs, CIdxKey *out, const char *name, uint8_t kind,
     out->off = off;
 }
 
-bool pq_key(PqFiles *fs, const CIndex *ix, uint32_t d, CIdxKey *out)
+bool pq_key(PqFiles *fs, const CIndex *ix, uint32_t d, SrcMgr *snap, CIdxKey *out)
 {
     CIdxKey k;
-    uint32_t off;
+    PqFile *f;
+    const SrcFile *sf;
+    uint32_t len, cl, off;
     cindex_key(ix, d, &k);
     key_copy(fs, out, k.name, k.kind, k.linkage, k.path, k.off);
     if (!*k.path)
         return true;
-    if (!pq_unplace(fs, pq_file(fs, k.path), NULL, k.off, (uint32_t)strlen(k.name), false,
-                    &off, NULL))
+    len = (uint32_t)strlen(k.name);
+    f = pq_file(fs, k.path);
+    sf = cindex_srcfile(snap, k.path);
+    /* the unit's anchor, in the client's text, then in the disk's */
+    if (!sf || !pq_place(fs, f, sf, k.off, len, false, &cl) ||
+        !pq_unplace(fs, f, NULL, cl, len, false, &off, NULL))
         return false;
     out->off = off;
     return true;
@@ -829,6 +843,7 @@ int pq_selftest(void)
         ST_CHECK(!pq_place(&fs, f, &sf, 4, 2, false, &o), "range ending at pre + 1", 4, o);
         ST_CHECK(pq_place(&fs, f, &sf, 9, 1, false, &o) && o == 6, "range at old_end", 9, o);
         ST_CHECK(!pq_place(&fs, f, &sf, 8, 1, false, &o), "range at old_end - 1", 8, o);
+        ST_CHECK(!pq_place(&fs, f, &sf, 4, 6, false, &o) && o == 5, "range over the span", 4, o);
         ST_CHECK(pq_place(&fs, f, &sf, 5, 0, false, &o) && o == 5, "point at pre", 5, o);
         ST_CHECK(pq_place(&fs, f, &sf, 9, 0, false, &o) && o == 6, "point at old_end", 9, o);
         ok = pq_place(&fs, f, &sf, 6, 0, false, &o);

@@ -214,8 +214,6 @@ typedef struct Req {
     const JsonValue *params;
     const char *text;        /* current editor text (may be newer) */
     size_t text_len;
-    const SrcFile *uri_file;  /* the last file json_location named */
-    const char *uri;
     const struct CIndex *cidx; /* snap's, referenced under the lock; NULL: none */
     struct ProjIndex *pi;    /* the project's index (NULL: indexing is off) ... */
     WsDocText doc_text;      /* ... and the text of an open document, to place its entries */
@@ -230,7 +228,8 @@ typedef struct Req {
                                 written); run the request there instead */
     bool need_worker;        /* out: lsp_rename's checks: run the request on a
                                 thread of its own, not the builder */
-    bool modified;           /* out: lsp_rename refused for ContentModified */
+    bool modified;           /* out: answer ContentModified: the cursor touches the
+                                client's edit (cursor), or lsp_rename's texts moved */
     const uint32_t *cancel;  /* in, atomic, or NULL: $/cancelRequest arrived (a deferred request) */
     bool cancelled;          /* out: lsp_rename stopped for it */
     /* codeAction: snap's check diagnostics, copied under the lock */
@@ -275,7 +274,7 @@ typedef struct WsUnit {
  * the documents, open ones through doc_text. */
 void lsp_workspace_symbols(const WsUnit *us, size_t n, const char *const *docs,
                            size_t ndocs, struct ProjIndex *pi, WsDocText doc_text,
-                           const char *query, PosEncoding enc, Arena *a, JsonWriter *w);
+                           const char *query, PosEncoding enc, JsonWriter *w);
 /* full (previous_id NULL) or full/delta */
 void lsp_semantic_tokens(Req *r, JsonWriter *w, const char *previous_id);
 void lsp_semantic_tokens_range(Req *r, JsonWriter *w);
@@ -305,9 +304,5 @@ void cdiags_carry(Snapshot *to, Snapshot *from);
 bool lsp_overlay_version(const struct Overlay *o, const char *path,
                          long long *version);
 void lsp_publish_inactive(Snapshot *s, PosEncoding enc, const char *path);
-
-/* Helpers shared by server.c and features.c. */
-SrcLoc req_loc(Req *r, const JsonValue *pos);
-/* ... in another file of the snapshot (a call hierarchy item's). */
 
 #endif

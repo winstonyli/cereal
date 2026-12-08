@@ -16,28 +16,84 @@
 
 /* ---- helpers ------------------------------------------------------------ */
 
-static SrcLoc req_loc_in(Req *r, SrcFile *file, const JsonValue *pos)
+/* Positions read from the client are in its text, positions written to it are
+ * too; the analysis is on the snapshot's (docs/CLIENT_TEXT_DESIGN.md 4, 5). */
+
+/* A position (a request's `position`, or the end of a range if end) of the
+ * client's text of path as an offset in the snapshot's.  False: the point
+ * touches the edited span (or has no text here), and *off is where it falls
+ * back to. */
+static bool req_pos_in(Req *r, const char *path, const JsonValue *pos, bool end, uint32_t *off)
 {
-    uint32_t line = (uint32_t)json_int_of(json_get(pos, "line"), 0);
-    SrcLoc ls = line ? srcmgr_loc_of(file, line + 1, 1) : 0;
-    size_t base = !line ? 0 : ls ? ls - file->base : file->size;
-    size_t off = base + pos_to_offset(file->buf + base, file->size - base, 0,
-                                      (uint32_t)json_int_of(json_get(pos,
-                                                                     "character"),
-                                                            0),
-                                      r->enc);
-    return file->base + (SrcLoc)off;
+    PqFile *f = pq_file(r->pq, path);
+    const SrcFile *sf = cindex_srcfile(&r->snap->tu.sm, path);
+    uint32_t o = 0;
+    bool touch = false, ok;
+    *off = 0;
+    if (!pq_offset(r->pq, f, (uint32_t)json_int_of(json_get(pos, "line"), 0),
+                   (uint32_t)json_int_of(json_get(pos, "character"), 0), &o))
+        return false;
+    *off = o;
+    if (!sf)                     /* the snapshot lacks the file: nothing to map to */
+        return false;
+    ok = pq_unplace(r->pq, f, sf, o, 0, end, off, &touch);
+    return ok && !touch;
 }
 
-SrcLoc req_loc(Req *r, const JsonValue *pos)
-{
-    return req_loc_in(r, r->file, pos);
-}
-
+/* The request's cursor in the snapshot; an identity request that it touches
+ * the edit of is answered ContentModified (handle_request). */
 static SrcLoc cursor(Req *r)
 {
-    return req_loc(r, json_get(r->params, "position"));
+    uint32_t off;
+    if (!req_pos_in(r, r->path, json_get(r->params, "position"), false, &off))
+        r->modified = true;
+    return r->file->base + off;
 }
+
+/* The extent [b, e) of sf (offsets in its snapshot text) in the client's text
+ * of that file, as a PqLoc; false: an end is in the edited span. */
+static bool place_ext(PqFiles *fs, const SrcFile *sf, uint32_t b, uint32_t e, PqLoc *p)
+{
+    PqFile *f = pq_file(fs, sf->path);
+    uint32_t ob, oe;
+    if (e < b)
+        e = b;
+    if (!pq_place(fs, f, sf, b, 0, false, &ob) || !pq_place(fs, f, sf, e, 0, true, &oe))
+        return false;
+    *p = (PqLoc){f, ob, oe < ob ? 0 : oe - ob, 0};
+    return true;
+}
+
+/* The same for snapshot locations (of one file). */
+static bool place_loc(Req *r, SrcLoc b, SrcLoc e, PqLoc *p)
+{
+    const SrcFile *sf = srcmgr_file_of(&r->snap->tu.sm, b);
+    if (e < b)
+        e = b;
+    return sf && place_ext(r->pq, sf, b - sf->base, e - sf->base, p);
+}
+
+/* A range of known text [b, b + len) of sf (a token, a name, an edit's or a
+ * diagnostic's range): it places only clear of the edited span, keeping its
+ * length (docs/CLIENT_TEXT_DESIGN.md 3); an extent, whose interior may change,
+ * is place_ext's. */
+static bool place_rng(PqFiles *fs, const SrcFile *sf, uint32_t b, uint32_t len, PqLoc *p)
+{
+    PqFile *f = pq_file(fs, sf->path);
+    uint32_t ob;
+    if (!pq_place(fs, f, sf, b, len, false, &ob))
+        return false;
+    *p = (PqLoc){f, ob, len, 0};
+    return true;
+}
+
+/* The same for snapshot locations (of one file). */
+static bool place_tok(Req *r, SrcLoc b, SrcLoc e, PqLoc *p)
+{
+    const SrcFile *sf = srcmgr_file_of(&r->snap->tu.sm, b);
+    return sf && place_rng(r->pq, sf, b - sf->base, e < b ? 0 : e - b, p);
+}
+
 
 static void json_pos(JsonWriter *w, SrcMgr *sm, PosEncoding enc, SrcLoc loc)
 {
@@ -58,27 +114,6 @@ static void json_range(JsonWriter *w, SrcMgr *sm, PosEncoding enc, SrcLoc b, Src
     json_pos(w, sm, enc, b);
     json_key(w, "end");
     json_pos(w, sm, enc, e < b ? b : e);
-    json_end_object(w);
-}
-
-static const char *uri_of(Arena *a, SrcMgr *sm, SrcLoc loc)
-{
-    SrcFile *f = srcmgr_file_of(sm, loc);
-    return f ? path_to_uri(a, f->path) : NULL;
-}
-
-static void json_location(JsonWriter *w, Req *r, SrcLoc b, SrcLoc e)
-{
-    const SrcFile *f = srcmgr_file_of(&r->snap->tu.sm, b);
-    if (!f || f != r->uri_file) { /* results come in runs of one file */
-        r->uri_file = f;
-        r->uri = uri_of(r->arena, &r->snap->tu.sm, b);
-    }
-    json_begin_object(w);
-    json_key(w, "uri");
-    json_str(w, r->uri);
-    json_key(w, "range");
-    json_range(w, &r->snap->tu.sm, r->enc, b, e);
     json_end_object(w);
 }
 
@@ -112,12 +147,15 @@ static bool macro_answers(const IdxTarget *t)
     return t->kind != TGT_NONE && !t->weak;
 }
 
-/* A DocumentHighlight {range, kind} for [b, e). */
+/* A DocumentHighlight {range, kind} for [b, e); none if it does not place. */
 static void highlight(Req *r, JsonWriter *w, SrcLoc b, SrcLoc e, int kind)
 {
+    PqLoc p;
+    if (!place_tok(r, b, e, &p))
+        return;
     json_begin_object(w);
     json_key(w, "range");
-    json_range(w, &r->snap->tu.sm, r->enc, b, e);
+    pq_range(w, r->pq, p.f, p.off, p.len);
     json_key(w, "kind");
     json_int(w, kind);
     json_end_object(w);
@@ -135,26 +173,26 @@ static size_t c_decls_at(Req *r, const IdxTarget *t, SrcLoc loc, uint32_t *out,
     return cindex_decls_at(r->cidx, r->file->path, loc - r->file->base, out, max);
 }
 
-/* The open unit's events q selects for the decls, as places in the snapshot's
+/* The open unit's events q selects for the decls, as places in the client's
  * text.  A file the snapshot lacks (the phases saw different include sets) has
- * no text here: left out. */
+ * no text here, and an event inside the edit has no place: left out. */
 static void c_collect(Req *r, PqFiles *fs, const uint32_t *decls, size_t nd, CIdxQuery q,
                       PqLocs *v)
 {
     const CIndex *ix = r->cidx;
     uint32_t *ev = NULL, last = UINT32_MAX;
-    PqFile *f = NULL;
+    const SrcFile *sf = NULL;
     size_t n = nd ? cindex_select(ix, decls, nd, q, -1, &ev) : 0, i;
     for (i = 0; i < n; i++) {
         const CIdxEvent *e = &ix->ev[ev[i]];
+        uint32_t len = e->len == 255 ? (uint32_t)strlen(cindex_name(ix, e->decl)) : e->len;
+        PqLoc p;
         if (e->file != last) {
             last = e->file;
-            f = cindex_srcfile(&r->snap->tu.sm, ix->files[e->file].path)
-                    ? pq_file(fs, ix->files[e->file].path) : NULL;
+            sf = cindex_srcfile(&r->snap->tu.sm, ix->files[e->file].path);
         }
-        if (f)
-            vec_push(v, ((PqLoc){f, e->off, e->len == 255
-                                 ? (uint32_t)strlen(cindex_name(ix, e->decl)) : e->len, 0}));
+        if (sf && place_rng(fs, sf, e->off, len, &p))
+            vec_push(v, p);
     }
     free(ev);
 }
@@ -184,7 +222,8 @@ static void c_project(Req *r, PqFiles *fs, const uint32_t *decls, size_t nd, uns
     size_t i;
     for (i = 0; r->pi && i < nd; i++) {
         CIdxKey key;
-        if (c_keyed(r->cidx, decls[i]) && pq_key(fs, r->cidx, decls[i], &key))
+        if (c_keyed(r->cidx, decls[i]) &&
+            pq_key(fs, r->cidx, decls[i], &r->snap->tu.sm, &key))
             pq_entries(fs, r->pi, &key, what, v, NULL);
     }
 }
@@ -228,6 +267,15 @@ static bool c_has_role(const CIndex *ix, uint32_t d, int role)
     return false;
 }
 
+/* The Location of [b, e) of the snapshot in the client's text; none if it does
+ * not place. */
+static void put_location(Req *r, JsonWriter *w, SrcLoc b, SrcLoc e)
+{
+    PqLoc p;
+    if (place_tok(r, b, e, &p))
+        pq_location(w, r->pq, p.f, p.off, p.len);
+}
+
 /* definition and declaration: a macro expanded here answers; a C entity
  * answers over a name with only macro history (weak) or none.  A function or
  * object with external linkage that the open unit lacks the role of (a
@@ -250,7 +298,7 @@ static void goto_entity(Req *r, JsonWriter *w, CIdxQuery q)
             size_t before = v.len;
             CIdxKey key;
             if (r->pi && c_external(r->cidx, decls[i]) && !c_has_role(r->cidx, decls[i], role) &&
-                pq_key(fs, r->cidx, decls[i], &key))
+                pq_key(fs, r->cidx, decls[i], sm, &key))
                 pq_entries(fs, r->pi, &key, role == CIX_DEF ? PQ_DEF : PQ_DECL, &v, NULL);
             if (v.len == before)
                 keep[nk++] = decls[i];
@@ -262,19 +310,14 @@ static void goto_entity(Req *r, JsonWriter *w, CIdxQuery q)
     } else if (t.kind == TGT_MACRO) {
         for (k = 0; k < t.nmacros; k++)
             if (real_loc(sm, t.macros[k]->name_loc))
-                json_location(w, r, t.macros[k]->name_loc,
-                              t.macros[k]->name_loc + t.macros[k]->name->len);
+                put_location(r, w, t.macros[k]->name_loc,
+                             t.macros[k]->name_loc + t.macros[k]->name->len);
     } else if (t.kind == TGT_PARAM) {
         Macro *m = t.macros[0];
-        json_location(w, r, m->param_locs[t.param],
-                      m->param_locs[t.param] + m->params[t.param]->len);
-    } else if (t.kind == TGT_INCLUDE && t.file) {
-        json_begin_object(w);
-        json_key(w, "uri");
-        json_str(w, path_to_uri(r->arena, t.file->path));
-        json_key(w, "range");
-        json_range(w, sm, r->enc, t.file->base, t.file->base);
-        json_end_object(w);
+        put_location(r, w, m->param_locs[t.param],
+                     m->param_locs[t.param] + m->params[t.param]->len);
+    } else if (t.kind == TGT_INCLUDE && t.file) {   /* offset 0 in every text of the file */
+        pq_location(w, r->pq, pq_file(r->pq, t.file->path), 0, 0);
     }
     json_end_array(w);
 }
@@ -360,9 +403,10 @@ void lsp_references(Req *r, JsonWriter *w)
             SrcLoc b = refs[i].loc;
             SrcFile *f = real_loc(&r->snap->tu.sm, b) ? srcmgr_file_of(&r->snap->tu.sm, b)
                                                        : NULL;
-            if (f && !(i < ndef && !decl))
-                vec_push(&v, ((PqLoc){pq_file(fs, f->path), (uint32_t)(b - f->base),
-                                      refs[i].len, 0}));
+            PqLoc p;
+            if (f && !(i < ndef && !decl) &&
+                place_rng(fs, f, b - f->base, refs[i].len, &p))
+                vec_push(&v, p);
         }
     }
     json_begin_array(w);
@@ -430,17 +474,26 @@ void lsp_config_explain(Req *r, JsonWriter *w)
                                        "unknown", "language"};
     PcExplain e;
     StrBuf via = {0};
+    PqLoc ls;
+    SrcLoc ln;
     size_t i;
-    uint32_t j;
+    uint32_t j, line, ch;
     if (!r->snap->pc || !pc_explain(r->snap->pc, r->file, cursor(r), &e)) {
         json_null(w);
         return;
     }
+    ln = srcmgr_loc_of(e.file, e.line, 1);        /* the directive's line, 1-based */
+    if (!place_loc(r, ln, ln, &ls)) {
+        pc_explain_free(&e);
+        json_null(w);
+        return;
+    }
+    pq_linecol(r->pq, ls.f, ls.off, &line, &ch);
     json_begin_object(w);
     json_key(w, "directive");
     json_str(w, e.text);
     json_key(w, "line");
-    json_int(w, e.line);
+    json_int(w, line + 1);
     json_key(w, "onDirective");
     json_bool(w, e.header);
     json_key(w, "status");
@@ -495,6 +548,7 @@ void lsp_hover(Req *r, JsonWriter *w)
     StrBuf sb = {0};
     uint32_t decls[16], first;
     size_t nd = c_decls_at(r, &t, at, decls, 16);
+    PqLoc rg;
     int k;
     if (nd) {
         const CIdxEvent *e;
@@ -523,13 +577,17 @@ void lsp_hover(Req *r, JsonWriter *w)
         for (k = 0; k < t.nmacros; k++) {
             Macro *m = t.macros[k];
             SrcFile *f = srcmgr_file_of(&r->snap->tu.sm, m->name_loc);
-            uint32_t l = 0, c = 0;
-            if (f)
-                srcmgr_linecol(f, m->name_loc, &l, &c);
+            uint32_t l, c;
+            PqLoc at_def;
             sb_printf(&sb, "%s```c\n#define %s %s\n```\n", k ? "\n---\n" : "",
                       signature(r, m), macro_body_str(&r->snap->tu.pp, m));
-            if (f)
+            if (f && !real_loc(&r->snap->tu.sm, m->name_loc)) { /* <command-line>: no client text */
+                srcmgr_linecol(f, m->name_loc, &l, &c);
                 sb_printf(&sb, "defined at %s:%u", f->path, l);
+            } else if (f && place_loc(r, m->name_loc, m->name_loc, &at_def)) {
+                pq_linecol(r->pq, at_def.f, at_def.off, &l, &c);
+                sb_printf(&sb, "defined at %s:%u", f->path, l + 1);
+            }
             if (m->undef_loc)
                 sb_puts(&sb, " (later #undef)");
             sb_putc(&sb, '\n');
@@ -538,6 +596,11 @@ void lsp_hover(Req *r, JsonWriter *w)
             sb_printf(&sb, "`%s` is not a macro here", t.name->str);
         if (t.top && t.top->text.len)
             sb_printf(&sb, "\nexpands to:\n```c\n%s\n```", sb_cstr(&t.top->text));
+    }
+    if (t.range.end && !place_tok(r, t.range.begin, t.range.end, &rg)) {
+        sb_free(&sb);
+        json_null(w);
+        return;
     }
     json_begin_object(w);
     json_key(w, "contents");
@@ -549,7 +612,7 @@ void lsp_hover(Req *r, JsonWriter *w)
     json_end_object(w);
     if (t.range.end) {
         json_key(w, "range");
-        json_range(w, &r->snap->tu.sm, r->enc, t.range.begin, t.range.end);
+        pq_range(w, r->pq, rg.f, rg.off, rg.len);
     }
     json_end_object(w);
     sb_free(&sb);
@@ -608,9 +671,14 @@ static const char *c_detail(Req *r, uint32_t d)
 void lsp_completion(Req *r, JsonWriter *w)
 {
     Macro **v;
-    SrcLoc at = cursor(r);
-    size_t n = index_visible(&r->snap->ix, at, &v), i, nc = 0;
-    uint32_t *cv = NULL, seq = index_seq_at(&r->snap->ix, at);
+    uint32_t pos;
+    SrcLoc at;
+    size_t n, i, nc = 0;
+    uint32_t *cv = NULL, seq;
+    (void)req_pos_in(r, r->path, json_get(r->params, "position"), false, &pos);
+    at = r->file->base + pos;                  /* the offset as given (decision 2) */
+    n = index_visible(&r->snap->ix, at, &v);
+    seq = index_seq_at(&r->snap->ix, at);
     if (c_file(r) >= 0)
         nc = cindex_visible(r->cidx, r->file->path, at - r->file->base, &cv);
     json_begin_object(w);
@@ -663,8 +731,11 @@ static void c_symbol(Req *r, JsonWriter *w, const CSymNode *nodes, int32_t k,
 {
     const CIndex *ix = r->cidx;
     const CIdxEvent *e = &ix->ev[nodes[k].ev];
-    SrcLoc base = r->file->base;
+    PqLoc rg, sel;
     int32_t j;
+    if (!place_ext(r->pq, r->file, nodes[k].b, nodes[k].e, &rg) ||
+        !place_rng(r->pq, r->file, e->off, e->len, &sel))
+        return;                                /* and its members with it */
     json_begin_object(w);
     json_key(w, "name");
     json_str(w, cindex_name(ix, nodes[k].decl));
@@ -673,9 +744,9 @@ static void c_symbol(Req *r, JsonWriter *w, const CSymNode *nodes, int32_t k,
     json_key(w, "kind");
     json_int(w, C_KINDS[ix->decls[nodes[k].decl].kind].sk);
     json_key(w, "range");
-    json_range(w, &r->snap->tu.sm, r->enc, base + nodes[k].b, base + nodes[k].e);
+    pq_range(w, r->pq, rg.f, rg.off, rg.len);
     json_key(w, "selectionRange");
-    json_range(w, &r->snap->tu.sm, r->enc, base + e->off, base + e->off + e->len);
+    pq_range(w, r->pq, sel.f, sel.off, sel.len);
     if (nodes[k].kid >= 0 && depth < 8) {
         json_key(w, "children");
         json_begin_array(w);
@@ -756,7 +827,10 @@ void lsp_document_symbols(Req *r, JsonWriter *w)
     json_begin_array(w);
     for (i = 0; i < pp->macros.len; i++) {
         Macro *m = pp->macros.data[i];
-        if (m->alias_of || !in_file(r->file, m->name_loc) || !m->name_loc)
+        PqLoc rg, sel;
+        if (m->alias_of || !in_file(r->file, m->name_loc) || !m->name_loc ||
+            !place_loc(r, m->hash_loc ? m->hash_loc : m->name_loc, m->end_loc, &rg) ||
+            !place_tok(r, m->name_loc, m->name_loc + m->name->len, &sel))
             continue;
         json_begin_object(w);
         json_key(w, "name");
@@ -766,12 +840,9 @@ void lsp_document_symbols(Req *r, JsonWriter *w)
         json_key(w, "kind");
         json_int(w, m->funclike ? SK_FUNCTION : SK_CONSTANT);
         json_key(w, "range");
-        json_range(w, &r->snap->tu.sm, r->enc, m->hash_loc ? m->hash_loc
-                                                           : m->name_loc,
-                   m->end_loc);
+        pq_range(w, r->pq, rg.f, rg.off, rg.len);
         json_key(w, "selectionRange");
-        json_range(w, &r->snap->tu.sm, r->enc, m->name_loc,
-                   m->name_loc + m->name->len);
+        pq_range(w, r->pq, sel.f, sel.off, sel.len);
         json_end_object(w);
     }
     c_document_symbols(r, w);
@@ -784,7 +855,7 @@ enum { WS_LIMIT = 100, WS_NAME_MAX = 255, WS_NO = 1 << 20 };
 
 typedef struct WsCand {
     const char *name, *container, *path;
-    Snapshot *snap;          /* whose line tables place it */
+    Snapshot *snap;          /* the open unit it is from (NULL: the project's) */
     SrcLoc b;
     uint32_t off, len;       /* of the name in its file */
     size_t seq;              /* the unit, in the order searched */
@@ -1193,13 +1264,12 @@ static bool ws_seen(WsSent *tab, const WsCand *c, uint32_t off)
 
 void lsp_workspace_symbols(const WsUnit *us, size_t n, const char *const *docs,
                            size_t ndocs, ProjIndex *pi, WsDocText doc_text,
-                           const char *query, PosEncoding enc, Arena *a, JsonWriter *w)
+                           const char *query, PosEncoding enc, JsonWriter *w)
 {
     WsVec v = {0};
     WsOpen open = {docs, ndocs};
     PqFiles files;
     WsSent sent[WS_SENT_SLOTS] = {{0}};
-    Req r;
     size_t i, shown = 0;
     pq_init(&files, NULL, doc_text, enc);
     for (i = 0; i < n; i++)
@@ -1212,31 +1282,27 @@ void lsp_workspace_symbols(const WsUnit *us, size_t n, const char *const *docs,
     }
     if (v.len)
         sort_n(v.data, v.len, sizeof *v.data, ws_cmp);
-    memset(&r, 0, sizeof r);
-    r.arena = a;
-    r.enc = enc;
     json_begin_array(w);
     for (i = 0; i < v.len && shown < WS_LIMIT; i++) {
         const WsCand *c = &v.data[i];
-        uint32_t off = c->off;
-        PqFile *pf = c->snap ? NULL : pq_file(&files, c->path);
-        if (pf && !(pq_disk_is(&files, pf, c->fhash) &&
-                    pq_place(&files, pf, NULL, c->off, c->len, false, &off)))
+        PqLoc at = {pq_file(&files, c->path), c->off, c->len, 0};
+        if (c->snap) {                 /* an open unit's: from its text into the document's */
+            const SrcFile *sf = srcmgr_file_of(&c->snap->tu.sm, c->b);
+            if (!sf || !place_rng(&files, sf, c->off, c->len, &at))
+                continue;
+        } else if (!(pq_disk_is(&files, at.f, c->fhash) &&
+                     pq_place(&files, at.f, NULL, c->off, c->len, false, &at.off))) {
             continue;                  /* the project's text is not the file's */
-        if (ws_seen(sent, c, off))
+        }
+        if (ws_seen(sent, c, at.off))
             continue;
-        r.snap = c->snap;
         json_begin_object(w);
         json_key(w, "name");
         json_str(w, c->name);
         json_key(w, "kind");
         json_int(w, c->kind);
         json_key(w, "location");
-        if (c->snap) {
-            json_location(w, &r, c->b, c->b + c->len);
-        } else {
-            pq_location(w, &files, pq_file(&files, c->path), off, c->len);
-        }
+        pq_location(w, &files, at.f, at.off, at.len);
         json_key(w, "containerName");
         json_str(w, c->container);
         json_end_object(w);
@@ -1358,10 +1424,11 @@ static void semantic_data(Req *r, SrcLoc b, SrcLoc e, U32Vec *out)
     for (i = 0; i < v.len; i++) {
         STok *s = &v.data[i];
         uint32_t l, c, el, ec;
-        if (s->loc < prev_end)
-            continue; /* overlapping or duplicate */
-        loc_to_pos(&r->snap->tu.sm, s->loc, r->enc, &l, &c);
-        loc_to_pos(&r->snap->tu.sm, s->loc + s->len, r->enc, &el, &ec);
+        PqLoc p;
+        if (s->loc < prev_end || !place_tok(r, s->loc, s->loc + s->len, &p))
+            continue; /* overlapping or duplicate, or in the edit */
+        pq_linecol(r->pq, p.f, p.off, &l, &c);
+        pq_linecol(r->pq, p.f, p.off + p.len, &el, &ec);
         if (el != l)
             continue; /* tokens are single-line */
         vec_push(out, l - pl);
@@ -1396,6 +1463,7 @@ typedef struct TokCache {
     uint32_t cserial;          /* serial of the C index used (0: none): a
                                   carried one is not reused after the
                                   snapshot's own publishes */
+    uint64_t text_hash;        /* of the client's text the tokens are in */
     unsigned long id;          /* resultId */
     U32Vec data;
 } TokCache;
@@ -1435,8 +1503,11 @@ void lsp_semantic_tokens(Req *r, JsonWriter *w, const char *previous_id)
     TokCache *c = tok_entry(r->path);
     U32Vec nd = {0};
     char id[32];
-    bool fresh = c->snap == r->snap && c->gen == r->snap->gen &&
-                 c->enc == r->enc && c->cserial == (r->cidx ? r->cidx->serial : 0) && c->id;
+    uint64_t hash = 0;
+    bool fresh;
+    (void)pq_hash(r->pq, pq_file(r->pq, r->path), &hash);
+    fresh = c->snap == r->snap && c->gen == r->snap->gen && c->text_hash == hash &&
+            c->enc == r->enc && c->cserial == (r->cidx ? r->cidx->serial : 0) && c->id;
     unsigned long prev = previous_id ? strtoul(previous_id, NULL, 10) : 0;
     if (fresh) {
         if (prev == c->id) { /* nothing changed since */
@@ -1499,14 +1570,19 @@ void lsp_semantic_tokens(Req *r, JsonWriter *w, const char *previous_id)
     c->gen = r->snap->gen;
     c->enc = r->enc;
     c->cserial = r->cidx ? r->cidx->serial : 0;
+    c->text_hash = hash;
 }
 
 void lsp_semantic_tokens_range(Req *r, JsonWriter *w)
 {
     const JsonValue *rg = json_get(r->params, "range");
-    SrcLoc b = req_loc(r, json_get(rg, "start")),
-           e = req_loc(r, json_get(rg, "end"));
+    uint32_t lo, hi;
+    SrcLoc b, e;
     U32Vec d = {0};
+    (void)req_pos_in(r, r->path, json_get(rg, "start"), false, &lo);   /* touch: decision 2 */
+    (void)req_pos_in(r, r->path, json_get(rg, "end"), true, &hi);
+    b = r->file->base + lo;
+    e = r->file->base + hi;
     semantic_data(r, b, e < b ? b : e, &d);
     json_begin_object(w);
     json_key(w, "data");
@@ -1526,10 +1602,11 @@ void lsp_folding(Req *r, JsonWriter *w)
     for (i = 0; i < ix->blocks.len; i++) {
         IdxBlock *b = &ix->blocks.data[i];
         uint32_t l1, c1, l2, c2;
-        if (!in_file(r->file, b->begin))
+        PqLoc p;
+        if (!in_file(r->file, b->begin) || !place_loc(r, b->begin, b->end, &p))
             continue;
-        loc_to_pos(&r->snap->tu.sm, b->begin, r->enc, &l1, &c1);
-        loc_to_pos(&r->snap->tu.sm, b->end, r->enc, &l2, &c2);
+        pq_linecol(r->pq, p.f, p.off, &l1, &c1);
+        pq_linecol(r->pq, p.f, p.off + p.len, &l2, &c2);
         if (l2 <= l1 + 1)
             continue;
         json_begin_object(w);
@@ -1544,10 +1621,12 @@ void lsp_folding(Req *r, JsonWriter *w)
     for (i = 0; i < pp->macros.len; i++) { /* multi-line #defines */
         Macro *m = pp->macros.data[i];
         uint32_t l1, c1, l2, c2;
-        if (m->alias_of || !in_file(r->file, m->name_loc) || !m->hash_loc)
+        PqLoc p;
+        if (m->alias_of || !in_file(r->file, m->name_loc) || !m->hash_loc ||
+            !place_loc(r, m->hash_loc, m->end_loc, &p))
             continue;
-        loc_to_pos(&r->snap->tu.sm, m->hash_loc, r->enc, &l1, &c1);
-        loc_to_pos(&r->snap->tu.sm, m->end_loc, r->enc, &l2, &c2);
+        pq_linecol(r->pq, p.f, p.off, &l1, &c1);
+        pq_linecol(r->pq, p.f, p.off + p.len, &l2, &c2);
         if (l2 <= l1)
             continue;
         json_begin_object(w);
@@ -1584,12 +1663,15 @@ static const char *rename_blocker(Req *r, const IdxTarget *t, IdxRef *refs,
     for (i = 0; i < n; i++) {
         if (refs[i].flags & IREF_PASTED) {
             SrcFile *f = srcmgr_file_of(sm, refs[i].loc);
-            uint32_t l = 0, c = 0;
-            if (f)
-                srcmgr_linecol(f, refs[i].loc, &l, &c);
-            return arena_printf(r->arena, "the name is formed by ## at %s:%u; "
-                                "renaming would not rename that use",
-                                f ? f->path : "?", l);
+            const char *at = f ? f->path : "?";
+            PqLoc p;
+            if (f && place_loc(r, refs[i].loc, refs[i].loc, &p)) {
+                uint32_t l, c;
+                pq_linecol(r->pq, p.f, p.off, &l, &c);
+                at = arena_printf(r->arena, "%s:%u", f->path, l + 1);
+            }
+            return arena_printf(r->arena, "the name is formed by ## at %s; "
+                                "renaming would not rename that use", at);
         }
         if (!real_loc(sm, refs[i].loc))
             continue;
@@ -1696,7 +1778,7 @@ static const char *rename_plan(Req *r, RenPlan *p, uint32_t d, bool keyed, const
         ren_plan_group(p);
         return NULL;
     }
-    if (!pq_key(p->fs, ix, d, &key))
+    if (!pq_key(p->fs, ix, d, &r->snap->tu.sm, &key))
         return arena_printf(r->arena, "the declaration of '%s' has unsaved edits that the "
                             "project index cannot place; save the file and retry", old);
     memset(&blk, 0, sizeof blk);
@@ -1888,6 +1970,7 @@ bool lsp_prepare_rename(Req *r, JsonWriter *w, const char **err)
     size_t n = 0;
     SrcLoc b = t.range.begin, e = t.range.end;
     uint32_t d;
+    PqLoc rg;
     bool project;
     if (!macro_answers(&t)) {
         if (r->c_fresh && !cindex_decls_at(r->cidx, r->file->path,
@@ -1914,9 +1997,13 @@ bool lsp_prepare_rename(Req *r, JsonWriter *w, const char **err)
             return false;
         }
     }
+    if (!place_tok(r, b, e, &rg)) {
+        json_null(w);
+        return true;
+    }
     json_begin_object(w);
     json_key(w, "range");
-    json_range(w, &r->snap->tu.sm, r->enc, b, e);
+    pq_range(w, r->pq, rg.f, rg.off, rg.len);
     json_key(w, "placeholder");
     json_str(w, arena_strndup(r->arena, r->file->buf + (b - r->file->base),
                               e - b));
@@ -1978,20 +2065,23 @@ bool lsp_rename(Req *r, JsonWriter *w, const char **err)
     for (i = 0; i < n; i++) {
         IdxRef *ref = &sorted[i];
         SrcFile *f;
+        PqLoc p;
         if (!real_loc(sm, ref->loc) || ref->loc == last || !ref->len)
             continue;
         last = ref->loc;
         f = srcmgr_file_of(sm, ref->loc);
+        if (!place_tok(r, ref->loc, ref->loc + ref->len, &p))
+            continue;
         if (f != cur) {
             if (cur)
                 json_end_array(w);
-            json_key(w, path_to_uri(r->arena, f->path));
+            json_key(w, p.f->uri);
             json_begin_array(w);
             cur = f;
         }
         json_begin_object(w);
         json_key(w, "range");
-        json_range(w, sm, r->enc, ref->loc, ref->loc + ref->len);
+        pq_range(w, r->pq, p.f, p.off, p.len);
         json_key(w, "newText");
         json_str(w, name);
         json_end_object(w);
@@ -2018,9 +2108,21 @@ static const char *doc_uri(Req *r)
     return u ? u : path_to_uri(r->arena, r->path);
 }
 
-static void call_item(Req *r, JsonWriter *w, Macro *m)
+/* Where macro m's call hierarchy item lies in the client's text: its definition
+ * and its name; false: not placed (the item is left out). */
+typedef struct MacroPlace {
+    PqLoc range, sel;
+} MacroPlace;
+
+static bool macro_place(Req *r, const Macro *m, MacroPlace *mp)
 {
-    SrcMgr *sm = &r->snap->tu.sm;
+    return place_loc(r, m->hash_loc ? m->hash_loc : m->name_loc,
+                     m->end_loc ? m->end_loc : m->name_loc + m->name->len, &mp->range) &&
+           place_tok(r, m->name_loc, m->name_loc + m->name->len, &mp->sel);
+}
+
+static void call_item(Req *r, JsonWriter *w, Macro *m, const MacroPlace *mp)
+{
     json_begin_object(w);
     json_key(w, "name");
     json_str(w, m->name->str);
@@ -2029,12 +2131,11 @@ static void call_item(Req *r, JsonWriter *w, Macro *m)
     json_key(w, "detail");
     json_str(w, signature(r, m));
     json_key(w, "uri");
-    json_str(w, uri_of(r->arena, sm, m->name_loc));
+    json_str(w, mp->sel.f->uri);
     json_key(w, "range");
-    json_range(w, sm, r->enc, m->hash_loc ? m->hash_loc : m->name_loc,
-               m->end_loc ? m->end_loc : m->name_loc + m->name->len);
+    pq_range(w, r->pq, mp->range.f, mp->range.off, mp->range.len);
     json_key(w, "selectionRange");
-    json_range(w, sm, r->enc, m->name_loc, m->name_loc + m->name->len);
+    pq_range(w, r->pq, mp->sel.f, mp->sel.off, mp->sel.len);
     json_key(w, "data");
     json_begin_object(w);
     json_key(w, "macro");
@@ -2071,24 +2172,30 @@ static bool c_sym(Req *r, PqFiles *fs, uint32_t d, uint32_t ev, PqSym *s)
     const CIndex *ix = r->cidx;
     const CIdxEvent *e = ev < ix->nev ? &ix->ev[ev] : NULL;
     SrcFile *f = e ? c_item_file(r, e->file) : NULL;
-    uint32_t sc;
+    uint32_t sc, len, xb, xe;
+    PqLoc nm, ex;
     if (!f)
+        return false;
+    len = e->len == 255 ? (uint32_t)strlen(cindex_name(ix, d)) : e->len;
+    xb = e->off;
+    xe = e->off + len;
+    if ((sc = cindex_scope_at(ix, e->file, e->off)) != 0) {
+        const CIdxScope *root = &ix->scopes[cindex_scope_root(ix, sc) - 1];
+        xb = root->begin < xb ? root->begin : xb;
+        xe = root->end > xe ? root->end : xe;
+    }
+    if (!place_rng(fs, f, e->off, len, &nm) || !place_ext(fs, f, xb, xe, &ex))
         return false;
     memset(s, 0, sizeof *s);
     s->d = d;
     s->ev = ev;
-    s->f = pq_file(fs, f->path);
-    s->off = e->off;
-    s->len = e->len == 255 ? (uint32_t)strlen(cindex_name(ix, d)) : e->len;
-    s->ext_b = e->off;
-    s->ext_e = e->off + s->len;
-    if ((sc = cindex_scope_at(ix, e->file, e->off)) != 0) {
-        const CIdxScope *root = &ix->scopes[cindex_scope_root(ix, sc) - 1];
-        s->ext_b = root->begin < s->ext_b ? root->begin : s->ext_b;
-        s->ext_e = root->end > s->ext_e ? root->end : s->ext_e;
-    }
+    s->f = nm.f;
+    s->off = nm.off;
+    s->len = nm.len;
+    s->ext_b = ex.off;
+    s->ext_e = ex.off + ex.len;
     s->def = c_has_role(ix, d, CIX_DEF);
-    (void)pq_key(fs, ix, d, &s->key); /* false: an anchor in an edit stays as the unit has it
+    (void)pq_key(fs, ix, d, &r->snap->tu.sm, &s->key); /* false: an anchor in an edit stays as the unit has it
                                        * (the key is filled either way, and groups the unit's
                                        * own items; the project has nothing under it) */
     return true;
@@ -2157,12 +2264,14 @@ void lsp_prepare_call_hierarchy(Req *r, JsonWriter *w)
     uint32_t ds[8];
     size_t nd = 0, k;
     int m;
+    MacroPlace mp;
     PqFiles *fs = r->pq;
     if (t.kind == TGT_MACRO && t.nmacros && !t.weak) {
         json_begin_array(w);
         for (m = 0; m < t.nmacros; m++)
-            if (real_loc(&r->snap->tu.sm, t.macros[m]->name_loc))
-                call_item(r, w, t.macros[m]);
+            if (real_loc(&r->snap->tu.sm, t.macros[m]->name_loc) &&
+                macro_place(r, t.macros[m], &mp))
+                call_item(r, w, t.macros[m], &mp);
         json_end_array(w);
         return;
     }
@@ -2174,8 +2283,9 @@ void lsp_prepare_call_hierarchy(Req *r, JsonWriter *w)
     if (k == nd && t.kind == TGT_MACRO && t.nmacros) {
         json_begin_array(w);
         for (m = 0; m < t.nmacros; m++)
-            if (real_loc(&r->snap->tu.sm, t.macros[m]->name_loc))
-                call_item(r, w, t.macros[m]);
+            if (real_loc(&r->snap->tu.sm, t.macros[m]->name_loc) &&
+                macro_place(r, t.macros[m], &mp))
+                call_item(r, w, t.macros[m], &mp);
         json_end_array(w);
         return;
     }
@@ -2215,8 +2325,11 @@ static Macro *item_macro(Req *r)
         !strcmp(pp->macros.data[id]->name->str, name))
         return pp->macros.data[id];
     if (sel && f) {
-        SrcLoc loc = req_loc_in(r, f, sel);
+        uint32_t off;
+        SrcLoc loc;
         size_t i;
+        (void)req_pos_in(r, f->path, sel, false, &off);   /* a miss falls to the next lookup */
+        loc = f->base + off;
         for (i = 0; i < pp->macros.len; i++)
             if (pp->macros.data[i]->name_loc == loc)
                 return pp->macros.data[i];
@@ -2229,19 +2342,20 @@ static void spelled_ranges(Req *r, JsonWriter *w, Macro *m, const Ident *name)
 {
     uint32_t b;
     bool any = false;
+    PqLoc p;
     json_begin_array(w);
     for (b = 0; b < m->body_len; b++) {
         const Tok *t = &m->body[b];
         if (t->kind == TK_IDENT && !(t->flags & TF_PARAM) &&
             pp_ident(&r->snap->tu.pp, t) == name &&
-            real_loc(&r->snap->tu.sm, t->loc)) {
-            json_range(w, &r->snap->tu.sm, r->enc, t->loc, t->loc + t->len);
+            real_loc(&r->snap->tu.sm, t->loc) &&
+            place_tok(r, t->loc, t->loc + t->len, &p)) {
+            pq_range(w, r->pq, p.f, p.off, p.len);
             any = true;
         }
     }
-    if (!any) /* formed by ##: point at the definition */
-        json_range(w, &r->snap->tu.sm, r->enc, m->name_loc,
-                   m->name_loc + m->name->len);
+    if (!any && place_tok(r, m->name_loc, m->name_loc + m->name->len, &p)) /* formed by ##: point at the definition */
+        pq_range(w, r->pq, p.f, p.off, p.len);
     json_end_array(w);
 }
 
@@ -2252,7 +2366,7 @@ static bool item_is(Req *r, PqFiles *fs, uint32_t d, const CIdxKey *want)
     CIdxKey k;
     if (!want)
         return true;
-    (void)pq_key(fs, r->cidx, d, &k);        /* filled either way */
+    (void)pq_key(fs, r->cidx, d, &r->snap->tu.sm, &k);   /* filled either way */
     return !pq_key_cmp(&k, want);
 }
 
@@ -2274,8 +2388,9 @@ static bool c_item_resolve(Req *r, PqFiles *fs, const CIdxKey *want, uint32_t *o
     if (!ix)
         return false;
     if (f && sel && cindex_file(ix, f->path) >= 0) {
-        SrcLoc loc = req_loc_in(r, f, sel);
-        nd = loc >= f->base ? cindex_decls_at(ix, f->path, loc - f->base, ds, 8) : 0;
+        uint32_t off;
+        (void)req_pos_in(r, f->path, sel, false, &off);   /* a miss falls to the next lookup */
+        nd = cindex_decls_at(ix, f->path, off, ds, 8);
         for (k = 0; k < nd; k++)
             if (c_item_decl(ix, ds[k]) && !strcmp(cindex_name(ix, ds[k]), name) &&
                 item_is(r, fs, ds[k], want)) {
@@ -2344,15 +2459,16 @@ static void c_calls(Req *r, PqFiles *fs, JsonWriter *w, bool incoming, const uin
             n = cindex_calls_in(ix, cindex_site(ix, *d), &calls);
         for (i = 0; i < n; i++) {
             PqCall c;
-            if (calls[i].other == CIX_NONE || !c_item_file(r, calls[i].file) ||
-                !c_sym(r, fs, calls[i].other, calls[i].other_ev, &c.other))
+            SrcFile *sf;
+            if (calls[i].other == CIX_NONE || !(sf = c_item_file(r, calls[i].file)) ||
+                !c_sym(r, fs, calls[i].other, calls[i].other_ev, &c.other) ||
+                !place_rng(fs, sf, calls[i].off, calls[i].len, &c.site))
                 continue;
-            c.site = (PqLoc){pq_file(fs, ix->files[calls[i].file].path), calls[i].off,
-                             calls[i].len, 0};
             vec_push(&v, c);
         }
         free(calls);
-        if (r->pi && (!incoming || ix->decls[*d].kind == CIK_FUNC) && pq_key(fs, ix, *d, &own))
+        if (r->pi && (!incoming || ix->decls[*d].kind == CIK_FUNC) &&
+            pq_key(fs, ix, *d, &r->snap->tu.sm, &own))
             key = &own;
         else
             key = NULL;
@@ -2415,11 +2531,12 @@ void lsp_calls(Req *r, JsonWriter *w, bool incoming)
     json_begin_array(w);
     for (i = 0; i < n; i++) {
         Macro *o = calls[i].macro;
-        if (!o || !real_loc(&r->snap->tu.sm, o->name_loc))
+        MacroPlace mp;
+        if (!o || !real_loc(&r->snap->tu.sm, o->name_loc) || !macro_place(r, o, &mp))
             continue;
         json_begin_object(w);
         json_key(w, incoming ? "from" : "to");
-        call_item(r, w, o);
+        call_item(r, w, o, &mp);
         json_key(w, "fromRanges");
         if (incoming)
             spelled_ranges(r, w, o, m->name); /* in the caller */
@@ -2508,15 +2625,20 @@ static bool decl_params(Req *r, uint32_t d, CSig *s, const CIdxEvent **src,
 }
 
 /* The C entity called by the name text[0..n) at offset at: the decls there,
- * else the one of that name visible there; its signature into s. */
-static bool c_sig(Req *r, const char *name, size_t n, size_t at, Sig *s)
+ * else the one of that name visible there; its signature into s.  by_name: the
+ * name touches the edited text, so `at` may be another decl's: only the name
+ * of file scope is looked up. */
+static bool c_sig(Req *r, const char *name, size_t n, size_t at, bool by_name, Sig *s)
 {
     uint32_t decls[16], *vis = NULL;
     size_t nd = 0, i;
     bool ok = false;
     if (c_file(r) < 0 || at > r->file->size)
         return false;
-    nd = cindex_decls_at(r->cidx, r->file->path, (uint32_t)at, decls, 16);
+    if (by_name)
+        at = r->file->size;
+    else
+        nd = cindex_decls_at(r->cidx, r->file->path, (uint32_t)at, decls, 16);
     if (!nd) {
         size_t nv = cindex_visible(r->cidx, r->file->path, (uint32_t)at, &vis);
         for (i = 0; i < nv && !nd; i++) {
@@ -2544,6 +2666,8 @@ void lsp_signature_help(Req *r, JsonWriter *w)
                                (uint32_t)json_int_of(json_get(pos, "character"), 0),
                                r->enc);
     size_t p = cur, stop = cur > 8192 ? cur - 8192 : 0, ne;
+    uint32_t so;             /* the name's start in the snapshot's text */
+    bool touch = false;
     int depth = 0, commas = 0;
     Ident *id;
     Macro *m;
@@ -2589,16 +2713,20 @@ void lsp_signature_help(Req *r, JsonWriter *w)
         return;
     }
     id = intern_find(r->snap->tu.pp.in, t + p, ne - p);
+    so = (uint32_t)p;
+    if (!pq_unplace(r->pq, pq_file(r->pq, r->path), r->file, (uint32_t)p, 0, false, &so,
+                    &touch))
+        touch = true;                /* inside the edit: `so` is where it starts */
     m = !id ? NULL
             : macro_at_version(r->snap->tu.pp.mt, id,
                                index_seq_at(&r->snap->ix,
                                             r->file->base +
-                                                (SrcLoc)(p < r->file->size
-                                                             ? p : r->file->size)));
+                                                (SrcLoc)(so < r->file->size
+                                                             ? so : r->file->size)));
     sig.c.offs.len = 0;
     if (m && m->funclike) {
         macro_sig(r, m, &sig);
-    } else if (!c_sig(r, t + p, ne - p, p, &sig)) {
+    } else if (!c_sig(r, t + p, ne - p, so, touch, &sig)) {
         /* not defined there (or the snapshot is behind): any version */
         m = id ? mt_cur(r->snap->tu.pp.mt, id) : NULL;
         if (!m || !m->funclike) {
@@ -2859,20 +2987,20 @@ static bool arg_says_name(const char *buf, const HintArg *a, const HintName *p)
 void lsp_inlay_hints(Req *r, JsonWriter *w)
 {
     const JsonValue *rg = json_get(r->params, "range");
-    SrcLoc lo = req_loc(r, json_get(rg, "start")), hi = req_loc(r, json_get(rg, "end"));
+    uint32_t lo, hi;
     const CIndex *cx = r->cidx;
     const char *buf = r->file->buf;
     HintFns cache = {0};
     HintArgs args = {0};
     int fi = c_file(r);
     uint32_t k, s;
+    (void)req_pos_in(r, r->path, json_get(rg, "start"), false, &lo);   /* touch: decision 2 */
+    (void)req_pos_in(r, r->path, json_get(rg, "end"), true, &hi);
     json_begin_array(w);
     if (fi < 0 || hi < lo) {
         json_end_array(w);
         return;
     }
-    lo -= r->file->base;
-    hi -= r->file->base;
     s = cindex_scope_at(cx, (uint32_t)fi, (uint32_t)lo);
     s = s ? cindex_scope_root(cx, s) : 0;
     for (k = cindex_lower(cx, (uint32_t)fi, s ? cx->scopes[s - 1].begin : (uint32_t)lo);
@@ -2880,6 +3008,7 @@ void lsp_inlay_hints(Req *r, JsonWriter *w)
         const CIdxEvent *ce = &cx->ev[k];
         const HintFn *f;
         size_t i;
+        PqFile *pf = pq_file(r->pq, r->file->path);
         if (!(ce->flags & CIX_CALL) ||
             (ce->flags & (CIX_MACRO_BODY | CIX_AT_EXPANSION | CIX_SYSTEM)) ||
             !call_args(buf, r->file->size, ce->off + ce->len, &args))
@@ -2888,14 +3017,16 @@ void lsp_inlay_hints(Req *r, JsonWriter *w)
         f = &cache.data[i];
         for (i = 0; i < args.len && i < f->np && !(f->variadic && i == f->np - 1); i++) {
             const HintName *p = &f->names[i];
+            uint32_t at;
             if (!p->n || args.data[i].b < lo || args.data[i].b > hi ||
                 args.data[i].b == args.data[i].e ||
                 arg_says_name(buf, &args.data[i], p) ||
-                (f->np == 1 && setter_of(cindex_name(cx, ce->decl), p)))
+                (f->np == 1 && setter_of(cindex_name(cx, ce->decl), p)) ||
+                !pq_place(r->pq, pf, r->file, (uint32_t)args.data[i].b, 0, false, &at))
                 continue;
             json_begin_object(w);
             json_key(w, "position");
-            json_pos(w, &r->snap->tu.sm, r->enc, r->file->base + (SrcLoc)args.data[i].b);
+            pq_pos(w, r->pq, pf, at);
             json_key(w, "label");
             json_str(w, arena_printf(r->arena, "%.*s:", (int)p->n, p->p));
             json_key(w, "kind");
@@ -2915,7 +3046,8 @@ void lsp_inlay_hints(Req *r, JsonWriter *w)
 void lsp_expand_macro(Req *r, JsonWriter *w)
 {
     IdxTarget t = index_resolve(&r->snap->ix, cursor(r));
-    if (!t.top) {
+    PqLoc rg;
+    if (!t.top || !place_tok(r, t.top->e->name_loc, t.top->e->end_loc, &rg)) {
         json_null(w);
         return;
     }
@@ -2923,7 +3055,7 @@ void lsp_expand_macro(Req *r, JsonWriter *w)
     json_key(w, "name");
     json_str(w, t.top->e->macro->name->str);
     json_key(w, "range");
-    json_range(w, &r->snap->tu.sm, r->enc, t.top->e->name_loc, t.top->e->end_loc);
+    pq_range(w, r->pq, rg.f, rg.off, rg.len);
     json_key(w, "expansion");
     json_str(w, sb_cstr(&t.top->text));
     json_end_object(w);
@@ -3028,14 +3160,22 @@ static CDiag cdiag_make(SrcMgr *sm, SrcFile *f, Arena *a, const Diagnostic *d,
 }
 
 /* One diagnostic object for file f of sm, whose files hold the offsets of
- * cd (a note into a file sm lacks is left out). */
+ * cd (a note into a file sm lacks is left out).  fs (NULL: the publish path)
+ * writes them in the client's text; the caller has placed the range, a note
+ * that does not place is left out. */
 static void put_diag(JsonWriter *w, SrcMgr *sm, SrcFile *f, PosEncoding enc,
-                     Arena *a, const CDiag *cd)
+                     Arena *a, const CDiag *cd, PqFiles *fs)
 {
     size_t k;
+    PqLoc rg;
     json_begin_object(w);
     json_key(w, "range");
-    json_range(w, sm, enc, f->base + cd->off_b, f->base + cd->off_e);
+    if (!fs)
+        json_range(w, sm, enc, f->base + cd->off_b, f->base + cd->off_e);
+    else if (place_rng(fs, f, cd->off_b, cd->off_e < cd->off_b ? 0 : cd->off_e - cd->off_b, &rg))
+        pq_range(w, fs, rg.f, rg.off, rg.len);
+    else
+        pq_range(w, fs, pq_file(fs, f->path), 0, 0);
     json_key(w, "severity");
     json_int(w, cd->severity);
     if (cd->code) {
@@ -3054,7 +3194,8 @@ static void put_diag(JsonWriter *w, SrcMgr *sm, SrcFile *f, PosEncoding enc,
             SrcFile *nf = !strcmp(n->path, f->path) ? f
                                                     : cindex_srcfile(sm, n->path);
             SrcLoc nl;
-            if (!nf)
+            PqLoc np;
+            if (!nf || (fs && !place_ext(fs, nf, n->off, n->off, &np)))
                 continue;
             nl = nf->base + n->off;
             json_begin_object(w);
@@ -3063,7 +3204,10 @@ static void put_diag(JsonWriter *w, SrcMgr *sm, SrcFile *f, PosEncoding enc,
             json_key(w, "uri");
             json_str(w, path_to_uri(a, nf->path));
             json_key(w, "range");
-            json_range(w, sm, enc, nl, nl);
+            if (fs)
+                pq_range(w, fs, np.f, np.off, np.len);
+            else
+                json_range(w, sm, enc, nl, nl);
             json_end_object(w);
             json_key(w, "message");
             json_str(w, n->msg);
@@ -3176,12 +3320,11 @@ static void cdiag_set_fixes(CDiag *cd, SrcMgr *sm, SrcMgr *sm0, SameText *st,
     vec_free(&ge);
 }
 
-static const char *diag_key(SrcMgr *sm, PosEncoding enc, Arena *a, SrcLoc b,
-                            SrcLoc e, const char *msg)
+/* The key of a diagnostic at the place l0:c0-l1:c1 (its range as the client
+ * reads it) with message msg: what the client's own diagnostics are matched by. */
+static const char *diag_key(Arena *a, uint32_t l0, uint32_t c0, uint32_t l1, uint32_t c1,
+                            const char *msg)
 {
-    uint32_t l0, c0, l1, c1;
-    loc_to_pos(sm, b, enc, &l0, &c0);
-    loc_to_pos(sm, e < b ? b : e, enc, &l1, &c1);
     return arena_printf(a, "%u:%u-%u:%u|%s", l0, c0, l1, c1, msg);
 }
 
@@ -3303,6 +3446,7 @@ void lsp_publish_diagnostics(Snapshot *s, TU *chk, PosEncoding enc,
         VEC(const char *) seen = {0}; /* keys of the macro phase's */
         bool keyed = chk || s->cdiags.len;
         long long version;
+        uint32_t l0, c0, l1, c1;
         size_t i;
         if (f0->kind != SF_USER || !wanted(ctx, f0->path))
             continue;
@@ -3322,10 +3466,13 @@ void lsp_publish_diagnostics(Snapshot *s, TU *chk, PosEncoding enc,
             CDiag cd;
             if (!diag_place(sm0, f0, d, wanted, ctx, &a, &b, &e, &msg))
                 continue;
-            if (keyed)
-                vec_push(&seen, diag_key(sm0, enc, &a, b, e, msg));
+            if (keyed) {
+                loc_to_pos(sm0, b, enc, &l0, &c0);
+                loc_to_pos(sm0, e < b ? b : e, enc, &l1, &c1);
+                vec_push(&seen, diag_key(&a, l0, c0, l1, c1, msg));
+            }
             cd = cdiag_make(sm0, f0, &a, d, b, e, msg);
-            put_diag(&w, sm0, f0, enc, &a, &cd);
+            put_diag(&w, sm0, f0, enc, &a, &cd, NULL);
         }
         if (seen.len)
             sort_n(seen.data, seen.len, sizeof *seen.data, strp_cmp);
@@ -3340,11 +3487,13 @@ void lsp_publish_diagnostics(Snapshot *s, TU *chk, PosEncoding enc,
                 size_t k;
                 if (!diag_place(sm, f, d, wanted, ctx, &a, &b, &e, &msg))
                     continue;
-                key = diag_key(sm, enc, &a, b, e, msg);
+                loc_to_pos(sm, b, enc, &l0, &c0);
+                loc_to_pos(sm, e < b ? b : e, enc, &l1, &c1);
+                key = diag_key(&a, l0, c0, l1, c1, msg);
                 if (key_seen(key, seen.data, seen.len))
                     continue;
                 cd = cdiag_make(sm, f, &a, d, b, e, msg);
-                put_diag(&w, sm, f, enc, &a, &cd);
+                put_diag(&w, sm, f, enc, &a, &cd, NULL);
                 cd.carry = file_same(&same, f, sm0);
                 for (k = 0; cd.carry && k < cd.nnotes; k++) {
                     SrcFile *nfile = cindex_srcfile(sm, cd.notes[k].path);
@@ -3359,10 +3508,10 @@ void lsp_publish_diagnostics(Snapshot *s, TU *chk, PosEncoding enc,
                 const CDiag *cd = &s->cdiags.data[i];
                 if (strcmp(cd->path, f0->path))
                     continue;
-                if (!key_seen(diag_key(sm0, enc, &a, f0->base + cd->off_b,
-                                       f0->base + cd->off_e, cd->msg),
-                              seen.data, seen.len))
-                    put_diag(&w, sm0, f0, enc, &a, cd);
+                loc_to_pos(sm0, f0->base + cd->off_b, enc, &l0, &c0);
+                loc_to_pos(sm0, f0->base + cd->off_e, enc, &l1, &c1);
+                if (!key_seen(diag_key(&a, l0, c0, l1, c1, cd->msg), seen.data, seen.len))
+                    put_diag(&w, sm0, f0, enc, &a, cd, NULL);
             }
         }
         if (s->notice && !strcmp(f0->path, s->main)) {
@@ -3483,11 +3632,34 @@ static const char *fix_title(Req *r, SrcMgr *sm0, Arena *a, const AFix *fx,
     return arena_printf(a, "Replace with '%s'", brief(a, fx->text, tl));
 }
 
-/* A WorkspaceEdit of the fixes: documentChanges with the snapshot's version of
- * each document if the client takes them, else changes (as rename). */
+/* The snapshot's file of a fix's path. */
+static SrcFile *fix_file(Req *r, const char *path)
+{
+    return !strcmp(path, r->file->path) ? r->file : cindex_srcfile(&r->snap->tu.sm, path);
+}
+
+/* Whether the fixes fx[0..n) can be written in the client's text: every edit
+ * places, and each file's text is still the one the fix was made in
+ * (pq_current).  One that cannot is dropped whole. */
+static bool fix_placeable(Req *r, const AFix *fx, size_t n)
+{
+    size_t i;
+    for (i = 0; i < n; i++) {
+        SrcFile *f = fix_file(r, fx[i].path);
+        PqLoc p;
+        long long ver;
+        if (!f || !place_rng(r->pq, f, fx[i].b, fx[i].e - fx[i].b, &p) ||
+            !pq_current(r->pq, p.f, &ver))
+            return false;
+    }
+    return true;
+}
+
+/* A WorkspaceEdit of the fixes (fix_placeable): documentChanges with the version
+ * of each document (pq_current) if the client takes them, else changes (as
+ * rename). */
 static void put_fix_edit(JsonWriter *w, Req *r, const AFix *fx, size_t n)
 {
-    SrcMgr *sm0 = &r->snap->tu.sm;
     const char **paths = NEW_ARRAY(r->arena, const char *, n + 1);
     size_t np = 0, i, p;
     for (i = 0; i < n; i++) {
@@ -3503,34 +3675,37 @@ static void put_fix_edit(JsonWriter *w, Req *r, const AFix *fx, size_t n)
     else
         json_begin_object(w);
     for (p = 0; p < np; p++) {
-        SrcFile *f = !strcmp(paths[p], r->file->path) ? r->file
-                                                      : cindex_srcfile(sm0, paths[p]);
-        long long ver;
+        SrcFile *f = fix_file(r, paths[p]);
+        PqFile *pf;
+        long long ver = -2;
         if (!f)
             continue;
+        pf = pq_file(r->pq, f->path);
+        (void)pq_current(r->pq, pf, &ver);
         if (r->doc_changes) {
             json_begin_object(w);
             json_key(w, "textDocument");
             json_begin_object(w);
             json_key(w, "uri");
-            json_str(w, path_to_uri(r->arena, f->path));
+            json_str(w, pf->uri);
             json_key(w, "version");
-            if (lsp_overlay_version(r->snap->overlay, f->path, &ver))
+            if (ver >= 0)
                 json_int(w, ver);
             else
                 json_null(w);
             json_end_object(w);
             json_key(w, "edits");
         } else {
-            json_key(w, path_to_uri(r->arena, f->path));
+            json_key(w, pf->uri);
         }
         json_begin_array(w);
         for (i = 0; i < n; i++) {
-            if (strcmp(fx[i].path, paths[p]))
+            PqLoc pl;
+            if (strcmp(fx[i].path, paths[p]) || !place_rng(r->pq, f, fx[i].b, fx[i].e - fx[i].b, &pl))
                 continue;
             json_begin_object(w);
             json_key(w, "range");
-            json_range(w, sm0, r->enc, f->base + fx[i].b, f->base + fx[i].e);
+            pq_range(w, r->pq, pl.f, pl.off, pl.len);
             json_key(w, "newText");
             json_str(w, fx[i].text);
             json_end_object(w);
@@ -3567,6 +3742,19 @@ static const JsonValue *client_diag(Req *r, const char *key)
     return NULL;
 }
 
+/* The key of a diagnostic of the document at [b, e) (offsets in its snapshot
+ * text) as the client reads its range; NULL: it does not place there. */
+static const char *place_key(Req *r, uint32_t b, uint32_t e, const char *msg)
+{
+    PqLoc p;
+    uint32_t l0, c0, l1, c1;
+    if (!place_rng(r->pq, r->file, b, e < b ? 0 : e - b, &p))
+        return NULL;
+    pq_linecol(r->pq, p.f, p.off, &l0, &c0);
+    pq_linecol(r->pq, p.f, p.off + p.len, &l1, &c1);
+    return diag_key(r->arena, l0, c0, l1, c1, msg);
+}
+
 void lsp_code_action(Req *r, JsonWriter *w)
 {
     SrcMgr *sm0 = &r->snap->tu.sm;
@@ -3575,6 +3763,7 @@ void lsp_code_action(Req *r, JsonWriter *w)
     const JsonValue *only = json_path(r->params, "context.only");
     const JsonValue *rg = json_get(r->params, "range");
     SrcLoc rb, re;
+    uint32_t lo, hi;
     VEC(AItem) items = {0};
     VEC(const char *) seen = {0};   /* keys of the macro phase's diagnostics */
     DiagEditVec ge = {0};
@@ -3585,25 +3774,28 @@ void lsp_code_action(Req *r, JsonWriter *w)
         json_end_array(w);
         return;
     }
-    rb = req_loc(r, json_get(rg, "start"));
-    re = req_loc(r, json_get(rg, "end"));
+    (void)req_pos_in(r, r->path, json_get(rg, "start"), false, &lo);   /* touch: decision 2 */
+    (void)req_pos_in(r, r->path, json_get(rg, "end"), true, &hi);
+    rb = f0->base + lo;
+    re = f0->base + hi;
     if (re < rb)
         re = rb;
     for (i = 0; i < r->snap->tu.diag.all.len; i++) {
         Diagnostic *d = r->snap->tu.diag.all.data[i];
         SrcLoc b, e;
-        const char *msg;
+        const char *msg, *key;
         AItem it;
         if (!d || d->level == DL_IGNORED ||
-            !diag_place(sm0, f0, d, never_wanted, NULL, a, &b, &e, &msg))
+            !diag_place(sm0, f0, d, never_wanted, NULL, a, &b, &e, &msg) ||
+            !(key = place_key(r, b - f0->base, (e < b ? b : e) - f0->base, msg)))
             continue;
-        vec_push(&seen, diag_key(sm0, r->enc, a, b, e, msg));
+        vec_push(&seen, key);
         ge.len = 0;
         if (!diag_fix_group(sm0, d, &ge))
             continue;
         memset(&it, 0, sizeof it);
         it.cd = cdiag_make(sm0, f0, a, d, b, e, msg);
-        it.key = seen.data[seen.len - 1];
+        it.key = key;
         it.fx = NEW_ARRAY(a, AFix, ge.len);
         it.safe = true;
         for (k = 0; k < ge.len; k++) {
@@ -3628,8 +3820,8 @@ void lsp_code_action(Req *r, JsonWriter *w)
             continue;
         memset(&it, 0, sizeof it);
         it.cd = *c;
-        it.key = diag_key(sm0, r->enc, a, f0->base + c->off_b, f0->base + c->off_e,
-                          c->msg);
+        if (!(it.key = place_key(r, c->off_b, c->off_e, c->msg)))
+            continue;
         for (j = 0; j < seen.len && !dup; j++)
             dup = !strcmp(seen.data[j], it.key);
         if (dup)
@@ -3654,7 +3846,7 @@ void lsp_code_action(Req *r, JsonWriter *w)
         for (i = 0; i < items.len; i++) {
             const AItem *it = &items.data[i];
             const JsonValue *cl;
-            if (!it->hit)
+            if (!it->hit || !fix_placeable(r, it->fx, it->nfx))
                 continue;
             json_begin_object(w);
             json_key(w, "title");
@@ -3666,7 +3858,7 @@ void lsp_code_action(Req *r, JsonWriter *w)
             if ((cl = client_diag(r, it->key)) != NULL)
                 json_raw(w, cl->text, cl->text_len);
             else
-                put_diag(w, sm0, f0, r->enc, a, &it->cd);
+                put_diag(w, sm0, f0, r->enc, a, &it->cd, r->pq);
             json_end_array(w);
             if (it->safe) {
                 json_key(w, "isPreferred");
@@ -3698,14 +3890,16 @@ void lsp_code_action(Req *r, JsonWriter *w)
                 free(pe[k].text);
             }
             sb_printf(&title, " in %s", (strrchr(pe[0].file->name, '/') ? strrchr(pe[0].file->name, '/') + 1 : pe[0].file->name));
-            json_begin_object(w);
-            json_key(w, "title");
-            json_str(w, arena_strdup(a, sb_cstr(&title)));
-            json_key(w, "kind");
-            json_str(w, "refactor.cereal.enableGroup");
-            json_key(w, "edit");
-            put_fix_edit(w, r, fx, np);
-            json_end_object(w);
+            if (fix_placeable(r, fx, np)) {
+                json_begin_object(w);
+                json_key(w, "title");
+                json_str(w, arena_strdup(a, sb_cstr(&title)));
+                json_key(w, "kind");
+                json_str(w, "refactor.cereal.enableGroup");
+                json_key(w, "edit");
+                put_fix_edit(w, r, fx, np);
+                json_end_object(w);
+            }
             sb_free(&title);
         }
     }
@@ -3721,14 +3915,16 @@ void lsp_code_action(Req *r, JsonWriter *w)
                 fx[k].text = fe->data[k].text;
                 fx[k].app = FIX_SAFE;
             }
-            json_begin_object(w);
-            json_key(w, "title");
-            json_str(w, "Fix all auto-fixable problems");
-            json_key(w, "kind");
-            json_str(w, "source.fixAll.cereal");
-            json_key(w, "edit");
-            put_fix_edit(w, r, fx, fe->len);
-            json_end_object(w);
+            if (fix_placeable(r, fx, fe->len)) {
+                json_begin_object(w);
+                json_key(w, "title");
+                json_str(w, "Fix all auto-fixable problems");
+                json_key(w, "kind");
+                json_str(w, "source.fixAll.cereal");
+                json_key(w, "edit");
+                put_fix_edit(w, r, fx, fe->len);
+                json_end_object(w);
+            }
         }
     }
     vec_free(&items);

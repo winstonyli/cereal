@@ -1499,17 +1499,16 @@ static const struct {
 static bool pos_damaged(Snapshot *s, const char *path,
                         const JsonValue *params)
 {
-    Req t;
-    int fi;
-    memset(&t, 0, sizeof t);
-    t.file = index_find_file(&s->ix, path);
-    fi = s->cidx ? cindex_file(s->cidx, path) : -1;
-    if (!t.file || fi < 0 || !json_get(params, "position"))
+    const SrcFile *file = index_find_file(&s->ix, path);
+    const JsonValue *pos = json_get(params, "position");
+    int fi = s->cidx ? cindex_file(s->cidx, path) : -1;
+    if (!file || fi < 0 || !pos)
         return false;
-    t.enc = S.enc;
     return cindex_damaged(s->cidx, fi,
-                          req_loc(&t, json_get(params, "position")) -
-                              t.file->base);
+                          (uint32_t)pos_to_offset(file->buf, file->size,
+                                                  (uint32_t)json_int_of(json_get(pos, "line"), 0),
+                                                  (uint32_t)json_int_of(json_get(pos, "character"), 0),
+                                                  S.enc));
 }
 
 /* Whether a request of this policy must still wait (S.m held). */
@@ -1561,11 +1560,9 @@ static void workspace_symbol(const JsonValue *id, const JsonValue *params)
 {
     VEC(WsUnit) us = {0};
     VEC(char *) docs = {0};
-    Arena a;
     StrBuf sb = {0};
     JsonWriter w;
     size_t i, j;
-    arena_init(&a);
     mutex_lock(&S.m);
     for (i = 0; i < S.docs.len; i++) {
         Snapshot *s = S.docs.data[i]->unit->snap;
@@ -1581,7 +1578,7 @@ static void workspace_symbol(const JsonValue *id, const JsonValue *params)
     json_key(&w, "result");
     lsp_workspace_symbols(us.data, us.len, (const char *const *)docs.data,
                           docs.len, project_index(), ws_doc_text,
-                          json_str_of(json_get(params, "query"), ""), S.enc, &a, &w);
+                          json_str_of(json_get(params, "query"), ""), S.enc, &w);
     json_end_object(&w);
     send_json(&sb);
     sb_free(&sb);
@@ -1593,7 +1590,6 @@ static void workspace_symbol(const JsonValue *id, const JsonValue *params)
     for (i = 0; i < docs.len; i++)
         free(docs.data[i]);
     vec_free(&docs);
-    arena_free(&a);
 }
 
 /* Answers a request.  True: the builder thread has taken it over (it owns
