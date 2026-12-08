@@ -2394,7 +2394,9 @@ deleting 147), 115 of tests and 132 of `bench/tools/rename_libuv.py`.
   (flags)` returns the reason for `MACRO_BODY` or `AT_EXPANSION`; the unit's
   events (`cindex_rename_plan`) and every project record event (`pq_entries`
   with `PqBlock`) use it. Q7 keeps macro invocation sites unlisted, so this
-  is what stops a silent miss. R1 is `pq_ambiguous` (the same place under
+  is what stops a silent miss. The refusal names the first blocked use
+  found, in record order, which is not a promise: of a body use and an
+  invocation, either may be named (`a6b9aa8`). R1 is `pq_ambiguous` (the same place under
   another key in a record variant of the same text), R3 the `PqBlock` count
   of entries that could not be placed.
 - **Scope and gate.** R2 and R5 are `project_scope` on the scheduler thread
