@@ -219,7 +219,8 @@ typedef struct Req {
     const struct CIndex *cidx; /* snap's, referenced under the lock; NULL: none */
     struct ProjIndex *pi;    /* the project's index (NULL: indexing is off) ... */
     WsDocText doc_text;      /* ... and the text of an open document, to place its entries */
-    bool c_carried;          /* cidx is carried over an edit (may be stale) */
+    struct PqFiles *pq;      /* the run's files and their texts (projq.h): one per run */
+    bool c_carried;         /* cidx is carried over an edit (may be stale) */
     bool c_fresh;            /* snap has the newest edit and its own index */
     bool doc_changes;        /* the client takes documentChanges */
     bool on_builder;         /* running on the builder thread or a worker (a

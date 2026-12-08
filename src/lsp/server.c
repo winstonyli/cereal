@@ -16,6 +16,7 @@
 #include "../cell.h"
 #include "../par.h"
 #include "project.h"
+#include "projq.h"
 
 #include <stdlib.h>
 #include <string.h>
@@ -745,14 +746,12 @@ bool lsp_doc_state(const char *path, long long *version, uint64_t *hash)
 {
     const Doc *d;
     bool open;
-    size_t bom;
     mutex_lock(&S.m);
     d = doc_find(path);
     open = d != NULL;
     if (open) {
         *version = d->version;
-        bom = bom_len(d->text, d->len);            /* the checks' text has none */
-        *hash = cindex_hash(d->text + bom, d->len - bom);
+        *hash = cindex_hash(d->text, d->len);
     }
     mutex_unlock(&S.m);
     return open;
@@ -1613,6 +1612,7 @@ static bool handle_request(const JsonValue *id, ReqKind k, CPolicy pol,
     Unit *u;
     StrBuf sb = {0};
     JsonWriter w;
+    PqFiles fs;              /* the run's files (r.pq), from the snapshot on */
     const char *err = NULL;
     double t0 = now_sec(), t1;
     arena_init(&a);
@@ -1681,6 +1681,8 @@ static bool handle_request(const JsonValue *id, ReqKind k, CPolicy pol,
     r.pi = project_index();
     r.doc_text = ws_doc_text;
     r.file = index_find_file(&r.snap->ix, path);
+    pq_init(&fs, &r.snap->tu.sm, r.doc_text, r.enc);
+    r.pq = &fs;
 
     begin_response(&w, &sb, id);
     json_key(&w, "result");
@@ -1709,6 +1711,7 @@ static bool handle_request(const JsonValue *id, ReqKind k, CPolicy pol,
             if (!(k == R_RENAME ? lsp_rename : lsp_prepare_rename)(&r, &w,
                                                                    &err)) {
                 sb.len = 0;
+                pq_free(&fs);
                 snapshot_release(r.snap);
                 cindex_free(cx);
                 respond_error(id, -32803 /* RequestFailed */, err);
@@ -1733,6 +1736,8 @@ static bool handle_request(const JsonValue *id, ReqKind k, CPolicy pol,
          * protocol thread goes on.  A rename across units checks on the index
          * pool and keeps the builder free: a thread of its own answers it. */
         DeferredReq *q = xcalloc(1, sizeof *q);
+        pq_free(&fs);                      /* the run makes its own */
+        r.pq = NULL;
         q->kind = k;
         q->id = id;
         q->msg = *msg;
@@ -1766,6 +1771,7 @@ static bool handle_request(const JsonValue *id, ReqKind k, CPolicy pol,
                 "carried %d\n", (int)k, t1 - t0, sb.len, now_sec() - t1,
                 (int)r.c_carried);
     sb_free(&sb);
+    pq_free(&fs);
     lsp_cdiags_release(&r);
     snapshot_release(r.snap);
     cindex_free(cx);
@@ -1795,6 +1801,7 @@ static void deferred_run(DeferredReq *d)
     Req *r = &d->r;
     StrBuf sb = {0};
     JsonWriter w;
+    PqFiles fs;
     const char *err = NULL;
     /* test only (cereal/holdChecks): wait until released or stopping */
     mutex_lock(&S.m);
@@ -1808,6 +1815,8 @@ static void deferred_run(DeferredReq *d)
     r->on_builder = true;
     r->need_builder = false;
     r->need_worker = false;
+    pq_init(&fs, &r->snap->tu.sm, r->doc_text, r->enc);
+    r->pq = &fs;
     begin_response(&w, &sb, d->id);
     json_key(&w, "result");
     if (d->kind == R_RENAME) {
@@ -1827,6 +1836,8 @@ static void deferred_run(DeferredReq *d)
         json_end_object(&w);
         send_json(&sb);
     }
+    pq_free(&fs);
+    r->pq = NULL;
     sb_free(&sb);
 done:
     mutex_lock(&S.m);                      /* no cancel finds it from here on */

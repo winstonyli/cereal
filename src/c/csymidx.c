@@ -2507,6 +2507,20 @@ uint32_t cindex_edit_map(const CIdxEdit *e, uint32_t x)
     return x >= e->old_end ? x - e->old_end + e->new_end : e->pre;
 }
 
+bool cindex_edit_place(const CIdxEdit *e, uint32_t off, uint32_t len, bool end,
+                       uint32_t *out)
+{
+    if (len ? off < e->old_end && off + len > e->pre : off > e->pre && off < e->old_end) {
+        *out = e->pre;
+        return false;
+    }
+    /* cindex_edit_map keeps a place at a pure insertion before it: only an
+     * extent's end belongs there */
+    *out = !end && off == e->pre && e->pre == e->old_end ? e->new_end
+                                                           : cindex_edit_map(e, off);
+    return true;
+}
+
 /* The events src[0..n) shifted past each file's edit, those overlapping it
  * dropped, into dst; how many. */
 static uint32_t carry_events(const CIdxEvent *src, uint32_t n, CIdxEvent *dst,

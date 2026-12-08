@@ -1,7 +1,10 @@
 /* projq.c - answering from the project index (projq.h). */
 #include "projq.h"
 
+#include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+#include <unistd.h>
 
 #include "project.h"
 
@@ -30,7 +33,7 @@ void pq_free(PqFiles *fs)
         PqFile *f = fs->v.data[i];
         free(f->path);
         free(f->own);
-        free(f->disk);
+        free(f->disk.own);
         vec_free(&f->lines);
         free(f);
     }
@@ -112,67 +115,101 @@ static uint64_t cur_hash(PqFile *f)
     return f->curhash;
 }
 
-/* The disk's text, for an open file: true if it is there. */
+/* The disk's text (f loaded): for a file that is not open, cur itself; true if
+ * it is there. */
 static bool load_disk(PqFile *f)
 {
-    if (!f->disk_loaded) {
-        f->disk_loaded = true;
-        f->disk = read_file_nobom(f->path, &f->disklen, NULL);
-        if (f->disk)
-            f->diskhash = cindex_hash(f->disk, f->disklen);
+    if (!f->disk.tried) {
+        f->disk.tried = true;
+        if (!f->open) {
+            f->disk.text = f->cur;
+            f->disk.len = f->curlen;
+            f->disk.hash = cur_hash(f);
+            f->disk.edit = (CIdxEdit){(uint32_t)f->curlen, (uint32_t)f->curlen,
+                                      (uint32_t)f->curlen, true};
+            f->disk.edit_done = true;
+        } else if ((f->disk.own = read_file_nobom(f->path, &f->disk.len, NULL)) != NULL) {
+            f->disk.text = f->disk.own;
+            f->disk.hash = cindex_hash(f->disk.text, f->disk.len);
+        }
     }
-    return f->disk != NULL;
+    return f->disk.text != NULL;
 }
 
-/* Maps off through e; false if [off, off + len) touches the damage (len 0: a
- * point, which only moves). */
-static bool through(const CIdxEdit *e, uint32_t off, uint32_t len, uint32_t *out)
+/* The edit from the source (a snapshot's buffer, else the disk) to f's client
+ * text (loaded); NULL: the disk has no text of f. */
+static const CIdxEdit *source_edit(PqFile *f, const SrcFile *src)
 {
-    if (len && !e->same && off < e->old_end && off + len > e->pre)
-        return false;
-    *out = cindex_edit_map(e, off);
-    return true;
+    if (src) {
+        if (f->snap.sf != src) {
+            f->snap.sf = src;
+            cindex_text_edit(src->buf, src->size, f->cur, f->curlen, &f->snap.edit);
+        }
+        return &f->snap.edit;
+    }
+    if (!load_disk(f))
+        return NULL;
+    if (!f->disk.edit_done) {
+        f->disk.edit_done = true;
+        cindex_text_edit(f->disk.text, f->disk.len, f->cur, f->curlen, &f->disk.edit);
+    }
+    return &f->disk.edit;
 }
 
-/* 10.3: as it is if the client's text is what the record was built from; for an
- * open document whose disk text is, mapped through the edit between them; else
- * nowhere. */
-bool pq_place(PqFiles *fs, PqFile *f, uint64_t fhash, uint32_t off, uint32_t len,
-              uint32_t *out)
+bool pq_place(PqFiles *fs, PqFile *f, const SrcFile *from, uint32_t off, uint32_t len,
+              bool end, uint32_t *out)
+{
+    const CIdxEdit *e;
+    if (!load(fs, f) || (e = source_edit(f, from)) == NULL)
+        return false;
+    return cindex_edit_place(e, off, len, end, out);
+}
+
+bool pq_unplace(PqFiles *fs, PqFile *f, const SrcFile *to, uint32_t off, uint32_t len,
+                bool end, uint32_t *out, bool *touch)
+{
+    const CIdxEdit *e;
+    CIdxEdit back;
+    if (touch)
+        *touch = false;
+    if (!load(fs, f))
+        return false;
+    if ((e = source_edit(f, to)) == NULL) {      /* no disk text: no records to meet */
+        *out = off;
+        return true;
+    }
+    /* cindex_text_edit treats its texts alike: the back edit is the forward one
+     * turned round (the selftest's there-and-back pins it) */
+    back = (CIdxEdit){e->pre, e->new_end, e->old_end, e->same};
+    if (touch)
+        *touch = !e->same && off >= e->pre && off <= e->new_end;
+    return cindex_edit_place(&back, off, len, end, out);
+}
+
+bool pq_disk_is(PqFiles *fs, PqFile *f, uint64_t fhash)
+{
+    if (load(fs, f) && load_disk(f) && f->disk.hash == fhash)
+        return true;
+    fs->hint = true;
+    return false;
+}
+
+bool pq_hash(PqFiles *fs, PqFile *f, uint64_t *out)
 {
     if (!load(fs, f))
         return false;
-    if (cur_hash(f) == fhash) {
-        *out = off;
-        return true;
-    }
-    if (!f->open || !load_disk(f) || f->diskhash != fhash) {
-        fs->hint = true;
-        return false;
-    }
-    if (!f->fwd_done) {
-        f->fwd_done = true;
-        cindex_text_edit(f->disk, f->disklen, f->cur, f->curlen, &f->fwd);
-    }
-    return through(&f->fwd, off, len, out);
+    *out = cur_hash(f);
+    return true;
 }
 
-static bool pq_unplace(PqFiles *fs, PqFile *f, uint32_t off, uint32_t len, uint32_t *out)
+/* A record's place in f's client text: its text must be the disk's (10.3). */
+static bool place_rec(PqFiles *fs, PqFile *f, uint64_t fhash, uint32_t off, uint32_t len,
+                      bool end, uint32_t *out)
 {
-    if (!load(fs, f) || !f->open || !load_disk(f) || cur_hash(f) == f->diskhash) {
-        *out = off;
-        return true;
-    }
-    if (!f->rev_done) {
-        f->rev_done = true;
-        cindex_text_edit(f->cur, f->curlen, f->disk, f->disklen, &f->rev);
-    }
-    return through(&f->rev, off, len, out);
+    return pq_disk_is(fs, f, fhash) && pq_place(fs, f, NULL, off, len, end, out);
 }
 
-/* The LSP line and character (the client's encoding) of off in f's text; 0, 0 if
- * the text is gone. */
-static void pos_of(PqFiles *fs, PqFile *f, size_t off, uint32_t *line, uint32_t *ch)
+void pq_linecol(PqFiles *fs, PqFile *f, size_t off, uint32_t *line, uint32_t *ch)
 {
     *line = *ch = 0;
     if (!load(fs, f))
@@ -187,7 +224,7 @@ static void pos_of(PqFiles *fs, PqFile *f, size_t off, uint32_t *line, uint32_t 
 static void pq_pos(JsonWriter *w, PqFiles *fs, PqFile *f, size_t off)
 {
     uint32_t line, ch;
-    pos_of(fs, f, off, &line, &ch);
+    pq_linecol(fs, f, off, &line, &ch);
     json_begin_object(w);
     json_key(w, "line");
     json_int(w, line);
@@ -291,7 +328,8 @@ bool pq_key(PqFiles *fs, const CIndex *ix, uint32_t d, CIdxKey *out)
     key_copy(fs, out, k.name, k.kind, k.linkage, k.path, k.off);
     if (!*k.path)
         return true;
-    if (!pq_unplace(fs, pq_file(fs, k.path), k.off, (uint32_t)strlen(k.name), &off))
+    if (!pq_unplace(fs, pq_file(fs, k.path), NULL, k.off, (uint32_t)strlen(k.name), false,
+                    &off, NULL))
         return false;
     out->off = off;
     return true;
@@ -392,7 +430,7 @@ static void block_note(PqFiles *fs, PqBlock *blk, const Raw *e, bool dropped)
     }
     if (blk->why)
         return;
-    pq_place(fs, e->f, e->fhash, e->off, e->len, &at);
+    place_rec(fs, e->f, e->fhash, e->off, e->len, false, &at);
     blk->f = e->f;
     blk->off = at;
     blk->why = e->why;
@@ -433,7 +471,7 @@ void pq_entries(PqFiles *fs, ProjIndex *pi, const CIdxKey *k, unsigned what, PqL
         uint32_t off;
         if (e->why)
             block_note(fs, blk, e, false);
-        else if (pq_place(fs, e->f, e->fhash, e->off, e->len, &off))
+        else if (place_rec(fs, e->f, e->fhash, e->off, e->len, false, &off))
             vec_push(out, ((PqLoc){e->f, off, e->len, 1}));
         else if (blk)
             block_note(fs, blk, e, true);
@@ -472,9 +510,9 @@ static void sym_apply(PqFiles *fs, const RawDecl *d, size_t n, PqSym *sym)
         uint32_t off, eb, ee;
         if (sym->f && (sym->def || !d->def))
             continue;
-        if (!pq_place(fs, d->f, d->fhash, d->off, d->len, &off) ||
-            !pq_place(fs, d->f, d->fhash, d->ext_b, 0, &eb) ||
-            !pq_place(fs, d->f, d->fhash, d->ext_e, 0, &ee))
+        if (!place_rec(fs, d->f, d->fhash, d->off, d->len, false, &off) ||
+            !place_rec(fs, d->f, d->fhash, d->ext_b, 0, false, &eb) ||
+            !place_rec(fs, d->f, d->fhash, d->ext_e, 0, true, &ee))
             continue;
         sym->f = d->f;
         sym->off = off;
@@ -542,7 +580,8 @@ void pq_calls(PqFiles *fs, ProjIndex *pi, const CIdxKey *k, bool incoming, PqCal
         RawCall *rc = &calls.data[i];
         PqCall pc;
         uint32_t off;
-        if (!pq_place(fs, rc->site.f, rc->site.fhash, rc->site.off, rc->site.len, &off))
+        if (!place_rec(fs, rc->site.f, rc->site.fhash, rc->site.off, rc->site.len, false,
+                       &off))
             continue;
         memset(&pc, 0, sizeof pc);
         pc.other = rc->other;
@@ -670,7 +709,7 @@ bool pq_ambiguous(PqFiles *fs, ProjIndex *pi, const CIdxKey *k, PqBlock *blk)
     free(h);
     if (amb && blk) {                       /* placed outside the lock */
         uint32_t at = hit.off;
-        pq_place(fs, hit.f, hit.fhash, hit.off, 1, &at);
+        place_rec(fs, hit.f, hit.fhash, hit.off, 1, false, &at);
         blk->f = hit.f;
         blk->off = at;
     }
@@ -680,7 +719,7 @@ bool pq_ambiguous(PqFiles *fs, ProjIndex *pi, const CIdxKey *k, PqBlock *blk)
 void pq_where(PqFiles *fs, PqFile *f, uint32_t off, char *buf, size_t bufsz)
 {
     uint32_t line, ch;
-    pos_of(fs, f, off, &line, &ch);          /* as the client counts them, 1-based */
+    pq_linecol(fs, f, off, &line, &ch);          /* as the client counts them, 1-based */
     snprintf(buf, bufsz, "%s:%u:%u", f->path, line + 1, ch + 1);
 }
 
@@ -699,4 +738,193 @@ bool pq_current(PqFiles *fs, PqFile *f, long long *version)
     same = disk && cindex_hash(disk, n) == cur_hash(f);
     free(disk);
     return same;
+}
+
+/* ---- selftest ------------------------------------------------------------------ */
+
+static const char *stub_text;            /* the open document's text, or NULL */
+
+static char *stub_doc(const char *path, size_t *n)
+{
+    (void)path;
+    if (!stub_text)
+        return NULL;
+    *n = strlen(stub_text);
+    return xstrdup(stub_text);
+}
+
+static int st_fail(const char *what, const char *a, const char *b, long x, long got)
+{
+    fprintf(stderr, "pqmap: %s: \"%s\" -> \"%s\" at %ld: got %ld\n", what, a, b, x, got);
+    return 1;
+}
+
+int pq_selftest(void)
+{
+    static const struct { const char *a, *b; uint32_t pre, oe, ne; } rows[] = {
+        {"ab cd ef", "ab cd XY ef", 6, 6, 9},         /* pure insertion */
+        {"ab cd XY ef", "ab cd ef", 6, 9, 6},         /* deletion */
+        {"int x = 1;", "int x = 22;", 8, 9, 10},      /* replacement */
+        {"aa = bbbb + c;", "aa = d + c;", 5, 9, 6},
+        {"xy", "// c\nxy", 0, 0, 5},                  /* pure insertion at 0 */
+        {"xy;", "xy;z;", 3, 3, 5},                    /* ... and at the end */
+        {"abc", "abc", 3, 3, 3},                      /* identical */
+        {"foo(x);", "foobar(x);", 0, 3, 6},           /* an identifier grown across it */
+    };
+    const char *nofile = "/nonexistent/pqmap";
+    size_t r;
+    PqFiles fs;
+    PqFile *f;
+    uint32_t o, o2;
+    bool ok, touch;
+    char tmp[] = "/tmp/pqmapXXXXXX";
+    int fd;
+
+    /* (a) clear of [pre, max(old_end, new_end)]: there and back is the identity */
+    for (r = 0; r < sizeof rows / sizeof rows[0]; r++) {
+        const char *a = rows[r].a, *b = rows[r].b;
+        uint32_t na = (uint32_t)strlen(a), pre = rows[r].pre, oe = rows[r].oe, ne = rows[r].ne;
+        uint32_t m = oe > ne ? oe : ne, x, len;
+        SrcFile sf;
+        CIdxEdit e;
+        cindex_text_edit(a, na, b, strlen(b), &e);
+        if (e.pre != pre || e.old_end != oe || e.new_end != ne)
+            return st_fail("edit", a, b, pre, e.pre * 10000L + e.old_end * 100 + e.new_end);
+        memset(&sf, 0, sizeof sf);
+        sf.buf = a;
+        sf.size = na;
+        stub_text = b;
+        pq_init(&fs, NULL, stub_doc, ENC_UTF8);
+        f = pq_file(&fs, nofile);
+        for (len = 0; len <= 2; len++)
+            for (x = 0; x + len <= na; x++) {
+                if (!(x + len < pre || x > m))
+                    continue;
+                if (!pq_place(&fs, f, &sf, x, len, false, &o) ||
+                    !pq_unplace(&fs, f, &sf, o, len, false, &o2, NULL) || o2 != x) {
+                    pq_free(&fs);
+                    return st_fail(len ? "range there and back" : "point there and back", a, b,
+                                   x, o2);
+                }
+            }
+        pq_free(&fs);
+    }
+
+    /* (b) the boundaries */
+    {
+        SrcFile sf;
+        memset(&sf, 0, sizeof sf);
+#define ST_ROW(k)                                                                         \
+        (sf.buf = rows[k].a, sf.size = strlen(rows[k].a), stub_text = rows[k].b,           \
+         pq_init(&fs, NULL, stub_doc, ENC_UTF8), f = pq_file(&fs, nofile))
+#define ST_CHECK(cond, what, x, got)                                                      \
+        do {                                                                               \
+            if (!(cond)) {                                                                 \
+                pq_free(&fs);                                                              \
+                return st_fail(what, sf.buf, stub_text, x, got);                           \
+            }                                                                              \
+        } while (0)
+        ST_ROW(3);                                   /* (5, 9, 6) */
+        ST_CHECK(pq_place(&fs, f, &sf, 3, 2, false, &o) && o == 3, "range ending at pre", 3, o);
+        ST_CHECK(!pq_place(&fs, f, &sf, 4, 2, false, &o), "range ending at pre + 1", 4, o);
+        ST_CHECK(pq_place(&fs, f, &sf, 9, 1, false, &o) && o == 6, "range at old_end", 9, o);
+        ST_CHECK(!pq_place(&fs, f, &sf, 8, 1, false, &o), "range at old_end - 1", 8, o);
+        ST_CHECK(pq_place(&fs, f, &sf, 5, 0, false, &o) && o == 5, "point at pre", 5, o);
+        ST_CHECK(pq_place(&fs, f, &sf, 9, 0, false, &o) && o == 6, "point at old_end", 9, o);
+        ok = pq_place(&fs, f, &sf, 6, 0, false, &o);
+        ST_CHECK(!ok && o == 5, "point at pre + 1", 6, o);
+        ok = pq_unplace(&fs, f, &sf, 5, 0, false, &o, &touch);
+        ST_CHECK(ok && touch, "touch at pre", 5, touch);
+        pq_unplace(&fs, f, &sf, 6, 0, false, &o, &touch);
+        ST_CHECK(touch, "touch at new_end", 6, touch);
+        pq_unplace(&fs, f, &sf, 4, 0, false, &o, &touch);
+        ST_CHECK(!touch, "touch at pre - 1", 4, touch);
+        pq_unplace(&fs, f, &sf, 7, 0, false, &o, &touch);
+        ST_CHECK(!touch, "touch at new_end + 1", 7, touch);
+        pq_free(&fs);
+
+        ST_ROW(0);                                   /* (6, 6, 9): pure insertion */
+        ST_CHECK(pq_place(&fs, f, &sf, 6, 0, false, &o) && o == 9, "point at an insertion", 6, o);
+        ST_CHECK(pq_place(&fs, f, &sf, 6, 0, true, &o2) && o2 == 6, "end at an insertion", 6, o2);
+        if (o2 < o)
+            o2 = o;
+        ST_CHECK(o2 >= o, "extent [pre, pre) clamped", 6, o2);
+        ST_CHECK(pq_place(&fs, f, &sf, 6, 2, false, &o) && o == 9, "range at an insertion", 6, o);
+        pq_unplace(&fs, f, &sf, 6, 0, false, &o, &touch);
+        ST_CHECK(touch, "touch at pre", 6, touch);
+        pq_unplace(&fs, f, &sf, 9, 0, false, &o, &touch);
+        ST_CHECK(touch, "touch at new_end", 9, touch);
+        pq_unplace(&fs, f, &sf, 5, 0, false, &o, &touch);
+        ST_CHECK(!touch, "touch at pre - 1", 5, touch);
+        pq_unplace(&fs, f, &sf, 10, 0, false, &o, &touch);
+        ST_CHECK(!touch, "touch at new_end + 1", 10, touch);
+        pq_free(&fs);
+
+        ST_ROW(1);                                   /* (6, 9, 6): deletion */
+        ST_CHECK(pq_place(&fs, f, &sf, 6, 0, false, &o) && o == 6, "point at a deletion", 6, o);
+        ST_CHECK(pq_unplace(&fs, f, &sf, 6, 0, false, &o, NULL) && o == 9,
+                 "unplaced at a deletion", 6, o);
+        pq_free(&fs);
+
+        ST_ROW(6);                                   /* identical */
+        pq_unplace(&fs, f, &sf, 3, 0, false, &o, &touch);
+        ST_CHECK(!touch, "touch in identical texts", 3, touch);
+        pq_free(&fs);
+
+        /* (f) two buffers of one path, named alternately */
+        {
+            SrcFile s2;
+            memset(&s2, 0, sizeof s2);
+            s2.buf = "ab cd ZZZZ ef";
+            s2.size = strlen(s2.buf);
+            ST_ROW(0);
+            ST_CHECK(pq_place(&fs, f, &sf, 7, 0, false, &o) && o == 10, "first buffer", 7, o);
+            ST_CHECK(pq_place(&fs, f, &s2, 11, 0, false, &o) && o == 9, "second buffer", 11, o);
+            ST_CHECK(pq_place(&fs, f, &sf, 7, 0, false, &o) && o == 10, "first again", 7, o);
+            ST_CHECK(pq_place(&fs, f, &s2, 12, 0, false, &o) && o == 10, "second again", 12, o);
+            pq_free(&fs);
+        }
+
+        /* (c) no client text */
+        stub_text = NULL;
+        pq_init(&fs, NULL, stub_doc, ENC_UTF8);
+        f = pq_file(&fs, nofile);
+        ST_CHECK(!pq_place(&fs, f, &sf, 1, 0, false, &o), "place with no client text", 1, o);
+        ST_CHECK(!pq_unplace(&fs, f, &sf, 1, 0, false, &o, NULL), "unplace with no client text",
+                 1, o);
+        pq_free(&fs);
+
+        /* (d) an open document with no disk file */
+        stub_text = "abc";
+        pq_init(&fs, NULL, stub_doc, ENC_UTF8);
+        f = pq_file(&fs, nofile);
+        ST_CHECK(pq_unplace(&fs, f, NULL, 1, 1, false, &o, NULL) && o == 1, "to no disk", 1, o);
+        ST_CHECK(!pq_place(&fs, f, NULL, 1, 1, false, &o), "from no disk", 1, o);
+        pq_free(&fs);
+#undef ST_ROW
+#undef ST_CHECK
+    }
+
+    /* (e) the disk's hash only, open or not */
+    if ((fd = mkstemp(tmp)) < 0 || write(fd, "int a;\n", 7) != 7) {
+        fprintf(stderr, "pqmap: cannot write %s\n", tmp);
+        return 1;
+    }
+    close(fd);
+    for (r = 0; r < 2; r++) {
+        uint64_t hd = cindex_hash("int a;\n", 7), ho = cindex_hash("int b;\n", 7);
+        stub_text = r ? "int b;\n" : NULL;
+        pq_init(&fs, NULL, stub_doc, ENC_UTF8);
+        f = pq_file(&fs, tmp);
+        ok = pq_disk_is(&fs, f, hd) && !fs.hint && !pq_disk_is(&fs, f, ho) && fs.hint;
+        ok = ok && pq_place(&fs, f, NULL, 0, 3, false, &o) && o == 0;
+        pq_free(&fs);
+        if (!ok) {
+            unlink(tmp);
+            return st_fail(r ? "disk hash, open" : "disk hash", "int a;", stub_text ? stub_text : "",
+                           0, ok);
+        }
+    }
+    unlink(tmp);
+    return 0;
 }

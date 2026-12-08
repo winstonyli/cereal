@@ -21,11 +21,20 @@ typedef struct PqFile {
     uint64_t curhash;
     bool open;                   /* cur may differ from the disk's: a snapshot's or
                                   * an open document's text */
-    bool loaded, hashed, disk_loaded, fwd_done, rev_done, lines_built;
-    char *disk;                  /* open: the disk's text, when it is needed */
-    size_t disklen;
-    uint64_t diskhash;
-    CIdxEdit fwd, rev;           /* disk to cur, and back */
+    bool loaded, hashed, lines_built;
+    struct {                     /* the disk's text, read when first needed (open
+                                  * only: else it is cur), and its edit to cur */
+        const char *text;
+        char *own;
+        size_t len;
+        uint64_t hash;
+        CIdxEdit edit;
+        bool tried, edit_done;
+    } disk;
+    struct {                     /* the last snapshot buffer named, and its edit to cur */
+        const SrcFile *sf;
+        CIdxEdit edit;
+    } snap;
     LineTable lines;             /* of cur */
 } PqFile;
 
@@ -52,13 +61,30 @@ void pq_init(PqFiles *fs, SrcMgr *sm, WsDocText doc_text, PosEncoding enc);
 void pq_free(PqFiles *fs);          /* also asks for a sweep if fs->hint, and logs a cut answer */
 PqFile *pq_file(PqFiles *fs, const char *path);
 
-/* Where something the records say about f is in the client's text.  off, len
- * are in the text the record was built from (fhash is its hash); false: that
- * text is gone, or the edit touched it (and the sweep is hinted). */
-bool pq_place(PqFiles *fs, PqFile *f, uint64_t fhash, uint32_t off, uint32_t len,
-              uint32_t *out);
-/* The reverse: the place in the disk's text of what is at off, len in the
- * client's, for keys anchored in it; false: inside the damage. */
+/* Places move between the client's text of f and a source: a snapshot's buffer
+ * of f (from, to), or the disk's text (NULL), through the one edit between them
+ * (docs/CLIENT_TEXT_DESIGN.md 3).  A range [off, off + len) maps iff it is clear
+ * of the edited span; a point (len 0) unless strictly inside it.  At a pure
+ * insertion a point moves past the inserted text, unless end (an extent's end
+ * point, which stays before).  False: f has no client text, the source has none
+ * (no disk file), or the place is inside the span (*out is then its start).
+ * An extent is two calls, the second with end; the caller clamps end >= start. */
+bool pq_place(PqFiles *fs, PqFile *f, const SrcFile *from, uint32_t off, uint32_t len,
+              bool end, uint32_t *out);
+/* The reverse, from the client's text to a source.  To the disk with no disk text
+ * it is the identity.  *touch (may be NULL): the texts differ and off lies in the
+ * span or at either end of it, in the client's text. */
+bool pq_unplace(PqFiles *fs, PqFile *f, const SrcFile *to, uint32_t off, uint32_t len,
+                bool end, uint32_t *out, bool *touch);
+/* Whether a record whose text hashes to fhash was built from f's disk text, as
+ * records are: then its places go through pq_place from NULL.  False hints the
+ * sweep (the record is stale). */
+bool pq_disk_is(PqFiles *fs, PqFile *f, uint64_t fhash);
+/* The hash of f's client text; false: it has none. */
+bool pq_hash(PqFiles *fs, PqFile *f, uint64_t *out);
+/* The LSP line and character (the client's encoding) of off in f's client text;
+ * 0, 0 if it has none. */
+void pq_linecol(PqFiles *fs, PqFile *f, size_t off, uint32_t *line, uint32_t *ch);
 
 /* LSP positions, ranges and locations in the client's text of f. */
 void pq_range(JsonWriter *w, PqFiles *fs, PqFile *f, size_t off, size_t len);
@@ -148,5 +174,7 @@ typedef VEC(PqCall) PqCalls;
 void pq_calls(PqFiles *fs, ProjIndex *pi, const CIdxKey *k, bool incoming, PqCalls *out);
 /* Fills sym.f and its places from the project's declarations of sym.key. */
 void pq_sym(PqFiles *fs, ProjIndex *pi, PqSym *sym);
+
+int pq_selftest(void);   /* `cereal selftest pqmap`: placing and unplacing between texts */
 
 #endif

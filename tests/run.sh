@@ -1080,7 +1080,7 @@ proj_scs="restart invalidate cancel fault memory readers progress paths wsym tak
 j_proj() { run_check "proj_test $1" python3 -P "$ROOT/tests/proj_test.py" "$CEREAL" "$1"; }
 # 23. unit self-tests (hidden `selftest` subcommand), long chains and the --prove block, one job (they share rep)
 j_selftest() {
-for t in bdd pcq diag punct intarith fparith idxset srcmgr; do   # the table in src/main.c, less prove (needs z3, below)
+for t in bdd pcq diag punct intarith fparith idxset srcmgr pqmap; do   # the table in src/main.c, less prove (needs z3, below)
     if "$CEREAL" selftest $t </dev/null; then ok; else bad "selftest $t"; fi
 done
 # long chains (a4): plain check is linear in a chain's length.  Quadratic walks made a one-line 16000-term else-if

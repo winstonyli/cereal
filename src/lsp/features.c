@@ -243,24 +243,22 @@ static void goto_entity(Req *r, JsonWriter *w, CIdxQuery q)
     int k;
     json_begin_array(w);
     if (nd) {
-        PqFiles fs;
+        PqFiles *fs = r->pq;
         PqLocs v = {0};
         int role = q == CIQ_DEF ? CIX_DEF : CIX_DECL;
-        pq_init(&fs, sm, r->doc_text, r->enc);
         for (i = 0; i < nd; i++) {
             size_t before = v.len;
             CIdxKey key;
             if (r->pi && c_external(r->cidx, decls[i]) && !c_has_role(r->cidx, decls[i], role) &&
-                pq_key(&fs, r->cidx, decls[i], &key))
-                pq_entries(&fs, r->pi, &key, role == CIX_DEF ? PQ_DEF : PQ_DECL, &v, NULL);
+                pq_key(fs, r->cidx, decls[i], &key))
+                pq_entries(fs, r->pi, &key, role == CIX_DEF ? PQ_DEF : PQ_DECL, &v, NULL);
             if (v.len == before)
                 keep[nk++] = decls[i];
         }
-        c_collect(r, &fs, keep, nk, q, &v);
+        c_collect(r, fs, keep, nk, q, &v);
         pq_locs_sort(&v);
-        pq_locs_write(w, &fs, &v);
+        pq_locs_write(w, fs, &v);
         vec_free(&v);
-        pq_free(&fs);
     } else if (t.kind == TGT_MACRO) {
         for (k = 0; k < t.nmacros; k++)
             if (real_loc(sm, t.macros[k]->name_loc))
@@ -299,17 +297,15 @@ void lsp_type_definition(Req *r, JsonWriter *w)
     IdxTarget t = index_resolve(&r->snap->ix, at);
     uint32_t decls[16], types[16];
     size_t nd = c_decls_at(r, &t, at, decls, 16);
-    PqFiles fs;
+    PqFiles *fs = r->pq;
     PqLocs v = {0};
-    pq_init(&fs, &r->snap->tu.sm, r->doc_text, r->enc);
     json_begin_array(w);
     if (nd && (nd = cindex_types(r->cidx, decls, nd, types))) {
-        c_collect(r, &fs, types, nd, CIQ_DEF, &v);
-        pq_locs_write(w, &fs, &v);
+        c_collect(r, fs, types, nd, CIQ_DEF, &v);
+        pq_locs_write(w, fs, &v);
     }
     json_end_array(w);
     vec_free(&v);
-    pq_free(&fs);
 }
 
 /* documentHighlight (only the request's file): the macro index's uses of a
@@ -350,12 +346,11 @@ void lsp_references(Req *r, JsonWriter *w)
     uint32_t decls[16];
     size_t nd = c_decls_at(r, &t, at, decls, 16);
     bool decl = json_bool_of(json_path(r->params, "context.includeDeclaration"), true);
-    PqFiles fs;
+    PqFiles *fs = r->pq;
     PqLocs v = {0};
-    pq_init(&fs, &r->snap->tu.sm, r->doc_text, r->enc);
     if (nd) {
-        c_collect(r, &fs, decls, nd, decl ? CIQ_REFS : CIQ_USES, &v);
-        c_project(r, &fs, decls, nd, decl ? PQ_REF | PQ_DECL | PQ_DEF : PQ_REF, &v);
+        c_collect(r, fs, decls, nd, decl ? CIQ_REFS : CIQ_USES, &v);
+        c_project(r, fs, decls, nd, decl ? PQ_REF | PQ_DECL | PQ_DEF : PQ_REF, &v);
         pq_locs_sort(&v);
     } else if (t.kind == TGT_MACRO || t.kind == TGT_PARAM) {
         IdxRef *refs;
@@ -366,15 +361,14 @@ void lsp_references(Req *r, JsonWriter *w)
             SrcFile *f = real_loc(&r->snap->tu.sm, b) ? srcmgr_file_of(&r->snap->tu.sm, b)
                                                        : NULL;
             if (f && !(i < ndef && !decl))
-                vec_push(&v, ((PqLoc){pq_file(&fs, f->path), (uint32_t)(b - f->base),
+                vec_push(&v, ((PqLoc){pq_file(fs, f->path), (uint32_t)(b - f->base),
                                       refs[i].len, 0}));
         }
     }
     json_begin_array(w);
-    pq_locs_write(w, &fs, &v);
+    pq_locs_write(w, fs, &v);
     json_end_array(w);
     vec_free(&v);
-    pq_free(&fs);
 }
 
 /* A decl of a carried index whose declaration was edited (B3_DESIGN.md 12.7):
@@ -1225,7 +1219,9 @@ void lsp_workspace_symbols(const WsUnit *us, size_t n, const char *const *docs,
     for (i = 0; i < v.len && shown < WS_LIMIT; i++) {
         const WsCand *c = &v.data[i];
         uint32_t off = c->off;
-        if (!c->snap && !pq_place(&files, pq_file(&files, c->path), c->fhash, c->off, c->len, &off))
+        PqFile *pf = c->snap ? NULL : pq_file(&files, c->path);
+        if (pf && !(pq_disk_is(&files, pf, c->fhash) &&
+                    pq_place(&files, pf, NULL, c->off, c->len, false, &off)))
             continue;                  /* the project's text is not the file's */
         if (ws_seen(sent, c, off))
             continue;
@@ -1639,7 +1635,7 @@ static const char *c_rename_at(Req *r, SrcLoc at, SrcLoc *b, SrcLoc *e, uint32_t
 /* ---- the edits of a rename across units (B5d, 11.5) ---- */
 
 typedef struct RenPlan {
-    PqFiles fs;
+    PqFiles *fs;                 /* the run's (borrowed) */
     PqLocs locs;                 /* sorted: the places to edit */
     VEC(CRenFile) files;         /* one per file, in path order */
     VEC(PqFile *) pf;
@@ -1656,7 +1652,6 @@ static void ren_plan_free(RenPlan *p)
     vec_free(&p->pf);
     vec_free(&p->locs);
     project_scope_free(&p->sc);
-    pq_free(&p->fs);
 }
 
 /* Groups the sorted places by file. */
@@ -1693,36 +1688,36 @@ static const char *rename_plan(Req *r, RenPlan *p, uint32_t d, bool keyed, const
     const char **paths;
     bool found;
     memset(p, 0, sizeof *p);
-    pq_init(&p->fs, &r->snap->tu.sm, r->doc_text, r->enc);
+    p->fs = r->pq;
     p->len = (uint32_t)strlen(old);
-    c_collect(r, &p->fs, &d, 1, CIQ_REFS, &p->locs);
+    c_collect(r, p->fs, &d, 1, CIQ_REFS, &p->locs);
     if (!keyed) {                          /* a local: the unit's own events are all of it */
         pq_locs_sort(&p->locs);
         ren_plan_group(p);
         return NULL;
     }
-    if (!pq_key(&p->fs, ix, d, &key))
+    if (!pq_key(p->fs, ix, d, &key))
         return arena_printf(r->arena, "the declaration of '%s' has unsaved edits that the "
                             "project index cannot place; save the file and retry", old);
     memset(&blk, 0, sizeof blk);
-    pq_entries(&p->fs, r->pi, &key, PQ_REF | PQ_DECL | PQ_DEF, &p->locs, &blk);
-    if (p->fs.truncated)                   /* the list must be whole */
+    pq_entries(p->fs, r->pi, &key, PQ_REF | PQ_DECL | PQ_DEF, &p->locs, &blk);
+    if (p->fs->truncated)                  /* the list must be whole */
         return arena_printf(r->arena, "'%s' has more than %u uses and declarations in the "
                             "project; a rename of that size is not attempted", old,
                             PQ_MAX_ENTRIES);
     if (blk.why) {                         /* R4, R7: one rule for every record */
-        pq_where(&p->fs, blk.f, blk.off, at, sizeof at);
+        pq_where(p->fs, blk.f, blk.off, at, sizeof at);
         return arena_printf(r->arena, "'%s' at %s is %s; renaming would change the macro",
                             old, at, blk.why);
     }
-    if (pq_ambiguous(&p->fs, r->pi, &key, &blk)) {     /* R1 */
-        pq_where(&p->fs, blk.f, blk.off, at, sizeof at);
+    if (pq_ambiguous(p->fs, r->pi, &key, &blk)) {     /* R1 */
+        pq_where(p->fs, blk.f, blk.off, at, sizeof at);
         return arena_printf(r->arena, "the name at %s is another entity where the file is "
                             "read with other macros; renaming one would rename the other",
                             at);
     }
     if (blk.ndropped) {                    /* R3 */
-        pq_where(&p->fs, blk.df, blk.doff, at, sizeof at);
+        pq_where(p->fs, blk.df, blk.doff, at, sizeof at);
         return arena_printf(r->arena, "the index has a use of '%s' at %s that the edits to "
                             "that file moved or changed; save it and wait for the index", old, at);
     }
@@ -1863,7 +1858,7 @@ static bool project_rename(Req *r, JsonWriter *w, uint32_t d, bool keyed, const 
      * would be for the old one */
     ver = NEW_ARRAY(r->arena, long long, p.files.len + 1);
     for (i = 0; i < p.files.len; i++)
-        if (!pq_current(&p.fs, p.pf.data[i], &ver[i])) {
+        if (!pq_current(p.fs, p.pf.data[i], &ver[i])) {
             *err = "the document changed during the rename";
             r->modified = true;
             free(why);
@@ -1874,7 +1869,7 @@ static bool project_rename(Req *r, JsonWriter *w, uint32_t d, bool keyed, const 
         free(why);
         goto out;
     }
-    rename_write(r, w, &p.fs, p.files.data, p.pf.data, ver, p.files.len, p.len, name);
+    rename_write(r, w, p.fs, p.files.data, p.pf.data, ver, p.files.len, p.len, name);
     ok = true;
 out:
     if (paused)
@@ -2162,7 +2157,7 @@ void lsp_prepare_call_hierarchy(Req *r, JsonWriter *w)
     uint32_t ds[8];
     size_t nd = 0, k;
     int m;
-    PqFiles fs;
+    PqFiles *fs = r->pq;
     if (t.kind == TGT_MACRO && t.nmacros && !t.weak) {
         json_begin_array(w);
         for (m = 0; m < t.nmacros; m++)
@@ -2188,16 +2183,14 @@ void lsp_prepare_call_hierarchy(Req *r, JsonWriter *w)
         json_null(w);
         return;
     }
-    pq_init(&fs, &r->snap->tu.sm, r->doc_text, r->enc);
     json_begin_array(w);
     for (k = 0; k < nd; k++) {
         PqSym sym;
         if (c_item_decl(r->cidx, ds[k]) &&
-            c_sym(r, &fs, ds[k], cindex_site(r->cidx, ds[k]), &sym))
-            sym_item(r, &fs, w, &sym);
+            c_sym(r, fs, ds[k], cindex_site(r->cidx, ds[k]), &sym))
+            sym_item(r, fs, w, &sym);
     }
     json_end_array(w);
-    pq_free(&fs);
 }
 
 /* The item's file in this snapshot, NULL if it is not there. */
@@ -2404,19 +2397,17 @@ void lsp_calls(Req *r, JsonWriter *w, bool incoming)
     size_t n, i;
     uint32_t d;
     if (!m) {
-        PqFiles fs;
+        PqFiles *fs = r->pq;
         CIdxKey want;
         const char *hex = json_str_of(json_path(item, "data.key"), NULL);
         bool has;
-        pq_init(&fs, &r->snap->tu.sm, r->doc_text, r->enc);
-        has = hex && pq_key_parse(&fs, hex, &want);
-        if (c_item_resolve(r, &fs, has ? &want : NULL, &d))
-            c_calls(r, &fs, w, incoming, &d, NULL);
+        has = hex && pq_key_parse(fs, hex, &want);
+        if (c_item_resolve(r, fs, has ? &want : NULL, &d))
+            c_calls(r, fs, w, incoming, &d, NULL);
         else if (has && r->pi)
-            c_calls(r, &fs, w, incoming, NULL, &want);
+            c_calls(r, fs, w, incoming, NULL, &want);
         else
             json_null(w);
-        pq_free(&fs);
         return;
     }
     n = incoming ? index_callers(&r->snap->ix, &r->snap->graph, m, &calls)

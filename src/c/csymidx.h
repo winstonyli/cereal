@@ -227,6 +227,13 @@ void cindex_text_edit(const char *a, size_t na, const char *b, size_t nb,
 /* The map of an old position (a point between bytes) through the edit:
  * monotone; a position inside the span maps to its start. */
 uint32_t cindex_edit_map(const CIdxEdit *e, uint32_t x);
+/* Where [off, off + len) of the old text is in the new (docs/CLIENT_TEXT_DESIGN.md
+ * 3): a range maps iff it ends at or before pre or starts at or after old_end; a
+ * point (len 0) unless pre < off < old_end.  At a pure insertion a place at pre
+ * moves past the inserted text, unless end (an extent's end point stays before).
+ * False: *out = pre. */
+bool cindex_edit_place(const CIdxEdit *e, uint32_t off, uint32_t len, bool end,
+                       uint32_t *out);
 /* An index in the coordinates of sm_new's texts, made from `from` (whose
  * offsets are in sm_old's): the per-text arrays copied, offsets shifted past
  * each file's edit, events overlapping it dropped; decls and strings shared
