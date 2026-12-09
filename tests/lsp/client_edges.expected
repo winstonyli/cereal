@@ -34,6 +34,9 @@
 >> didOpen fixit/ce_a.c
 >> didOpen fixit/ce_f.c
 >> didOpen fixit/ce_l.c
+>> didOpen fixit/ce_r.c
+>> didOpen fixit/ce_rh.h
+>> didOpen fixit/ce_d.c
 >> (idle)
 ## long names (cindex_ev_len): the last declaration's name is 300 characters; no edit pending; documentSymbol lists it with the full-length selectionRange
 >> textDocument/documentSymbol
@@ -210,6 +213,142 @@ null
 []
 >> cereal/holdChecks
 null
+>> (idle)
+>> cereal/indexWait
+null
+>> cereal/holdChecks
+null
+## renames held (deferred) with no edit pending, then ce_rh.h and ce_r.c edited before they run: r_one's plan reads ce_r.c in the request's text, the snapshot's, so only the version check refuses it ("during the rename"); r_h's plan also has ce_rh.h, whose client text is not the snapshot's, so the plan refuses it ("not built yet", plan_texts)
+>> textDocument/rename
+>> textDocument/rename
+>> textDocument/didChange
+>> textDocument/didChange
+>> textDocument/didChange
+## a range ending where the client deleted text (aa, removed before bb): the range's end reads at the deletion's start in the snapshot (the end flag), so bb, which starts where the deleted text ended, is outside it
+>> textDocument/semanticTokens/range
+{
+ "data": [
+  0,
+  4,
+  1,
+  3,
+  1
+ ]
+}
+## a pure insertion right after the closing brace of r_add: its full range ends at the brace (the end flag), not past the inserted text; r_one moves down two lines, in workspace/symbol too
+>> textDocument/documentSymbol
+[
+ {
+  "detail": "func r_add: int(int, int) defined",
+  "kind": 12,
+  "name": "r_add",
+  "range": {
+   "end": {
+    "character": 41,
+    "line": 0
+   },
+   "start": {
+    "character": 0,
+    "line": 0
+   }
+  },
+  "selectionRange": {
+   "end": {
+    "character": 9,
+    "line": 0
+   },
+   "start": {
+    "character": 4,
+    "line": 0
+   }
+  }
+ },
+ {
+  "detail": "func r_one: int(void) defined",
+  "kind": 12,
+  "name": "r_one",
+  "range": {
+   "end": {
+    "character": 29,
+    "line": 2
+   },
+   "start": {
+    "character": 0,
+    "line": 2
+   }
+  },
+  "selectionRange": {
+   "end": {
+    "character": 9,
+    "line": 2
+   },
+   "start": {
+    "character": 4,
+    "line": 2
+   }
+  }
+ },
+ {
+  "detail": "func r_h: int(void) defined",
+  "kind": 12,
+  "name": "r_h",
+  "range": {
+   "end": {
+    "character": 27,
+    "line": 4
+   },
+   "start": {
+    "character": 0,
+    "line": 4
+   }
+  },
+  "selectionRange": {
+   "end": {
+    "character": 7,
+    "line": 4
+   },
+   "start": {
+    "character": 4,
+    "line": 4
+   }
+  }
+ }
+]
+>> workspace/symbol
+[
+ {
+  "containerName": "",
+  "kind": 12,
+  "location": {
+   "range": {
+    "end": {
+     "character": 9,
+     "line": 2
+    },
+    "start": {
+     "character": 4,
+     "line": 2
+    }
+   },
+   "uri": "file://$ROOT/fixit/ce_r.c"
+  },
+  "name": "r_one"
+ }
+]
+>> cereal/holdChecks
+null
+{
+ "error": {
+  "code": -32801,
+  "message": "the document changed during the rename"
+ }
+}
+{
+ "error": {
+  "code": -32801,
+  "message": "the document changed; its edit is not built yet"
+ }
+}
 >> (idle)
 >> shutdown
 null

@@ -734,7 +734,11 @@ refused, a retyped misspelling's fix dropped, the macro rename refused),
 `client_edges` (builds held: a hover at the end of a retyped name refused
 and one past it answered; an include fix whose insertion lies in the edit
 dropped while its diagnostic stays; a 300-character name's full
-selectionRange), `fixit_nolit` (no `codeActionProvider` without literal support)
+selectionRange; project index on, held renames run in the request's text
+and refused by the version check, or by the plan when an included header's
+text moved; a full range ending at an insertion point stays put; a
+workspace/symbol answer placed below an edit; a token range ending at a
+deletion leaves out the token just past it), `fixit_nolit` (no `codeActionProvider` without literal support)
 and `fixall_async` (checks held: a fix-all is not answered, a hover and a
 quick fix are, the fix-all follows the release; steps `defer`, `await`,
 `unanswered`).
