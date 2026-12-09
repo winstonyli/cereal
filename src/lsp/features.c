@@ -3052,6 +3052,7 @@ void lsp_inlay_hints(Req *r, JsonWriter *w)
     HintArgs args = {0};
     int fi = c_file(r);
     uint32_t k, s;
+    PqFile *pf = pq_file(r->pq, r->file->path);
     (void)req_pos_in(r, r->file->path, json_get(rg, "start"), false, &lo);   /* touch: decision 2 */
     (void)req_pos_in(r, r->file->path, json_get(rg, "end"), true, &hi);
     json_begin_array(w);
@@ -3066,7 +3067,6 @@ void lsp_inlay_hints(Req *r, JsonWriter *w)
         const CIdxEvent *ce = &cx->ev[k];
         const HintFn *f;
         size_t i;
-        PqFile *pf = pq_file(r->pq, r->file->path);
         if (!(ce->flags & CIX_CALL) ||
             (ce->flags & (CIX_MACRO_BODY | CIX_AT_EXPANSION | CIX_SYSTEM)) ||
             !call_args(buf, r->file->size, ce->off + ce->len, &args))
