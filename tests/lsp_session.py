@@ -147,7 +147,8 @@ def main():
             path = os.path.join(ROOT, st["write"])
             with open(path, "w") as f:
                 f.write(st["text"])
-            written.append(path)
+            if path not in written:      # a file may be rewritten mid-session
+                written.append(path)
             continue
         if "note" in st:
             out.append("## " + st["note"])

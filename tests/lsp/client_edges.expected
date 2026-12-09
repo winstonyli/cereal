@@ -37,8 +37,28 @@
 >> didOpen fixit/ce_r.c
 >> didOpen fixit/ce_rh.h
 >> didOpen fixit/ce_d.c
+>> didOpen fixit/ce_m.c
 >> (idle)
+## a range's end is exclusive (LSP): with no edit pending, aa, which starts at the end, is outside it, as after the deletion below
+>> textDocument/semanticTokens/range
+{
+ "data": [
+  0,
+  4,
+  1,
+  3,
+  1
+ ]
+}
 ## long names (cindex_ev_len): the last declaration's name is 300 characters; no edit pending; documentSymbol lists it with the full-length selectionRange
+## a refusal's place in the client's text (cindex_rename_plan's place callback): the header ce_mh.h, not open, gains a line on disk unannounced; r_m's spelling in GET's body, 1:13 in the snapshot, is 2:13 in the text the client sees
+>> textDocument/rename
+{
+ "error": {
+  "code": -32803,
+  "message": "'r_m' at $ROOT/fixit/ce_mh.h:2:13 is spelled in a #define body; renaming would change the macro"
+ }
+}
 >> textDocument/documentSymbol
 [
  {

@@ -452,6 +452,13 @@ static bool differs(Cmp *c, StrBuf *why)
     return false;
 }
 
+/* cindex_rename_plan's places, in the unit's text (ctx: its SrcMgr). */
+static const char *unit_place(void *sm, const char *path, uint32_t off, char *buf,
+                              size_t bufsz)
+{
+    return cindex_place(sm, path, off, buf, bufsz);
+}
+
 /* Plans the edits from the unit's own index: every use of the name at
  * q->path, q->off, in the main file (the others need the project). */
 static bool plan_unit(CRename *q, Run *a, StrBuf *why)
@@ -466,8 +473,8 @@ static bool plan_unit(CRename *q, Run *a, StrBuf *why)
         sb_puts(why, "the unit could not be checked");
         return false;
     }
-    if ((err = cindex_rename_plan(a->ix, &a->tu.sm, q->path, q->off, mf->path,
-                                  false, &ev, &n, msg, sizeof msg)) != NULL) {
+    if ((err = cindex_rename_plan(a->ix, unit_place, &a->tu.sm, q->path, q->off,
+                                  mf->path, false, &ev, &n, msg, sizeof msg)) != NULL) {
         sb_puts(why, err);
         return false;
     }

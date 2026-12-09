@@ -1347,7 +1347,8 @@ static int stok_cmp(const void *a, const void *b)
 
 
 /* The encoded tokens (LSP's 5 integers each, relative to the previous
- * token) of the refs, parameters and definitions in [b, e]. */
+ * token) of the refs, parameters and definitions starting in [b, e) (an LSP
+ * range excludes its end). */
 static void semantic_data(Req *r, SrcLoc b, SrcLoc e, U32Vec *out)
 {
     Index *ix = &r->snap->ix;
@@ -1358,12 +1359,12 @@ static void semantic_data(Req *r, SrcLoc b, SrcLoc e, U32Vec *out)
     uint32_t pl = 0, pc = 0;
     IdxRef *refs;
     int fi;
-#define IN_R(l) ((l) >= b && (l) <= e)
-    nrefs = index_range_refs(ix, b, e, &refs);
+#define IN_R(l) ((l) >= b && (l) < e)
+    nrefs = index_range_refs(ix, b, e, &refs);       /* [b, e]: one past ours */
     for (i = 0; i < nrefs; i++) {
         IdxRef *ref = &refs[i];
         STok s = {0};
-        if (!ref->len)
+        if (!ref->len || ref->loc >= e)
             continue;
         s.loc = ref->loc;
         s.len = ref->len;
@@ -1410,7 +1411,7 @@ static void semantic_data(Req *r, SrcLoc b, SrcLoc e, U32Vec *out)
         uint32_t k = cindex_lower(cx, (uint32_t)fi,
                                   b > r->file->base ? b - r->file->base : 0);
         for (; k < cx->nev && cx->ev[k].file == (uint32_t)fi &&
-               r->file->base + cx->ev[k].off <= e; k++) {
+               r->file->base + cx->ev[k].off < e; k++) {
             const CIdxEvent *ce = &cx->ev[k];
             const CIdxDecl *x = &cx->decls[ce->decl];
             STok s = {0};
@@ -1731,6 +1732,21 @@ static const char *rename_blocker(Req *r, const IdxTarget *t, IdxRef *refs,
  * entity; *keyed: it has a key in the project's records (c_keyed), whose uses
  * may lie in other units and which the project's records plan; else (a local,
  * a parameter, a label) the unit's own events are all of it. */
+/* cindex_rename_plan's places, in the client's text (ctx: the Req); a place
+ * inside the edited span reads at the edit's start (cindex_edit_place). */
+static const char *client_place(void *ctx, const char *path, uint32_t off, char *buf,
+                                size_t bufsz)
+{
+    Req *r = ctx;
+    const SrcFile *sf = cindex_srcfile(&r->snap->tu.sm, path);
+    PqFile *f = pq_file(r->pq, sf ? sf->path : path);
+    uint32_t at = off;
+    if (sf)
+        pq_place(r->pq, f, sf, off, 0, false, &at);
+    pq_where(r->pq, f, at, buf, bufsz);
+    return buf;
+}
+
 static const char *c_rename_at(Req *r, SrcLoc at, SrcLoc *b, SrcLoc *e, uint32_t *d,
                                bool *keyed)
 {
@@ -1742,7 +1758,7 @@ static const char *c_rename_at(Req *r, SrcLoc at, SrcLoc *b, SrcLoc *e, uint32_t
     const CIdxEvent *x;
     if (!r->c_fresh || !mf)
         return "the C symbol index is not ready; retry";
-    err = cindex_rename_plan(r->cidx, &r->snap->tu.sm, r->file->path,
+    err = cindex_rename_plan(r->cidx, client_place, r, r->file->path,
                              at - r->file->base, mf->path, r->pi != NULL, &ev, &n,
                              msg, sizeof msg);
     free(ev);

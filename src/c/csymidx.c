@@ -1566,9 +1566,10 @@ const char *cindex_place(SrcMgr *sm, const char *path, uint32_t off, char *buf,
     return buf;
 }
 
-const char *cindex_rename_plan(const CIndex *ix, SrcMgr *sm, const char *path,
-                               uint32_t off, const char *main, bool project,
-                               uint32_t **ev, size_t *n, char *msg, size_t msgsz)
+const char *cindex_rename_plan(const CIndex *ix, CIdxPlaceFn *place, void *pctx,
+                               const char *path, uint32_t off, const char *main,
+                               bool project, uint32_t **ev, size_t *n, char *msg,
+                               size_t msgsz)
 {
     uint32_t decls[2], d, j;
     int mf = cindex_file(ix, main);
@@ -1600,14 +1601,14 @@ const char *cindex_rename_plan(const CIndex *ix, SrcMgr *sm, const char *path,
         if (cindex_rename_blocker(e->flags)) {
             snprintf(msg, msgsz, "'%s' at %s is %s; renaming would change the "
                      "macro", cindex_name(ix, d),
-                     cindex_place(sm, p, e->off, at, sizeof at),
+                     place(pctx, p, e->off, at, sizeof at),
                      cindex_rename_blocker(e->flags));
             return msg;
         }
         if ((int)e->file != mf && !project) {
             snprintf(msg, msgsz, "'%s' is declared or used in %s, which other "
                      "units may include; renaming it needs the project index",
-                     cindex_name(ix, d), cindex_place(sm, p, e->off, at, sizeof at));
+                     cindex_name(ix, d), place(pctx, p, e->off, at, sizeof at));
             return msg;
         }
     }

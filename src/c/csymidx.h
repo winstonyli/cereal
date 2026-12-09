@@ -188,15 +188,21 @@ static inline const char *cindex_rename_blocker(unsigned flags)
            : flags & CIX_AT_EXPANSION ? "formed by ## or a macro"
                                       : NULL;
 }
+/* "FILE:LINE:COL" of offset off (in the index's text) of path, into buf, as
+ * the caller's reader counts them: the CLI in the unit's text (cindex_place),
+ * the server in the client's (docs/CLIENT_TEXT_DESIGN.md).  Returns buf. */
+typedef const char *CIdxPlaceFn(void *ctx, const char *path, uint32_t off, char *buf,
+                                size_t bufsz);
 /* Rename (B2_DESIGN.md, phase 4 addendum A3.2-A3.5): the events to edit to
  * rename the C entity named at offset off of path, one per place in offset
- * order (*ev malloc'd); NULL, or why not (a message in msg).  sm: for the
- * places in messages.  Without project they lie in the unit's main file
+ * order (*ev malloc'd); NULL, or why not (a message in msg).  place(pctx, ...):
+ * the places in messages.  Without project they lie in the unit's main file
  * (a use elsewhere is refused: other units may include it); with it they may
  * lie in any file. */
-const char *cindex_rename_plan(const CIndex *ix, SrcMgr *sm, const char *path,
-                               uint32_t off, const char *main, bool project,
-                               uint32_t **ev, size_t *n, char *msg, size_t msgsz);
+const char *cindex_rename_plan(const CIndex *ix, CIdxPlaceFn *place, void *pctx,
+                               const char *path, uint32_t off, const char *main,
+                               bool project, uint32_t **ev, size_t *n, char *msg,
+                               size_t msgsz);
 /* [A-Za-z_][A-Za-z0-9_]* */
 bool cindex_is_identifier(const char *s);
 /* A byte that can continue an identifier ($ and UTF-8 included). */
