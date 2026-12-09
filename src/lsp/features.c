@@ -1271,7 +1271,7 @@ void lsp_workspace_symbols(const WsUnit *us, size_t n, const char *const *docs,
     PqFiles files;
     WsSent sent[WS_SENT_SLOTS] = {{0}};
     size_t i, shown = 0;
-    pq_init(&files, NULL, doc_text, enc);
+    pq_init(&files, doc_text, enc, NULL, NULL, 0);
     for (i = 0; i < n; i++)
         ws_unit(&us[i], i, query, &open, &v);
     if (pi) {                    /* held to the end: the names are in its mappings */
@@ -1643,6 +1643,42 @@ void lsp_folding(Req *r, JsonWriter *w)
 
 /* ---- rename ------------------------------------------------------------------ */
 
+/* Whether the client's text of path is the text the snapshot has of it: what a
+ * rename reads in the snapshot (the macro index's uses, the open unit's events)
+ * is then the whole of the client's.  A file the snapshot lacks has no snapshot
+ * answer (pq_current guards its edit).  Else a differing text, or none, sets
+ * r->modified (docs/CLIENT_TEXT_DESIGN.md 6). */
+static bool text_is_snapshot(Req *r, const char *path)
+{
+    const SrcFile *sf = cindex_srcfile(&r->snap->tu.sm, path);
+    uint64_t h;
+    if (!sf)
+        return true;
+    if (pq_hash(r->pq, pq_file(r->pq, path), &h) && h == cindex_hash(sf->buf, sf->size))
+        return true;
+    r->modified = true;
+    return false;
+}
+
+static const char *const TEXT_MOVED = "the document changed; its edit is not built yet";
+
+/* The same for the files of a macro's uses; NULL, or why not. */
+static const char *refs_texts(Req *r, const IdxRef *refs, size_t n)
+{
+    SrcMgr *sm = &r->snap->tu.sm;
+    const SrcFile *last = NULL;
+    size_t i;
+    for (i = 0; i < n; i++) {
+        const SrcFile *f;
+        if (!real_loc(sm, refs[i].loc))
+            continue;
+        f = srcmgr_file_of(sm, refs[i].loc);
+        if (f != last && !text_is_snapshot(r, (last = f)->path))
+            return TEXT_MOVED;
+    }
+    return NULL;
+}
+
 /* Why the target cannot be renamed, or NULL. */
 static const char *rename_blocker(Req *r, const IdxTarget *t, IdxRef *refs,
                                   size_t n)
@@ -1754,6 +1790,16 @@ static void ren_plan_group(RenPlan *p)
     }
 }
 
+/* NULL, or why not: every file of the plan has the client's text in the snapshot. */
+static const char *plan_texts(Req *r, const RenPlan *p)
+{
+    size_t i;
+    for (i = 0; i < p->pf.len; i++)
+        if (!text_is_snapshot(r, p->pf.data[i]->path))
+            return TEXT_MOVED;
+    return NULL;
+}
+
 /* The places of the entity d: the open unit's events and the project's records
  * under its key, and why the project cannot rename it (R1, R3, R4, R7, then
  * R2 and R5 from the scheduler).  prepare: no wait for the scheduler beyond
@@ -1767,7 +1813,7 @@ static const char *rename_plan(Req *r, RenPlan *p, uint32_t d, bool keyed, const
     PqBlock blk;
     char at[600];
     size_t i;
-    const char **paths;
+    const char **paths, *why;
     bool found;
     memset(p, 0, sizeof *p);
     p->fs = r->pq;
@@ -1776,7 +1822,7 @@ static const char *rename_plan(Req *r, RenPlan *p, uint32_t d, bool keyed, const
     if (!keyed) {                          /* a local: the unit's own events are all of it */
         pq_locs_sort(&p->locs);
         ren_plan_group(p);
-        return NULL;
+        return plan_texts(r, p);
     }
     if (!pq_key(p->fs, ix, d, &r->snap->tu.sm, &key))
         return arena_printf(r->arena, "the declaration of '%s' has unsaved edits that the "
@@ -1819,6 +1865,8 @@ static const char *rename_plan(Req *r, RenPlan *p, uint32_t d, bool keyed, const
     }
     pq_locs_sort(&p->locs);
     ren_plan_group(p);
+    if ((why = plan_texts(r, p)) != NULL)
+        return why;
     paths = NEW_ARRAY(r->arena, const char *, p->files.len + 1);
     for (i = 0; i < p->files.len; i++)
         paths[i] = p->files.data[i].path;
@@ -1990,7 +2038,8 @@ bool lsp_prepare_rename(Req *r, JsonWriter *w, const char **err)
     } else {
         if (t.kind == TGT_MACRO || t.kind == TGT_PARAM)
             n = index_references(&r->snap->ix, &t, &refs);
-        if ((*err = rename_blocker(r, &t, refs, n)) != NULL)
+        if ((*err = rename_blocker(r, &t, refs, n)) != NULL ||
+            (*err = refs_texts(r, refs, n)) != NULL)
             return false;
         if (!e) {
             *err = "no name here";
@@ -2049,7 +2098,8 @@ bool lsp_rename(Req *r, JsonWriter *w, const char **err)
         return c_rename_edits(r, w, at, name, err);
     if (t.kind == TGT_MACRO || t.kind == TGT_PARAM)
         n = index_references(&r->snap->ix, &t, &refs);
-    if ((*err = rename_blocker(r, &t, refs, n)) != NULL)
+    if ((*err = rename_blocker(r, &t, refs, n)) != NULL ||
+        (*err = refs_texts(r, refs, n)) != NULL)
         return false;
     if (!cindex_is_identifier(name)) {
         *err = arena_printf(r->arena, "'%s' is not an identifier", name);

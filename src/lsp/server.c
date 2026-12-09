@@ -54,7 +54,6 @@ typedef struct Doc {
     char *text;
     size_t len;
     long long version;        /* -1: the last didOpen/didChange had none */
-    long long gen;            /* the build generation that first has this text */
     Unit *unit;
 } Doc;
 
@@ -1609,7 +1608,9 @@ static bool handle_request(const JsonValue *id, ReqKind k, CPolicy pol,
     StrBuf sb = {0};
     JsonWriter w;
     PqFiles fs;              /* the run's files (r.pq), from the snapshot on */
-    const char *err = NULL;
+    const char *err = NULL, *refuse_msg;
+    int refuse_code;
+    bool failed = false;     /* a rename or prepareRename refused (err says why) */
     double t0 = now_sec(), t1;
     arena_init(&a);
     path = uri ? uri_to_path(&a, uri) : NULL;
@@ -1636,17 +1637,6 @@ static bool handle_request(const JsonValue *id, ReqKind k, CPolicy pol,
         while (!S.stop && must_wait(u, pol, path, params))
             if (!cond_timedwait(&S.done, &S.m, &dl))
                 break;
-    }
-    /* the document has an edit the snapshot lacks: a position or range in
-     * the request is in text the snapshot never saw, and read against the
-     * old text it would name something else (docs/LSP.md "Waiting") */
-    if (u->snap && u->snap->gen < d->gen &&
-        (json_get(params, "position") || json_get(params, "range"))) {
-        mutex_unlock(&S.m);
-        arena_free(&a);
-        respond_error(id, -32801 /* ContentModified */,
-                      "the document changed; its edit is not built yet");
-        return false;
     }
     r.snap = snapshot_ref(u->snap);
     if (r.snap) {
@@ -1677,7 +1667,7 @@ static bool handle_request(const JsonValue *id, ReqKind k, CPolicy pol,
     r.pi = project_index();
     r.doc_text = ws_doc_text;
     r.file = index_find_file(&r.snap->ix, path);
-    pq_init(&fs, &r.snap->tu.sm, r.doc_text, r.enc);
+    pq_init(&fs, r.doc_text, r.enc, r.path, r.text, r.text_len);
     r.pq = &fs;
 
     begin_response(&w, &sb, id);
@@ -1704,17 +1694,7 @@ static bool handle_request(const JsonValue *id, ReqKind k, CPolicy pol,
         case R_FOLDING: lsp_folding(&r, &w); break;
         case R_PREP_RENAME:
         case R_RENAME:
-            if (!(k == R_RENAME ? lsp_rename : lsp_prepare_rename)(&r, &w,
-                                                                   &err)) {
-                sb.len = 0;
-                pq_free(&fs);
-                snapshot_release(r.snap);
-                cindex_free(cx);
-                respond_error(id, -32803 /* RequestFailed */, err);
-                arena_free(&a);
-                sb_free(&sb);
-                return false;
-            }
+            failed = !(k == R_RENAME ? lsp_rename : lsp_prepare_rename)(&r, &w, &err);
             break;
         case R_PREP_CALLS: lsp_prepare_call_hierarchy(&r, &w); break;
         case R_IN_CALLS: lsp_calls(&r, &w, true); break;
@@ -1725,6 +1705,14 @@ static bool handle_request(const JsonValue *id, ReqKind k, CPolicy pol,
         case R_CODE_ACTION: lsp_code_action(&r, &w); break;
         case R_HINTS: lsp_inlay_hints(&r, &w); break;
         }
+    }
+    /* a position the client's edit touches, or a text that moved under a rename: the
+     * answer is for another text (docs/LSP.md "Waiting"); a rename or prepareRename
+     * that fails says why */
+    if (failed || r.modified) {
+        refuse_code = r.modified ? -32801 /* ContentModified */ : -32803 /* RequestFailed */;
+        refuse_msg = err ? err : "the document changed at the position; its edit is not built yet";
+        goto refuse;
     }
     if (r.need_builder || r.need_worker) {
         /* the fix-all or the rename's checks are for the builder to compute,
@@ -1773,6 +1761,16 @@ static bool handle_request(const JsonValue *id, ReqKind k, CPolicy pol,
     cindex_free(cx);
     arena_free(&a);
     return false;
+refuse:
+    sb.len = 0;
+    sb_free(&sb);
+    pq_free(&fs);
+    lsp_cdiags_release(&r);
+    snapshot_release(r.snap);
+    cindex_free(cx);
+    respond_error(id, refuse_code, refuse_msg);
+    arena_free(&a);
+    return false;
 }
 
 /* Whether the document still has the text the request was made for. */
@@ -1811,7 +1809,7 @@ static void deferred_run(DeferredReq *d)
     r->on_builder = true;
     r->need_builder = false;
     r->need_worker = false;
-    pq_init(&fs, &r->snap->tu.sm, r->doc_text, r->enc);
+    pq_init(&fs, r->doc_text, r->enc, r->path, r->text, r->text_len);
     r->pq = &fs;
     begin_response(&w, &sb, d->id);
     json_key(&w, "result");
@@ -1920,7 +1918,6 @@ static void did_open(const JsonValue *params)
         d->version = json_int_of(json_get(td, "version"), -1);
         d->unit = unit_for(path);
         schedule(d->unit);
-        d->gen = d->unit->want;
         mutex_unlock(&S.m);
         project_doc(path, true);
     }
@@ -1960,7 +1957,6 @@ static void did_change(const JsonValue *params)
         d->version = json_int_of(json_path(params, "textDocument.version"),
                                  -1);
         schedule(d->unit);
-        d->gen = d->unit->want;
     }
     mutex_unlock(&S.m);
     project_edit();

@@ -8,10 +8,13 @@
 
 #include "project.h"
 
-void pq_init(PqFiles *fs, SrcMgr *sm, WsDocText doc_text, PosEncoding enc)
+void pq_init(PqFiles *fs, WsDocText doc_text, PosEncoding enc, const char *path,
+             const char *text, size_t len)
 {
     memset(fs, 0, sizeof *fs);
-    fs->sm = sm;
+    fs->path = path;
+    fs->text = text;
+    fs->len = len;
     fs->doc_text = doc_text;
     fs->enc = enc;
     fs->budget = PQ_MAX_ENTRIES;
@@ -82,18 +85,17 @@ PqFile *pq_file(PqFiles *fs, const char *path)
     return fs->last = f;
 }
 
-/* The text the client has: the request's snapshot's, an open document's, else
- * the disk's.  The first two may differ from the disk's (open). */
+/* The text the client has: the request's, an open document's, else the disk's.
+ * The first two may differ from the disk's (open). */
 static bool load(PqFiles *fs, PqFile *f)
 {
-    SrcFile *sf;
     size_t n;
     if (f->loaded)
         return f->cur != NULL;
     f->loaded = true;
-    if (fs->sm && (sf = cindex_srcfile(fs->sm, f->path)) != NULL) {
-        f->cur = sf->buf;
-        f->curlen = sf->size;
+    if (fs->path && !strcmp(fs->path, f->path)) {
+        f->cur = fs->text;
+        f->curlen = fs->len;
         f->open = true;
     } else if (fs->doc_text && (f->own = fs->doc_text(f->path, &n)) != NULL) {
         f->cur = f->own;
@@ -808,7 +810,7 @@ int pq_selftest(void)
         sf.buf = a;
         sf.size = na;
         stub_text = b;
-        pq_init(&fs, NULL, stub_doc, ENC_UTF8);
+        pq_init(&fs, stub_doc, ENC_UTF8, NULL, NULL, 0);
         f = pq_file(&fs, nofile);
         for (len = 0; len <= 2; len++)
             for (x = 0; x + len <= na; x++) {
@@ -830,7 +832,7 @@ int pq_selftest(void)
         memset(&sf, 0, sizeof sf);
 #define ST_ROW(k)                                                                         \
         (sf.buf = rows[k].a, sf.size = strlen(rows[k].a), stub_text = rows[k].b,           \
-         pq_init(&fs, NULL, stub_doc, ENC_UTF8), f = pq_file(&fs, nofile))
+         pq_init(&fs, stub_doc, ENC_UTF8, NULL, NULL, 0), f = pq_file(&fs, nofile))
 #define ST_CHECK(cond, what, x, got)                                                      \
         do {                                                                               \
             if (!(cond)) {                                                                 \
@@ -902,7 +904,7 @@ int pq_selftest(void)
 
         /* (c) no client text */
         stub_text = NULL;
-        pq_init(&fs, NULL, stub_doc, ENC_UTF8);
+        pq_init(&fs, stub_doc, ENC_UTF8, NULL, NULL, 0);
         f = pq_file(&fs, nofile);
         ST_CHECK(!pq_place(&fs, f, &sf, 1, 0, false, &o), "place with no client text", 1, o);
         ST_CHECK(!pq_unplace(&fs, f, &sf, 1, 0, false, &o, NULL), "unplace with no client text",
@@ -911,7 +913,7 @@ int pq_selftest(void)
 
         /* (d) an open document with no disk file */
         stub_text = "abc";
-        pq_init(&fs, NULL, stub_doc, ENC_UTF8);
+        pq_init(&fs, stub_doc, ENC_UTF8, NULL, NULL, 0);
         f = pq_file(&fs, nofile);
         ST_CHECK(pq_unplace(&fs, f, NULL, 1, 1, false, &o, NULL) && o == 1, "to no disk", 1, o);
         ST_CHECK(!pq_place(&fs, f, NULL, 1, 1, false, &o), "from no disk", 1, o);
@@ -929,7 +931,7 @@ int pq_selftest(void)
     for (r = 0; r < 2; r++) {
         uint64_t hd = cindex_hash("int a;\n", 7), ho = cindex_hash("int b;\n", 7);
         stub_text = r ? "int b;\n" : NULL;
-        pq_init(&fs, NULL, stub_doc, ENC_UTF8);
+        pq_init(&fs, stub_doc, ENC_UTF8, NULL, NULL, 0);
         f = pq_file(&fs, tmp);
         ok = pq_disk_is(&fs, f, hd) && !fs.hint && !pq_disk_is(&fs, f, ho) && fs.hint;
         ok = ok && pq_place(&fs, f, NULL, 0, 3, false, &o) && o == 0;

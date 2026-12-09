@@ -229,7 +229,8 @@ typedef struct Req {
     bool need_worker;        /* out: lsp_rename's checks: run the request on a
                                 thread of its own, not the builder */
     bool modified;           /* out: answer ContentModified: the cursor touches the
-                                client's edit (cursor), or lsp_rename's texts moved */
+                                client's edit (cursor), or a rename's texts differ from
+                                the snapshot's or moved (handle_request refuses it) */
     const uint32_t *cancel;  /* in, atomic, or NULL: $/cancelRequest arrived (a deferred request) */
     bool cancelled;          /* out: lsp_rename stopped for it */
     /* codeAction: snap's check diagnostics, copied under the lock */

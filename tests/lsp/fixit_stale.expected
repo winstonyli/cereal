@@ -55,46 +55,107 @@ null
   }
  }
 }
-## then an edit of typo.c: its snapshot is older than the document for the whole wait, so a position or range would be read against the old text: every such request is refused with ContentModified (-32801)
+## then an edit of typo.c (a blank line inserted at line 1): its snapshot is older than the document for the whole wait, so every position is read in the client's text and mapped to the snapshot's, and every answer is mapped back: the fix is at line 2, columns 21-27, the uses of counter are on line 0, h is on line 2
 >> cereal/holdChecks
 null
 >> textDocument/didChange
 >> textDocument/codeAction
-{
- "error": {
-  "code": -32801,
-  "message": "the document changed; its edit is not built yet"
+[
+ {
+  "diagnostics": [
+   {
+    "message": "'countr' undeclared (first use in this function); did you mean 'counter'?",
+    "range": {
+     "end": {
+      "character": 27,
+      "line": 2
+     },
+     "start": {
+      "character": 21,
+      "line": 2
+     }
+    },
+    "relatedInformation": [
+     {
+      "location": {
+       "range": {
+        "end": {
+         "character": 21,
+         "line": 2
+        },
+        "start": {
+         "character": 21,
+         "line": 2
+        }
+       },
+       "uri": "file://$ROOT/fixit/typo.c"
+      },
+      "message": "each undeclared identifier is reported only once for each function it appears in"
+     }
+    ],
+    "severity": 1,
+    "source": "cereal"
+   }
+  ],
+  "edit": {
+   "changes": {
+    "file://$ROOT/fixit/typo.c": [
+     {
+      "newText": "counter",
+      "range": {
+       "end": {
+        "character": 27,
+        "line": 2
+       },
+       "start": {
+        "character": 21,
+        "line": 2
+       }
+      }
+     }
+    ]
+   }
+  },
+  "kind": "quickfix",
+  "title": "Replace with 'counter'"
  }
-}
+]
 >> textDocument/hover
-{
- "error": {
-  "code": -32801,
-  "message": "the document changed; its edit is not built yet"
- }
-}
+null
 >> textDocument/references
-{
- "error": {
-  "code": -32801,
-  "message": "the document changed; its edit is not built yet"
+[
+ {
+  "range": {
+   "end": {
+    "character": 11,
+    "line": 0
+   },
+   "start": {
+    "character": 4,
+    "line": 0
+   }
+  },
+  "uri": "file://$ROOT/fixit/typo.c"
  }
-}
+]
 >> textDocument/definition
-{
- "error": {
-  "code": -32801,
-  "message": "the document changed; its edit is not built yet"
+[
+ {
+  "range": {
+   "end": {
+    "character": 11,
+    "line": 0
+   },
+   "start": {
+    "character": 4,
+    "line": 0
+   }
+  },
+  "uri": "file://$ROOT/fixit/typo.c"
  }
-}
+]
 >> cereal/expandMacro
-{
- "error": {
-  "code": -32801,
-  "message": "the document changed; its edit is not built yet"
- }
-}
-## no position or range: answered from the snapshot there is
+null
 >> textDocument/documentSymbol
 [
  {
@@ -129,25 +190,248 @@ null
   "range": {
    "end": {
     "character": 30,
-    "line": 1
+    "line": 2
    },
    "start": {
     "character": 0,
-    "line": 1
+    "line": 2
    }
   },
   "selectionRange": {
    "end": {
     "character": 5,
-    "line": 1
+    "line": 2
    },
    "start": {
     "character": 4,
-    "line": 1
+    "line": 2
    }
   }
  }
 ]
+## a second held edit (version 3) inserts a function k at line 1; h is on line 2 still
+>> textDocument/didChange
+>> textDocument/hover
+{
+ "contents": {
+  "kind": "markdown",
+  "value": "```c\nfunc h: int(void) defined\n```"
+ },
+ "range": {
+  "end": {
+   "character": 5,
+   "line": 2
+  },
+  "start": {
+   "character": 4,
+   "line": 2
+  }
+ }
+}
+>> textDocument/definition
+[
+ {
+  "range": {
+   "end": {
+    "character": 5,
+    "line": 2
+   },
+   "start": {
+    "character": 4,
+    "line": 2
+   }
+  },
+  "uri": "file://$ROOT/fixit/typo.c"
+ }
+]
+## a position in the inserted text is refused (-32801); completion there is answered; signatureHelp of the call in it is labelled h()
+>> textDocument/hover
+{
+ "error": {
+  "code": -32801,
+  "message": "the document changed at the position; its edit is not built yet"
+ }
+}
+>> textDocument/completion
+{
+ "isIncomplete": false,
+ "items": [
+  {
+   "detail": "var counter: int tentative",
+   "kind": 6,
+   "label": "counter"
+  }
+ ]
+}
+>> textDocument/signatureHelp
+{
+ "activeParameter": 0,
+ "activeSignature": 0,
+ "signatures": [
+  {
+   "documentation": "func h: int(void) defined",
+   "label": "h()",
+   "parameters": []
+  }
+ ]
+}
+>> textDocument/documentSymbol
+[
+ {
+  "detail": "var counter: int tentative",
+  "kind": 13,
+  "name": "counter",
+  "range": {
+   "end": {
+    "character": 12,
+    "line": 0
+   },
+   "start": {
+    "character": 0,
+    "line": 0
+   }
+  },
+  "selectionRange": {
+   "end": {
+    "character": 11,
+    "line": 0
+   },
+   "start": {
+    "character": 4,
+    "line": 0
+   }
+  }
+ },
+ {
+  "detail": "func h: int(void) defined",
+  "kind": 12,
+  "name": "h",
+  "range": {
+   "end": {
+    "character": 30,
+    "line": 2
+   },
+   "start": {
+    "character": 0,
+    "line": 2
+   }
+  },
+  "selectionRange": {
+   "end": {
+    "character": 5,
+    "line": 2
+   },
+   "start": {
+    "character": 4,
+    "line": 2
+   }
+  }
+ }
+]
+>> textDocument/semanticTokens/full
+{
+ "data": [
+  0,
+  4,
+  7,
+  3,
+  1,
+  2,
+  4,
+  1,
+  2,
+  1
+ ],
+ "resultId": "1"
+}
+>> textDocument/codeAction
+[
+ {
+  "diagnostics": [
+   {
+    "message": "'countr' undeclared (first use in this function); did you mean 'counter'?",
+    "range": {
+     "end": {
+      "character": 27,
+      "line": 2
+     },
+     "start": {
+      "character": 21,
+      "line": 2
+     }
+    },
+    "relatedInformation": [
+     {
+      "location": {
+       "range": {
+        "end": {
+         "character": 21,
+         "line": 2
+        },
+        "start": {
+         "character": 21,
+         "line": 2
+        }
+       },
+       "uri": "file://$ROOT/fixit/typo.c"
+      },
+      "message": "each undeclared identifier is reported only once for each function it appears in"
+     }
+    ],
+    "severity": 1,
+    "source": "cereal"
+   }
+  ],
+  "edit": {
+   "changes": {
+    "file://$ROOT/fixit/typo.c": [
+     {
+      "newText": "counter",
+      "range": {
+       "end": {
+        "character": 27,
+        "line": 2
+       },
+       "start": {
+        "character": 21,
+        "line": 2
+       }
+      }
+     }
+    ]
+   }
+  },
+  "kind": "quickfix",
+  "title": "Replace with 'counter'"
+ }
+]
+>> textDocument/rename
+{
+ "error": {
+  "code": -32803,
+  "message": "the C symbol index is not ready; retry"
+ }
+}
+## a third held edit (version 4) calls k, which the snapshot lacks: signatureHelp has no function to describe
+>> textDocument/didChange
+>> textDocument/signatureHelp
+null
+>> textDocument/semanticTokens/full
+{
+ "data": [
+  0,
+  4,
+  7,
+  3,
+  1,
+  2,
+  4,
+  1,
+  2,
+  1
+ ],
+ "resultId": "2"
+}
 ## released: the snapshot of the edit is built and the fix is at its new line
 >> cereal/holdChecks
 null

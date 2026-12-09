@@ -1,0 +1,482 @@
+>> initialize
+{
+ "codeActionProvider": {
+  "codeActionKinds": [
+   "quickfix",
+   "source.fixAll.cereal"
+  ],
+  "resolveProvider": false
+ },
+ "positionEncoding": "utf-16",
+ "providers": [
+  "callHierarchyProvider",
+  "codeActionProvider",
+  "completionProvider",
+  "declarationProvider",
+  "definitionProvider",
+  "documentHighlightProvider",
+  "documentSymbolProvider",
+  "experimental",
+  "foldingRangeProvider",
+  "hoverProvider",
+  "inactiveRegionsProvider",
+  "inlayHintProvider",
+  "positionEncoding",
+  "referencesProvider",
+  "renameProvider",
+  "semanticTokensProvider",
+  "signatureHelpProvider",
+  "textDocumentSync",
+  "typeDefinitionProvider",
+  "workspaceSymbolProvider"
+ ]
+}
+>> initialized
+>> didOpen fixit/se.c
+>> didOpen fixit/se.h
+>> (idle)
+>> cereal/indexWait
+null
+## no edit pending: the mark is in every text, so the first name after it (UTF-16 columns, after an e-acute) is answered, and a fix is kept
+>> textDocument/hover
+{
+ "contents": {
+  "kind": "markdown",
+  "value": "```c\n#define SE_H 7\n```\ndefined at $ROOT/fixit/se.h:1\n\nexpands to:\n```c\n7\n```"
+ },
+ "range": {
+  "end": {
+   "character": 24,
+   "line": 0
+  },
+  "start": {
+   "character": 20,
+   "line": 0
+  }
+ }
+}
+>> textDocument/codeAction
+[
+ {
+  "diagnostics": [
+   {
+    "message": "'se_dd' undeclared (first use in this function); did you mean 'se_d'?",
+    "range": {
+     "end": {
+      "character": 31,
+      "line": 8
+     },
+     "start": {
+      "character": 26,
+      "line": 8
+     }
+    },
+    "relatedInformation": [
+     {
+      "location": {
+       "range": {
+        "end": {
+         "character": 26,
+         "line": 8
+        },
+        "start": {
+         "character": 26,
+         "line": 8
+        }
+       },
+       "uri": "file://$ROOT/fixit/se.c"
+      },
+      "message": "each undeclared identifier is reported only once for each function it appears in"
+     }
+    ],
+    "severity": 1,
+    "source": "cereal"
+   }
+  ],
+  "edit": {
+   "changes": {
+    "file://$ROOT/fixit/se.c": [
+     {
+      "newText": "se_d",
+      "range": {
+       "end": {
+        "character": 31,
+        "line": 8
+       },
+       "start": {
+        "character": 26,
+        "line": 8
+       }
+      }
+     }
+    ]
+   }
+  },
+  "kind": "quickfix",
+  "title": "Replace with 'se_d'"
+ }
+]
+## the header edited and built (the snapshot's text, unsaved), then edited again with builds held: three texts (the disk's, the snapshot's, the client's)
+>> textDocument/didChange
+>> (idle)
+>> cereal/holdChecks
+null
+>> textDocument/didChange
+## references from the .c into the header land on the header's line 3
+>> textDocument/references
+[
+ {
+  "range": {
+   "end": {
+    "character": 47,
+    "line": 3
+   },
+   "start": {
+    "character": 42,
+    "line": 3
+   }
+  },
+  "uri": "file://$ROOT/fixit/se.c"
+ },
+ {
+  "range": {
+   "end": {
+    "character": 9,
+    "line": 3
+   },
+   "start": {
+    "character": 4,
+    "line": 3
+   }
+  },
+  "uri": "file://$ROOT/fixit/se.h"
+ }
+]
+## an edit of the .c above everything (two lines after the mark): answers below it are placed in the client's text
+>> textDocument/didChange
+>> textDocument/foldingRange
+[
+ {
+  "endLine": 8,
+  "kind": "region",
+  "startLine": 6
+ }
+]
+>> textDocument/hover
+{
+ "contents": {
+  "kind": "markdown",
+  "value": "```c\n#define SE_H 7\n```\ndefined at $ROOT/fixit/se.h:3\n\nexpands to:\n```c\n7\n```"
+ },
+ "range": {
+  "end": {
+   "character": 23,
+   "line": 2
+  },
+  "start": {
+   "character": 19,
+   "line": 2
+  }
+ }
+}
+>> textDocument/references
+[
+ {
+  "range": {
+   "end": {
+    "character": 12,
+    "line": 3
+   },
+   "start": {
+    "character": 8,
+    "line": 3
+   }
+  },
+  "uri": "file://$ROOT/fixit/se.c"
+ },
+ {
+  "range": {
+   "end": {
+    "character": 30,
+    "line": 4
+   },
+   "start": {
+    "character": 26,
+    "line": 4
+   }
+  },
+  "uri": "file://$ROOT/fixit/se.c"
+ },
+ {
+  "range": {
+   "end": {
+    "character": 41,
+    "line": 5
+   },
+   "start": {
+    "character": 37,
+    "line": 5
+   }
+  },
+  "uri": "file://$ROOT/fixit/se.c"
+ }
+]
+>> textDocument/references
+[
+ {
+  "range": {
+   "end": {
+    "character": 47,
+    "line": 5
+   },
+   "start": {
+    "character": 42,
+    "line": 5
+   }
+  },
+  "uri": "file://$ROOT/fixit/se.c"
+ },
+ {
+  "range": {
+   "end": {
+    "character": 9,
+    "line": 3
+   },
+   "start": {
+    "character": 4,
+    "line": 3
+   }
+  },
+  "uri": "file://$ROOT/fixit/se.h"
+ }
+]
+>> textDocument/documentHighlight
+[
+ {
+  "kind": 3,
+  "range": {
+   "end": {
+    "character": 12,
+    "line": 3
+   },
+   "start": {
+    "character": 8,
+    "line": 3
+   }
+  }
+ },
+ {
+  "kind": 2,
+  "range": {
+   "end": {
+    "character": 30,
+    "line": 4
+   },
+   "start": {
+    "character": 26,
+    "line": 4
+   }
+  }
+ },
+ {
+  "kind": 2,
+  "range": {
+   "end": {
+    "character": 41,
+    "line": 5
+   },
+   "start": {
+    "character": 37,
+    "line": 5
+   }
+  }
+ }
+]
+>> textDocument/inlayHint
+[
+ {
+  "kind": 2,
+  "label": "a:",
+  "paddingRight": true,
+  "position": {
+   "character": 33,
+   "line": 12
+  }
+ },
+ {
+  "kind": 2,
+  "label": "b:",
+  "paddingRight": true,
+  "position": {
+   "character": 36,
+   "line": 12
+  }
+ }
+]
+>> textDocument/semanticTokens/range
+{
+ "data": [
+  4,
+  4,
+  6,
+  2,
+  1,
+  0,
+  22,
+  4,
+  0,
+  0
+ ]
+}
+>> cereal/expandMacro
+{
+ "expansion": "((1) + 1)",
+ "name": "SE_M",
+ "range": {
+  "end": {
+   "character": 33,
+   "line": 4
+  },
+  "start": {
+   "character": 26,
+   "line": 4
+  }
+ }
+}
+>> callHierarchy/incomingCalls
+[
+ {
+  "from": {
+   "detail": "func se_two: int(void) defined",
+   "kind": 12,
+   "name": "se_two",
+   "range": {
+    "end": {
+     "character": 51,
+     "line": 5
+    },
+    "start": {
+     "character": 0,
+     "line": 5
+    }
+   },
+   "selectionRange": {
+    "end": {
+     "character": 10,
+     "line": 5
+    },
+    "start": {
+     "character": 4,
+     "line": 5
+    }
+   },
+   "uri": "file://$ROOT/fixit/se.c"
+  },
+  "fromRanges": [
+   {
+    "end": {
+     "character": 32,
+     "line": 5
+    },
+    "start": {
+     "character": 26,
+     "line": 5
+    }
+   }
+  ]
+ }
+]
+>> textDocument/codeAction
+[
+ {
+  "diagnostics": [
+   {
+    "message": "'se_dd' undeclared (first use in this function); did you mean 'se_d'?",
+    "range": {
+     "end": {
+      "character": 31,
+      "line": 10
+     },
+     "start": {
+      "character": 26,
+      "line": 10
+     }
+    },
+    "severity": 1,
+    "source": "cereal"
+   }
+  ],
+  "edit": {
+   "changes": {
+    "file://$ROOT/fixit/se.c": [
+     {
+      "newText": "se_d",
+      "range": {
+       "end": {
+        "character": 31,
+        "line": 10
+       },
+       "start": {
+        "character": 26,
+        "line": 10
+       }
+      }
+     }
+    ]
+   }
+  },
+  "kind": "quickfix",
+  "title": "Replace with 'se_d'"
+ }
+]
+## the macro's refusals are for the new text: its edit is not built
+>> textDocument/prepareRename
+{
+ "error": {
+  "code": -32801,
+  "message": "the document changed; its edit is not built yet"
+ }
+}
+>> textDocument/rename
+{
+ "error": {
+  "code": -32801,
+  "message": "the document changed; its edit is not built yet"
+ }
+}
+## two distant edits (a line after the define, a line before se_use): one span covers all between them
+>> textDocument/didChange
+>> textDocument/hover
+{
+ "error": {
+  "code": -32801,
+  "message": "the document changed at the position; its edit is not built yet"
+ }
+}
+>> textDocument/references
+[
+ {
+  "range": {
+   "end": {
+    "character": 32,
+    "line": 12
+   },
+   "start": {
+    "character": 26,
+    "line": 12
+   }
+  },
+  "uri": "file://$ROOT/fixit/se.c"
+ }
+]
+## an edit that retypes the last letter of a misspelled name: its fix edit lies in the span, so there is no fix
+>> textDocument/didChange
+>> textDocument/codeAction
+[]
+>> cereal/holdChecks
+null
+>> (idle)
+>> shutdown
+null
+>> exit
+exit 0

@@ -1,7 +1,7 @@
 /* projq.h - answering from the project index (docs/B5_DESIGN.md 10.3, 10.4, 11).
  *
  * One query holds a PqFiles: the files its answers lie in, each with the text the
- * client has (the snapshot's, an open document's, else the disk's), its line
+ * client has (the request's, an open document's, else the disk's), its line
  * table, and the mapping between that text and the disk text the project's records
  * were built from.  Everything a request finds, from its open unit or from the
  * project, is placed through it and written by it, so there is one position
@@ -19,7 +19,7 @@ typedef struct PqFile {
     size_t curlen;
     char *own;                   /* cur's buffer if it was read (else it is borrowed) */
     uint64_t curhash;
-    bool open;                   /* cur may differ from the disk's: a snapshot's or
+    bool open;                   /* cur may differ from the disk's: the request's or
                                   * an open document's text */
     bool loaded, hashed, lines_built;
     struct {                     /* the disk's text, read when first needed (open
@@ -50,14 +50,19 @@ typedef struct PqFiles {
     PqFile *last;
     size_t budget;               /* entries left of PQ_MAX_ENTRIES */
     bool truncated;              /* an answer was cut at the budget */
-    SrcMgr *sm;                  /* the request's snapshot: its files' texts first (or NULL) */
-    WsDocText doc_text;          /* then an open document's (or NULL) */
+    const char *path;            /* the request's document (or NULL) and its text, borrowed: */
+    const char *text;
+    size_t len;
+    WsDocText doc_text;          /* any other open document's (or NULL) */
     PosEncoding enc;
     Arena a;                     /* uris and the keys' strings */
     bool hint;                   /* a file changed behind the index's back (7.3) */
 } PqFiles;
 
-void pq_init(PqFiles *fs, SrcMgr *sm, WsDocText doc_text, PosEncoding enc);
+/* path, text, len: the request's document and the text its position was read in
+ * (borrowed for the run); path NULL for none. */
+void pq_init(PqFiles *fs, WsDocText doc_text, PosEncoding enc, const char *path,
+             const char *text, size_t len);
 void pq_free(PqFiles *fs);          /* also asks for a sweep if fs->hint, and logs a cut answer */
 PqFile *pq_file(PqFiles *fs, const char *path);
 
