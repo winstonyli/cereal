@@ -1400,8 +1400,7 @@ overlay if F is open, else disk.
 
 | Case | Mapping |
 |---|---|
-| hash(T_now) == record hash | Offsets are used directly. |
-| F is open, and disk text hashes to the record hash | Map with `cindex_text_edit(disk, T_now)` and `cindex_edit_map`. Events inside the damage are dropped. |
+| The disk text hashes to the record hash | Map with the edit from the disk text to T_now (empty when F is not open or unchanged): places clear of it move, places inside it are dropped (CLIENT_TEXT_DESIGN.md 3). |
 | Otherwise | The old text is gone. Events in F from that record are dropped, and the sweep is nudged (7.3). |
 
 **Why a union and not "open unit replaces summary"** (B4 11 said
@@ -1420,9 +1419,8 @@ re-indexed. This is the documented staleness of cross-TU answers (11.2).
 
 - The cursor's decl in the open unit is converted with `cindex_key`
   (E10).
-- A key's anchor offset is in the open unit's current text. It is mapped
-  back to disk coordinates with the inverse edit (`cindex_text_edit(T_now,
-  disk)`) when F is dirty.
+- A key's anchor offset is in the open unit's snapshot text. It is mapped
+  to the client's text and then to the disk's (CLIENT_TEXT_DESIGN.md 3).
 - An anchor inside the damage has no project counterpart, so only
   open-unit results are given.
 
@@ -2279,6 +2277,8 @@ rewritten over it; no parallel code.
   and a lazily built `LineTable` (B5b's). A file's text comes from the open
   unit's snapshot `SrcFile`, else the open document (`ws_doc_text`), else the
   disk. `workspace/symbol`'s private `WsFiles` is gone: it uses `PqFiles` too.
+  (Superseded 2026-12-08: the text is the client's, and snapshot and disk
+  texts are sources mapped into it; CLIENT_TEXT_DESIGN.md 3.)
 - **Mapping and union (10.3).** `pq_place` is B5b's query-time mapping (record
   hash equal: direct; open document whose disk text hashes to the record:
   `cindex_text_edit` plus `cindex_edit_map`; otherwise dropped, with a sweep

@@ -322,19 +322,19 @@ is freed with it (replacing the carried index, below).
   a request answers from what is there: the carried index, or the macros
   alone if there is none. Rename uses only a fresh index: with a carried
   one it is refused ("retry"). If the snapshot is still older than the
-  request's document when the wait ends (its newest text, `Doc.gen`; an
-  edit or open of another file of the unit does not count), a request with
-  a `position` or `range` is refused with ContentModified (-32801). LSP 3.17
-  ("Implementation Considerations", checked 2026-12-08): a client should not
-  show the error and "can resend the request if they know how to do so",
-  which the spec notes is hard for position requests, so expect no answer
-  until the user asks again. Read against the older snapshot's text, the position would name
-  something else (the `proj_test xref` flake, 2026-12-07: a build later
-  than 1.5 s under ASan and load gave `[]`). Only foldingRange waits for
-  nothing (`CP_NONE`); `cereal/expandMacro` waits for the snapshot
-  (`CP_SNAP`). A request without a position (documentSymbol, semantic
-  tokens) still answers from the older snapshot, in its text's
-  positions (PARKED.md).
+  request's document when the wait ends, the request is answered from it
+  anyway, in the client's text: positions are read from the client's text
+  and mapped into the snapshot's through the one edit between them, and
+  every answer is placed back the same way (CLIENT_TEXT_DESIGN.md 3; one
+  `PqFiles` per request). Only a position that touches the edit is refused
+  with ContentModified (-32801), as is a rename or prepareRename over a file
+  whose text is not the snapshot's; an answer placed inside the edit is
+  dropped. LSP 3.17 ("Implementation Considerations", checked 2026-12-08):
+  a client should not show the error and "can resend the request if they
+  know how to do so", which the spec notes is hard for position requests,
+  so expect no answer until the user asks again. Only foldingRange waits
+  for nothing (`CP_NONE`); `cereal/expandMacro` waits for the snapshot
+  (`CP_SNAP`).
 - **What the client sees of a carried answer:** completion is
   `isIncomplete: true`; hover adds "(rechecking: its declaration was
   edited)" when the entity's declaration was edited (a lost DECL/DEF event,
@@ -487,8 +487,10 @@ is still being typed). The C parts follow docs/B3_DESIGN.md.
     diagnostic's fixes drops the whole group and keeps the diagnostic.
   - *Request policy `CP_SNAP`:* waits (1.5 s) only for the snapshot of the
     newest edit, never for its check; a snapshot still older than the
-    document is refused (ContentModified, "Waiting" above), and so is a
-    fix-all whose document changed while it was computed.
+    document answers in the client's text ("Waiting" above): diagnostics
+    are matched and written there, a fix that does not place or whose file
+    changed is dropped whole. A fix-all whose document changed while it
+    was computed is refused (ContentModified).
   - *One action per diagnostic* that meets the request range and has a fix
     group: `quickfix`, `isPreferred` only if every edit is SAFE, MAYBE and
     INFO groups offered without it. The title is `Insert 'X'`, `Replace
@@ -722,8 +724,14 @@ applies it and compares the text with `cereal fix` on a copy, a MAYBE fix,
 a fix the gate refuses), `fixit_carry` (checks held: fixes moved by an edit
 above them, one dropped with its group by an edit at its edge, the
 diagnostic kept; a document that needs two passes), `fixit_stale` (builds
-held: code action, hover, references, definition and expandMacro refused
-with ContentModified; documentSymbol answered from the older snapshot), `fixit_nolit` (no `codeActionProvider` without literal support)
+held: requests answered from the older snapshot in the client's text
+through three edits, a hover at the inserted line refused with
+ContentModified, the C rename refused "not ready"), `stale_edges` (the
+project index on: a header with three texts (disk, an unsaved snapshot,
+the client's), UTF-16 after a byte order mark and an `é`, a fold, macro
+and project references moved, two distant edits with a hover between them
+refused, a retyped misspelling's fix dropped, the macro rename refused),
+`fixit_nolit` (no `codeActionProvider` without literal support)
 and `fixall_async` (checks held: a fix-all is not answered, a hover and a
 quick fix are, the fix-all follows the release; steps `defer`, `await`,
 `unanswered`).

@@ -124,6 +124,15 @@ static bool real_loc(SrcMgr *sm, SrcLoc loc)
     return f && (f->kind == SF_USER || f->kind == SF_SYSTEM);
 }
 
+/* The 1-based line of loc in a file with no client text (<command-line>, the
+ * built-ins: never edited), read in the snapshot. */
+static uint32_t snap_line(SrcFile *f, SrcLoc loc)
+{
+    uint32_t l, c;
+    srcmgr_linecol(f, loc, &l, &c);
+    return l;
+}
+
 static bool in_file(const SrcFile *f, SrcLoc loc)
 {
     return loc >= f->base && loc <= f->base + f->size;
@@ -581,10 +590,9 @@ void lsp_hover(Req *r, JsonWriter *w)
             PqLoc at_def;
             sb_printf(&sb, "%s```c\n#define %s %s\n```\n", k ? "\n---\n" : "",
                       signature(r, m), macro_body_str(&r->snap->tu.pp, m));
-            if (f && !real_loc(&r->snap->tu.sm, m->name_loc)) { /* <command-line>: no client text */
-                srcmgr_linecol(f, m->name_loc, &l, &c);
-                sb_printf(&sb, "defined at %s:%u", f->path, l);
-            } else if (f && place_loc(r, m->name_loc, m->name_loc, &at_def)) {
+            if (f && !real_loc(&r->snap->tu.sm, m->name_loc))
+                sb_printf(&sb, "defined at %s:%u", f->path, snap_line(f, m->name_loc));
+            else if (f && place_loc(r, m->name_loc, m->name_loc, &at_def)) {
                 pq_linecol(r->pq, at_def.f, at_def.off, &l, &c);
                 sb_printf(&sb, "defined at %s:%u", f->path, l + 1);
             }

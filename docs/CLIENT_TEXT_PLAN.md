@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 ---
 # Answers in the client's text: plan (k1)
 

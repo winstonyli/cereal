@@ -829,6 +829,24 @@ else
 fi
 }
 
+# 15c. request answers write positions only through PqFiles (the client's text,
+# docs/CLIENT_TEXT_DESIGN.md 3): a snapshot line/column writer in features.c
+# outside the allowlist fails.  The allowlist may only shrink: the publish
+# paths (the snapshot's own text), c_edited (log text), snap_line (files with
+# no client text) and the helpers' definitions.
+j_poswrite() {
+if awk -v ok=" put_diag lsp_publish_diagnostics lsp_publish_inactive c_edited snap_line json_pos json_range " '
+    /^[A-Za-z].*\(/ && !/;[ \t]*$/ { fn = $0; sub(/\(.*/, "", fn); n = split(fn, a, /[ *]+/); fn = a[n] }
+    /(json_pos|json_range|loc_to_pos|srcmgr_linecol)\(/ && index(ok, " " fn " ") == 0 {
+        print FILENAME ":" NR ": in " fn ": " $0; bad = 1 }
+    END { exit bad }' "$ROOT/src/lsp/features.c" >"$TMP/pw" 2>&1; then
+    ok
+else
+    bad "features.c writes a snapshot position outside the allowlist (place through PqFiles)"
+    head -5 "$TMP/pw" | sed 's/^/    /'
+fi
+}
+
 # 18. a UTF-8 byte order mark is dropped for small (read) and large (mmap'd,
 # >= 64 KiB) files alike
 j_bom() {
@@ -1329,6 +1347,7 @@ row asm_exec j_asm_exec
 row par j_par
 row parse_self j_parse_self
 row selftest j_selftest
+row poswrite j_poswrite
 row eval j_eval
 row fuzz_cells run_check "cell cache fuzz (random edits vs full rebuilds)" python3 "$ROOT/tests/fuzz_cells.py" "$CEREAL" "${FUZZ_N:-40}" "${FUZZ_SEED:-1}"
 row lsp j_lsp
