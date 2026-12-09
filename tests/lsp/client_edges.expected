@@ -1,0 +1,217 @@
+>> initialize
+{
+ "codeActionProvider": {
+  "codeActionKinds": [
+   "quickfix",
+   "source.fixAll.cereal"
+  ],
+  "resolveProvider": false
+ },
+ "positionEncoding": "utf-8",
+ "providers": [
+  "callHierarchyProvider",
+  "codeActionProvider",
+  "completionProvider",
+  "declarationProvider",
+  "definitionProvider",
+  "documentHighlightProvider",
+  "documentSymbolProvider",
+  "experimental",
+  "foldingRangeProvider",
+  "hoverProvider",
+  "inactiveRegionsProvider",
+  "positionEncoding",
+  "referencesProvider",
+  "renameProvider",
+  "semanticTokensProvider",
+  "signatureHelpProvider",
+  "textDocumentSync",
+  "typeDefinitionProvider",
+  "workspaceSymbolProvider"
+ ]
+}
+>> initialized
+>> didOpen fixit/ce_a.c
+>> didOpen fixit/ce_f.c
+>> didOpen fixit/ce_l.c
+>> (idle)
+## long names (cindex_ev_len): the last declaration's name is 300 characters; no edit pending; documentSymbol lists it with the full-length selectionRange
+>> textDocument/documentSymbol
+[
+ {
+  "detail": "var before: int tentative",
+  "kind": 13,
+  "name": "before",
+  "range": {
+   "end": {
+    "character": 11,
+    "line": 0
+   },
+   "start": {
+    "character": 0,
+    "line": 0
+   }
+  },
+  "selectionRange": {
+   "end": {
+    "character": 10,
+    "line": 0
+   },
+   "start": {
+    "character": 4,
+    "line": 0
+   }
+  }
+ },
+ {
+  "detail": "var nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnx: int tentative",
+  "kind": 13,
+  "name": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnx",
+  "range": {
+   "end": {
+    "character": 305,
+    "line": 1
+   },
+   "start": {
+    "character": 0,
+    "line": 1
+   }
+  },
+  "selectionRange": {
+   "end": {
+    "character": 304,
+    "line": 1
+   },
+   "start": {
+    "character": 4,
+    "line": 1
+   }
+  }
+ }
+]
+## control, no edit pending: the include fix of puts (inserted at line 1, after the #include) is offered
+>> textDocument/codeAction
+[
+ {
+  "diagnostics": [
+   {
+    "code": "implicit-function-declaration",
+    "message": "implicit declaration of function 'puts'",
+    "range": {
+     "end": {
+      "character": 25,
+      "line": 2
+     },
+     "start": {
+      "character": 21,
+      "line": 2
+     }
+    },
+    "relatedInformation": [
+     {
+      "location": {
+       "range": {
+        "end": {
+         "character": 0,
+         "line": 1
+        },
+        "start": {
+         "character": 0,
+         "line": 1
+        }
+       },
+       "uri": "file://$ROOT/fixit/ce_f.c"
+      },
+      "message": "include '<stdio.h>' or provide a declaration of 'puts'"
+     }
+    ],
+    "severity": 2,
+    "source": "cereal"
+   }
+  ],
+  "edit": {
+   "changes": {
+    "file://$ROOT/fixit/ce_f.c": [
+     {
+      "newText": "#include <stdio.h>\n",
+      "range": {
+       "end": {
+        "character": 0,
+        "line": 1
+       },
+       "start": {
+        "character": 0,
+        "line": 1
+       }
+      }
+     }
+    ]
+   }
+  },
+  "isPreferred": true,
+  "kind": "quickfix",
+  "title": "Add #include <stdio.h>"
+ },
+ {
+  "edit": {
+   "changes": {
+    "file://$ROOT/fixit/ce_f.c": [
+     {
+      "newText": "#include <stdio.h>\n",
+      "range": {
+       "end": {
+        "character": 0,
+        "line": 1
+       },
+       "start": {
+        "character": 0,
+        "line": 1
+       }
+      }
+     }
+    ]
+   }
+  },
+  "kind": "source.fixAll.cereal",
+  "title": "Fix all auto-fixable problems"
+ }
+]
+>> cereal/holdChecks
+null
+>> textDocument/didChange
+## touch boundary: foo retyped to foobar (held build); the end of the new name touches the edit (refused, -32801), one character past it (the name counter) is answered
+>> textDocument/hover
+{
+ "error": {
+  "code": -32801,
+  "message": "the document changed at the position; its edit is not built yet"
+ }
+}
+>> textDocument/hover
+{
+ "contents": {
+  "kind": "markdown",
+  "value": "```c\nvar counter: int tentative\n```"
+ },
+ "range": {
+  "end": {
+   "character": 35,
+   "line": 2
+  },
+  "start": {
+   "character": 28,
+   "line": 2
+  }
+ }
+}
+>> textDocument/didChange
+## fix_placeable: the call of puts still places in the client's text, but the include fix inserts at the start of line 1, strictly inside the edit (which spans the end of line 0 and the start of line 1): no fix is offered
+>> textDocument/codeAction
+[]
+>> cereal/holdChecks
+null
+>> (idle)
+>> shutdown
+null
+>> exit
+exit 0

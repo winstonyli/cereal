@@ -1667,7 +1667,7 @@ static bool handle_request(const JsonValue *id, ReqKind k, CPolicy pol,
     r.pi = project_index();
     r.doc_text = ws_doc_text;
     r.file = index_find_file(&r.snap->ix, path);
-    pq_init(&fs, r.doc_text, r.enc, r.path, r.text, r.text_len);
+    pq_init(&fs, r.doc_text, r.enc, r.file ? r.file->path : r.path, r.text, r.text_len);
     r.pq = &fs;
 
     begin_response(&w, &sb, id);
@@ -1809,7 +1809,7 @@ static void deferred_run(DeferredReq *d)
     r->on_builder = true;
     r->need_builder = false;
     r->need_worker = false;
-    pq_init(&fs, r->doc_text, r->enc, r->path, r->text, r->text_len);
+    pq_init(&fs, r->doc_text, r->enc, r->file ? r->file->path : r->path, r->text, r->text_len);
     r->pq = &fs;
     begin_response(&w, &sb, d->id);
     json_key(&w, "result");

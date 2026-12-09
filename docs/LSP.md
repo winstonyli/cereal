@@ -731,7 +731,10 @@ project index on: a header with three texts (disk, an unsaved snapshot,
 the client's), UTF-16 after a byte order mark and an `é`, a fold, macro
 and project references moved, two distant edits with a hover between them
 refused, a retyped misspelling's fix dropped, the macro rename refused),
-`fixit_nolit` (no `codeActionProvider` without literal support)
+`client_edges` (builds held: a hover at the end of a retyped name refused
+and one past it answered; an include fix whose insertion lies in the edit
+dropped while its diagnostic stays; a 300-character name's full
+selectionRange), `fixit_nolit` (no `codeActionProvider` without literal support)
 and `fixall_async` (checks held: a fix-all is not answered, a hover and a
 quick fix are, the fix-all follows the release; steps `defer`, `await`,
 `unanswered`).

@@ -1252,7 +1252,7 @@ EOF
     # not-proved goal counts must equal its row. A function that stops translating lowers "proved"; a new failure raises
     # "not proved"; a gain fails too until the row is updated, so the not-proved counts can only shrink. Known unproved:
     # hash.h's 1 is m61_mul's ensures (k1 in PARKED.md); check_int.h's 44 are counterexamples in header helpers without a
-    # requires (34 bounds reads, 10 callee validity; 2026-12-07; its 33 proved were 0 at the plan's base 5abf6cf)
+    # requires (34 bounds reads, 10 callee validity; 2026-12-07; its proved were 0 at the plan's base 5abf6cf; 34 since csymidx.h's cindex_ev_len, 2026-12-08)
     while read -r f wp wn; do
         "$CEREAL" check --target=x86_64-linux-gnu --prove -Isrc "$f" >"$TMP/prove.out" 2>&1 </dev/null
         np=$(grep -c '^  .*not proved' "$TMP/prove.out")
@@ -1262,7 +1262,7 @@ EOF
     done <<'EOF'
 src/hash.h 19 1
 src/c/prove_fuzz.c 18 0
-src/c/check_int.h 33 44
+src/c/check_int.h 34 44
 EOF
 fi
 }

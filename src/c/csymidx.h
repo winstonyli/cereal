@@ -12,6 +12,8 @@
 #ifndef CEREAL_CSYMIDX_H
 #define CEREAL_CSYMIDX_H
 
+#include <string.h>
+
 #include "common.h"
 #include "srcmgr.h"
 
@@ -132,6 +134,11 @@ size_t cindex_at(const CIndex *ix, uint32_t fi, uint32_t off, uint32_t *first);
 static inline const char *cindex_name(const CIndex *ix, uint32_t decl)
 {
     return ix->strings + ix->decls[decl].name;
+}
+/* The length of event e's name (len 255 stands for 255 or longer). */
+static inline uint32_t cindex_ev_len(const CIndex *ix, const CIdxEvent *e)
+{
+    return e->len == 255 ? (uint32_t)strlen(cindex_name(ix, e->decl)) : e->len;
 }
 /* The distinct decls named at offset off of the file with this path (none
  * if the index lacks the file or it is stale), at most max into out. */

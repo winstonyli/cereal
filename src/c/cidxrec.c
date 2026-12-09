@@ -578,7 +578,7 @@ static void collect(Build *b, TU *tu)
         b->exported[e->decl] = 1;
         r.decl = e->decl;
         r.off = e->off;
-        r.len = e->len == 255 ? (uint16_t)strlen(cindex_name(ix, e->decl)) : e->len;
+        r.len = (uint16_t)cindex_ev_len(ix, e);
         r.role = e->flags & CIX_ROLE;
         r.ext_b = e->off;
         r.ext_e = e->off + r.len;

@@ -45,7 +45,7 @@ static bool req_pos_in(Req *r, const char *path, const JsonValue *pos, bool end,
 static SrcLoc cursor(Req *r)
 {
     uint32_t off;
-    if (!req_pos_in(r, r->path, json_get(r->params, "position"), false, &off))
+    if (!req_pos_in(r, r->file->path, json_get(r->params, "position"), false, &off))
         r->modified = true;
     return r->file->base + off;
 }
@@ -194,7 +194,7 @@ static void c_collect(Req *r, PqFiles *fs, const uint32_t *decls, size_t nd, CId
     size_t n = nd ? cindex_select(ix, decls, nd, q, -1, &ev) : 0, i;
     for (i = 0; i < n; i++) {
         const CIdxEvent *e = &ix->ev[ev[i]];
-        uint32_t len = e->len == 255 ? (uint32_t)strlen(cindex_name(ix, e->decl)) : e->len;
+        uint32_t len = cindex_ev_len(ix, e);
         PqLoc p;
         if (e->file != last) {
             last = e->file;
@@ -683,7 +683,7 @@ void lsp_completion(Req *r, JsonWriter *w)
     SrcLoc at;
     size_t n, i, nc = 0;
     uint32_t *cv = NULL, seq;
-    (void)req_pos_in(r, r->path, json_get(r->params, "position"), false, &pos);
+    (void)req_pos_in(r, r->file->path, json_get(r->params, "position"), false, &pos);
     at = r->file->base + pos;                  /* the offset as given (decision 2) */
     n = index_visible(&r->snap->ix, at, &v);
     seq = index_seq_at(&r->snap->ix, at);
@@ -742,7 +742,7 @@ static void c_symbol(Req *r, JsonWriter *w, const CSymNode *nodes, int32_t k,
     PqLoc rg, sel;
     int32_t j;
     if (!place_ext(r->pq, r->file, nodes[k].b, nodes[k].e, &rg) ||
-        !place_rng(r->pq, r->file, e->off, e->len, &sel))
+        !place_rng(r->pq, r->file, e->off, cindex_ev_len(ix, e), &sel))
         return;                                /* and its members with it */
     json_begin_object(w);
     json_key(w, "name");
@@ -1513,7 +1513,7 @@ void lsp_semantic_tokens(Req *r, JsonWriter *w, const char *previous_id)
     char id[32];
     uint64_t hash = 0;
     bool fresh;
-    (void)pq_hash(r->pq, pq_file(r->pq, r->path), &hash);
+    (void)pq_hash(r->pq, pq_file(r->pq, r->file->path), &hash);
     fresh = c->snap == r->snap && c->gen == r->snap->gen && c->text_hash == hash &&
             c->enc == r->enc && c->cserial == (r->cidx ? r->cidx->serial : 0) && c->id;
     unsigned long prev = previous_id ? strtoul(previous_id, NULL, 10) : 0;
@@ -1587,8 +1587,8 @@ void lsp_semantic_tokens_range(Req *r, JsonWriter *w)
     uint32_t lo, hi;
     SrcLoc b, e;
     U32Vec d = {0};
-    (void)req_pos_in(r, r->path, json_get(rg, "start"), false, &lo);   /* touch: decision 2 */
-    (void)req_pos_in(r, r->path, json_get(rg, "end"), true, &hi);
+    (void)req_pos_in(r, r->file->path, json_get(rg, "start"), false, &lo);   /* touch: decision 2 */
+    (void)req_pos_in(r, r->file->path, json_get(rg, "end"), true, &hi);
     b = r->file->base + lo;
     e = r->file->base + hi;
     semantic_data(r, b, e < b ? b : e, &d);
@@ -2234,7 +2234,7 @@ static bool c_sym(Req *r, PqFiles *fs, uint32_t d, uint32_t ev, PqSym *s)
     PqLoc nm, ex;
     if (!f)
         return false;
-    len = e->len == 255 ? (uint32_t)strlen(cindex_name(ix, d)) : e->len;
+    len = cindex_ev_len(ix, e);
     xb = e->off;
     xe = e->off + len;
     if ((sc = cindex_scope_at(ix, e->file, e->off)) != 0) {
@@ -2772,7 +2772,7 @@ void lsp_signature_help(Req *r, JsonWriter *w)
     }
     id = intern_find(r->snap->tu.pp.in, t + p, ne - p);
     so = (uint32_t)p;
-    if (!pq_unplace(r->pq, pq_file(r->pq, r->path), r->file, (uint32_t)p, 0, false, &so,
+    if (!pq_unplace(r->pq, pq_file(r->pq, r->file->path), r->file, (uint32_t)p, 0, false, &so,
                     &touch))
         touch = true;                /* inside the edit: `so` is where it starts */
     m = !id ? NULL
@@ -3052,8 +3052,8 @@ void lsp_inlay_hints(Req *r, JsonWriter *w)
     HintArgs args = {0};
     int fi = c_file(r);
     uint32_t k, s;
-    (void)req_pos_in(r, r->path, json_get(rg, "start"), false, &lo);   /* touch: decision 2 */
-    (void)req_pos_in(r, r->path, json_get(rg, "end"), true, &hi);
+    (void)req_pos_in(r, r->file->path, json_get(rg, "start"), false, &lo);   /* touch: decision 2 */
+    (void)req_pos_in(r, r->file->path, json_get(rg, "end"), true, &hi);
     json_begin_array(w);
     if (fi < 0 || hi < lo) {
         json_end_array(w);
@@ -3832,8 +3832,8 @@ void lsp_code_action(Req *r, JsonWriter *w)
         json_end_array(w);
         return;
     }
-    (void)req_pos_in(r, r->path, json_get(rg, "start"), false, &lo);   /* touch: decision 2 */
-    (void)req_pos_in(r, r->path, json_get(rg, "end"), true, &hi);
+    (void)req_pos_in(r, r->file->path, json_get(rg, "start"), false, &lo);   /* touch: decision 2 */
+    (void)req_pos_in(r, r->file->path, json_get(rg, "end"), true, &hi);
     rb = f0->base + lo;
     re = f0->base + hi;
     if (re < rb)
