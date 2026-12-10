@@ -16,7 +16,7 @@ references, hover, rename, completion, semantic tokens).
 | Milestone 1 | Preprocessor (§5.1.1.2 phases 1–4, §6.10) + analyzers + index | |
 | Milestone 2 | LSP server over the index (JSON-RPC/stdio) | |
 | Priority | Compile time; huge generated files | "No such thing as overengineering." |
-| Token core | Streaming lexer over mmap'd input, compact 16-byte tokens / SoA buffers, expansion buffers recycled per top-level expansion (constant memory), SIMD scanning behind `#ifdef` with a scalar C99 fallback | Baseline on a 35 MB generated file: 21.9 s and 3.5 GB peak, against GCC's 3.0 s and 0.5 GB. The cause is eager lists plus retained expansion copies. |
+| Token core | Streaming lexer over input read into one location space, compact 16-byte tokens / SoA buffers, expansion buffers recycled per top-level expansion (constant memory), SIMD scanning behind `#ifdef` with a scalar C99 fallback | Baseline on a 35 MB generated file: 21.9 s and 3.5 GB peak, against GCC's 3.0 s and 0.5 GB. The cause is eager lists plus retained expansion copies. |
 | Parallelism | pthreads, both within a TU (parallel lexing/skeletons of included files, per-function parse→check→codegen) and across TUs (one driver process, work-stealing pool); deterministic output | One giant generated file must scale too. |
 | Caching | Content-addressed on-disk cache of per-header results (tokens, macro-table deltas, later decls/proofs), keyed by content hash + the macro state they depend on; shared by CLI, LSP and build daemon | |
 | Backend | Own SSA IR → direct x86-64 machine code → ELF `.o` (no assembler); a fast baseline path plus an optimizing path over the same IR; AArch64 later | Compile time. |
@@ -39,8 +39,9 @@ Skeleton (per file, static) ─► config-space analysis (cond) and guard checks
 The source manager reserves one 4 GiB virtual-address region, and a `SrcLoc`
 is a 32-bit offset into it, so **the text at any location is `region + loc`**.
 
-- Files are mmapped (≥ 64 KiB) or read into page-aligned slots, each followed
-  by zero padding, so scanners never bounds-check.
+- Files are read (never mapped, so a loaded text never follows the disk:
+  `selftest_text_owned`) into page-aligned slots, each followed by zero
+  padding, so scanners never bounds-check.
 - Synthesized spellings (`##`, `#`, builtins, `_Pragma`, cleaned splices) are
   appended to *scratch* chunks in the same space.
 - Line tables are built lazily. `-E` uses a forward-moving line cursor

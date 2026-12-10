@@ -94,7 +94,8 @@ design's.
     disk.
   - A UTF-8 BOM is stripped on the `read` and mmap paths alike (Round 211;
     before it, a file of 64 KiB or more that started with a BOM gave
-    `unknown type name '\U0000feffint'`, P10).
+    `unknown type name '\U0000feffint'`, P10). Since 2026-12-10 every file
+    is read; there is no mmap path.
   - The overlay path keeps it.
 - **Rename verifier.** `crename.c` checks a unit as it is and again with
   the edits served by an overlay (`run_check`, `crename.c:55`), then

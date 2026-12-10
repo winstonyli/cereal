@@ -9,7 +9,6 @@
 #include <unistd.h>
 
 #define REGION_SIZE (((size_t)1 << 32) + ((size_t)1 << 20))
-#define MMAP_THRESHOLD (64u * 1024u)
 #define SCRATCH_CHUNK (1u << 20)
 
 static size_t ps;
@@ -178,7 +177,7 @@ static SrcFile *load_locked(SrcMgr *sm, const char *path, SrcFileKind kind)
     SrcFile *f = path_find(sm, norm);
     struct stat st;
     int fd;
-    size_t size, bom;
+    size_t size, got, bom;
     SrcLoc base;
     if (f)
         return f->id < 0 ? NULL : f;
@@ -212,23 +211,15 @@ static SrcFile *load_locked(SrcMgr *sm, const char *path, SrcFileKind kind)
         return missing_file(sm, norm);
     }
     base = reserve(sm, size + SRC_PAD);
-    if (size >= MMAP_THRESHOLD) {
-        void *p = mmap(sm->region + base, size, PROT_READ | PROT_WRITE,
-                       MAP_PRIVATE | MAP_FIXED, fd, 0);
-        if (p == MAP_FAILED) {
-            close(fd);
-            return NULL;
-        }
-    } else {
-        size_t got = 0;
-        while (got < size) {
-            ssize_t r = read(fd, sm->region + base + got, size - got);
-            if (r <= 0)
-                break;
-            got += (size_t)r;
-        }
-        size = got;
+    /* read, never mapped: the text must not follow the disk (a mapping shows
+     * later writes and faults past a truncation; selftest_text_owned) */
+    for (got = 0; got < size;) {
+        ssize_t r = read(fd, sm->region + base + got, size - got);
+        if (r <= 0)
+            break;
+        got += (size_t)r;
     }
+    size = got;
     /* libcpp drops a UTF-8 byte order mark */
     if ((bom = bom_len(sm->region + base, size)) != 0) {
         memmove(sm->region + base, sm->region + base + bom, size - bom);
@@ -459,9 +450,54 @@ const char *srcmgr_line_text(SrcFile *f, uint32_t line, uint32_t *len)
     return f->buf + b;
 }
 
+/* A loaded file's text is the process's own: rewritten on disk in place with
+ * the same size, then truncated, it reads as loaded (a mapping of the file
+ * would show the rewrite and fault on the truncation).  Large enough to have
+ * been mapped. */
+static uint32_t selftest_text_owned(void)
+{
+    enum { N = 256 * 1024 };
+    char path[] = "/tmp/cereal-srcmgr-XXXXXX";
+    char *text = xmalloc(N);
+    Arena a = {0};
+    SrcMgr sm;
+    SrcFile *f;
+    uint32_t bad = 0, i;
+    int fd = mkstemp(path);
+    memset(text, 'a', N);
+    if (fd < 0 || write(fd, text, N) != N) {
+        fprintf(stderr, "srcmgr selftest: cannot write %s\n", path);
+        free(text);
+        return 1;
+    }
+    srcmgr_init(&sm, &a);
+    f = srcmgr_load(&sm, path, SF_USER);
+    memset(text, 'b', N);
+    if (!f || f->size != N || pwrite(fd, text, N, 0) != N) {
+        fprintf(stderr, "srcmgr selftest: cannot load or rewrite %s\n", path);
+        bad++;
+    } else {
+        for (i = 0; i < N && f->buf[i] == 'a'; i++)
+            ;
+        if (i < N) {
+            fprintf(stderr, "srcmgr selftest: byte %u shows the rewrite on disk\n", i);
+            bad++;
+        } else if (ftruncate(fd, 1) != 0 || f->buf[N - 1] != 'a') {
+            fprintf(stderr, "srcmgr selftest: the truncated file's text changed\n");
+            bad++;
+        }
+    }
+    close(fd);
+    unlink(path);
+    free(text);
+    srcmgr_free(&sm);
+    arena_free(&a);
+    return bad;
+}
+
 /* `cereal selftest srcmgr`: srcmgr_line_text against a scan from the line's
  * start to the first \n or \r, on every line of buffers with each break kind
- * and with and without a final break. */
+ * and with and without a final break; and selftest_text_owned. */
 int srcmgr_selftest(void)
 {
     static const char *const bufs[] = {
@@ -489,6 +525,7 @@ int srcmgr_selftest(void)
     }
     srcmgr_free(&sm);
     arena_free(&a);
+    bad += selftest_text_owned();
     return bad != 0;
 }
 
