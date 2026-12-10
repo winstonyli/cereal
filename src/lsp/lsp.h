@@ -195,6 +195,10 @@ void lsp_config_swap(LspConfig *n);  /* n (heap) becomes current; the old one is
 void lsp_config_ref(LspConfig *c);   /* c is current, or already referenced */
 void lsp_config_unref(LspConfig *c);
 bool lsp_builder_idle(void);         /* no build queued or running */
+/* path's text on disk now hashes to hash (cindex_hash, no byte order mark): the
+ * units whose snapshot read another text of it build again.  Told by the index
+ * sweep (pstate_sweep) and by a query that placed into it (pq_free). */
+void lsp_file_changed(const char *path, uint64_t hash);
 
 /* `cereal index-summary ARGS` (indexsum.c): argv without the mode word. */
 int indexsum_main(int argc, char **argv);

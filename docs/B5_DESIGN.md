@@ -1082,8 +1082,21 @@ headers, a few thousand at 1,000 TUs. Each stat is about 1 µs, so a
 whole sweep takes milliseconds.
 
 This one mechanism covers edits outside the editor: git checkout, code
-generation and build steps. `didChangeWatchedFiles` would only make the
-sweep faster to notice changes, so it is parked (18).
+generation and build steps. It reaches the open units' snapshots too
+(2026-12-09): each path whose hash changed is told to the server
+(`lsp_file_changed`), which builds again every unit with a document whose
+snapshot read another text of it (a file that is not open; an open one is
+the client's), by the hash its check recorded (the snapshot's buffer, which
+may be a mapping of the changed file, is not read). A unit whose build is
+queued is left to it; one building is built once more after
+(`u->recheck`), not cancelled, so queries during a build cannot starve it.
+A query that places into such a file finds the same (its snapshot text is
+not the disk's; `pq_free` tells it), so a file a query touches is caught at
+once, and the sweep catches the rest (diagnostics, units no one queries).
+Until then a rename refuses (`plan_texts`, every file the plan placed into),
+and other answers are placed in the disk's text or dropped where it changed.
+`didChangeWatchedFiles` would only make the sweep faster to notice changes,
+so it is parked (18).
 
 ### 7.4 Compile DB changes
 

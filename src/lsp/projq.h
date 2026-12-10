@@ -22,6 +22,8 @@ typedef struct PqFile {
     bool open;                   /* cur may differ from the disk's: the request's or
                                   * an open document's text */
     bool loaded, hashed, lines_built;
+    bool moved;                  /* not open, and a snapshot read another text: pq_free
+                                  * tells lsp_file_changed */
     struct {                     /* the disk's text, read when first needed (open
                                   * only: else it is cur), and its edit to cur */
         const char *text;
@@ -63,7 +65,9 @@ typedef struct PqFiles {
  * (borrowed for the run); path NULL for none. */
 void pq_init(PqFiles *fs, WsDocText doc_text, PosEncoding enc, const char *path,
              const char *text, size_t len);
-void pq_free(PqFiles *fs);          /* also asks for a sweep if fs->hint, and logs a cut answer */
+void pq_free(PqFiles *fs);          /* also asks for a sweep if fs->hint, tells
+                                     * lsp_file_changed of each moved file, and logs
+                                     * a cut answer */
 PqFile *pq_file(PqFiles *fs, const char *path);
 
 /* Places move between the client's text of f and a source: a snapshot's buffer
@@ -85,6 +89,8 @@ bool pq_unplace(PqFiles *fs, PqFile *f, const SrcFile *to, uint32_t off, uint32_
  * records are: then its places go through pq_place from NULL.  False hints the
  * sweep (the record is stale). */
 bool pq_disk_is(PqFiles *fs, PqFile *f, uint64_t fhash);
+/* Whether f's client text is the snapshot buffer sf's (false: it has none). */
+bool pq_is_snapshot(PqFiles *fs, PqFile *f, const SrcFile *sf);
 /* The hash of f's client text; false: it has none. */
 bool pq_hash(PqFiles *fs, PqFile *f, uint64_t *out);
 /* The LSP line and character (the client's encoding) of off in f's client text;

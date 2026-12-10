@@ -461,18 +461,20 @@ size_t pstate_eval(PState *ps)
     return became;
 }
 
-size_t pstate_sweep(PState *ps, const char *path)
+size_t pstate_sweep(PState *ps, const char *path,
+                    void (*changed)(const char *path, uint64_t hash))
 {
     uint64_t now = realtime_ns();
-    size_t i, changed = 0;
-    if (path) {
-        PPath *p = path_get(ps, path, false);
-        return p && refresh(p, now);
+    size_t i, n = 0;
+    for (i = 0; i < (path ? 1 : ps->cap); i++) {
+        PPath *p = path ? path_get(ps, path, false) : ps->slots[i];
+        if (p && refresh(p, now)) {
+            n++;
+            if (changed)
+                changed(p->path, p->hash);
+        }
     }
-    for (i = 0; i < ps->cap; i++)
-        if (ps->slots[i] && refresh(ps->slots[i], now))
-            changed++;
-    return changed;
+    return n;
 }
 
 /* Every file whose hash is not known yet is read (the startup sweep, 7.2). */

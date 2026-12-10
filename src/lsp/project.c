@@ -849,7 +849,7 @@ static void reset_backoff(void)
 /* Looks at every file and the compile database again (7.3). */
 static void sweep_all(void)
 {
-    size_t changed = pstate_sweep(&P.ps, NULL);
+    size_t changed = pstate_sweep(&P.ps, NULL, lsp_file_changed);
     P.cnt.sweeps++;
     if (changed)
         reset_backoff();
@@ -957,7 +957,7 @@ static void do_event(const Event *e)
     case EV_SAVE:
         if (!P.have_store)
             break;
-        if (pstate_sweep(&P.ps, e->path))
+        if (pstate_sweep(&P.ps, e->path, lsp_file_changed))
             reset_backoff();
         if (P.cfg->db_path && !strcmp(P.cfg->db_path, e->path))
             check_compdb();

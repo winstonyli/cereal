@@ -8,6 +8,8 @@
 
 #include "project.h"
 
+static uint64_t cur_hash(PqFile *f);
+
 void pq_init(PqFiles *fs, WsDocText doc_text, PosEncoding enc, const char *path,
              const char *text, size_t len)
 {
@@ -34,6 +36,8 @@ void pq_free(PqFiles *fs)
     }
     for (i = 0; i < fs->v.len; i++) {
         PqFile *f = fs->v.data[i];
+        if (f->moved)
+            lsp_file_changed(f->path, cur_hash(f));
         free(f->path);
         free(f->own);
         free(f->disk.own);
@@ -146,6 +150,9 @@ static const CIdxEdit *source_edit(PqFile *f, const SrcFile *src)
         if (f->snap.sf != src) {
             f->snap.sf = src;
             cindex_text_edit(src->buf, src->size, f->cur, f->curlen, &f->snap.edit);
+            /* a file not open is the disk's: a snapshot that read another text
+             * of it is told at pq_free */
+            f->moved |= !f->open && !f->snap.edit.same;
         }
         return &f->snap.edit;
     }
@@ -194,6 +201,11 @@ bool pq_disk_is(PqFiles *fs, PqFile *f, uint64_t fhash)
         return true;
     fs->hint = true;
     return false;
+}
+
+bool pq_is_snapshot(PqFiles *fs, PqFile *f, const SrcFile *sf)
+{
+    return load(fs, f) && source_edit(f, sf)->same;
 }
 
 bool pq_hash(PqFiles *fs, PqFile *f, uint64_t *out)

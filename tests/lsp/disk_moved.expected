@@ -1,0 +1,189 @@
+>> initialize
+{
+ "positionEncoding": "utf-8",
+ "providers": [
+  "callHierarchyProvider",
+  "completionProvider",
+  "declarationProvider",
+  "definitionProvider",
+  "documentHighlightProvider",
+  "documentSymbolProvider",
+  "experimental",
+  "foldingRangeProvider",
+  "hoverProvider",
+  "inactiveRegionsProvider",
+  "positionEncoding",
+  "referencesProvider",
+  "renameProvider",
+  "semanticTokensProvider",
+  "signatureHelpProvider",
+  "textDocumentSync",
+  "typeDefinitionProvider",
+  "workspaceSymbolProvider"
+ ]
+}
+>> initialized
+>> didOpen diskmv/dm_main.c
+>> didOpen diskmv/dm_s.c
+>> (idle)
+>> cereal/indexWait
+null
+## a header not open changes on disk, unannounced, so that val's old offsets lie in the changed text: the rename's plan dropped every place in it and still compares it (plan_texts): refused as not built, not blamed on a diagnostic
+>> textDocument/rename
+{
+ "error": {
+  "code": -32801,
+  "message": "the document changed; its edit is not built yet"
+ }
+}
+## that request placed into the header and found the disk's text not the snapshot's (pq_free, lsp_file_changed): the unit builds again, and the rename is answered in the new text
+>> (idle)
+>> textDocument/definition
+[
+ {
+  "range": {
+   "end": {
+    "character": 7,
+    "line": 1
+   },
+   "start": {
+    "character": 4,
+    "line": 1
+   }
+  },
+  "uri": "file://$ROOT/diskmv/dm_h.h"
+ }
+]
+>> textDocument/rename
+{
+ "changes": {
+  "file://$ROOT/diskmv/dm_h.h": [
+   {
+    "newText": "v2",
+    "range": {
+     "end": {
+      "character": 7,
+      "line": 1
+     },
+     "start": {
+      "character": 4,
+      "line": 1
+     }
+    }
+   }
+  ],
+  "file://$ROOT/diskmv/dm_main.c": [
+   {
+    "newText": "v2",
+    "range": {
+     "end": {
+      "character": 26,
+      "line": 1
+     },
+     "start": {
+      "character": 23,
+      "line": 1
+     }
+    }
+   }
+  ]
+ }
+}
+## no request places into dm_sh.h: the index's sweep of it (here for a save; the timed sweep is the same pstate_sweep) sees its new text and tells lsp_file_changed; dm_s.c builds again and its diagnostics say sv is gone
+<< textDocument/publishDiagnostics file://$ROOT/diskmv/dm_s.c
+{
+ "diagnostics": [],
+ "version": 1
+}
+>> textDocument/didSave
+>> cereal/indexWait
+null
+>> (idle)
+<< textDocument/publishDiagnostics file://$ROOT/diskmv/dm_s.c
+{
+ "diagnostics": [
+  {
+   "message": "'sv' undeclared (first use in this function)",
+   "range": {
+    "end": {
+     "character": 23,
+     "line": 1
+    },
+    "start": {
+     "character": 21,
+     "line": 1
+    }
+   },
+   "relatedInformation": [
+    {
+     "location": {
+      "range": {
+       "end": {
+        "character": 21,
+        "line": 1
+       },
+       "start": {
+        "character": 21,
+        "line": 1
+       }
+      },
+      "uri": "file://$ROOT/diskmv/dm_s.c"
+     },
+     "message": "each undeclared identifier is reported only once for each function it appears in"
+    }
+   ],
+   "severity": 1,
+   "source": "cereal"
+  }
+ ],
+ "version": 1
+}
+## a change seen while the unit builds (its check held; a definition placing into the header sees it): not a cancel, one more build after it (u->recheck); sv, moved down a line, is then defined on line 1
+>> textDocument/didSave
+>> cereal/indexWait
+null
+>> (idle)
+>> cereal/holdChecks
+null
+>> textDocument/didChange
+>> textDocument/hover
+null
+>> textDocument/definition
+[
+ {
+  "range": {
+   "end": {
+    "character": 6,
+    "line": 1
+   },
+   "start": {
+    "character": 4,
+    "line": 1
+   }
+  },
+  "uri": "file://$ROOT/diskmv/dm_sh.h"
+ }
+]
+>> cereal/holdChecks
+null
+>> (idle)
+>> textDocument/definition
+[
+ {
+  "range": {
+   "end": {
+    "character": 6,
+    "line": 1
+   },
+   "start": {
+    "character": 4,
+    "line": 1
+   }
+  },
+  "uri": "file://$ROOT/diskmv/dm_sh.h"
+ }
+]
+>> shutdown
+null
+>> exit
+exit 0

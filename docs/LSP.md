@@ -31,8 +31,9 @@ It also runs fast on huge generated files.
   source file, or a header opened on its own. When a built unit is seen
   to include such a header, the header moves to that unit and gets its
   features with the includer's flags, as it is really compiled.
-- **Builder:** one builder thread. An edit bumps the unit's wanted
-  generation and cancels its running build: `PP.cancel` is an atomic flag
+- **Builder:** one builder thread. An edit, or a new disk text of a file
+  the unit's snapshot read (B5_DESIGN.md 7.3, `lsp_file_changed`), bumps
+  the unit's wanted generation and cancels its running build: `PP.cancel` is an atomic flag
   checked once per token, inherited by parallel workers. The builder then
   freezes the editor buffers into an *overlay* (the source manager reads
   it before the disk) and builds preprocessing, analyses, index and macro
@@ -742,7 +743,12 @@ exclusive, with no edit and at a deletion; a rename refusal names its
 place in the client's text of a header changed on disk unannounced), `fixit_nolit` (no `codeActionProvider` without literal support)
 and `fixall_async` (checks held: a fix-all is not answered, a hover and a
 quick fix are, the fix-all follows the release; steps `defer`, `await`,
-`unanswered`).
+`unanswered`), `disk_moved` (a header not open rewritten on disk,
+unannounced: a rename refused while its places in it are dropped, the unit
+built again from that query, the rename then answered in the new text; a
+header no query touches caught by the index's sweep of it, its includer's
+diagnostics redone; a change seen while a check is held builds once more
+after it).
 `tests/lsp/hints` (B4b): every row of B4_DESIGN 6.5 in one function
 (`hints.json`; a first-line range and a second-line range; checks held: a
 hint request after an insert at the top is answered at once from the carried

@@ -1660,10 +1660,7 @@ void lsp_folding(Req *r, JsonWriter *w)
 static bool text_is_snapshot(Req *r, const char *path)
 {
     const SrcFile *sf = cindex_srcfile(&r->snap->tu.sm, path);
-    uint64_t h;
-    if (!sf)
-        return true;
-    if (pq_hash(r->pq, pq_file(r->pq, path), &h) && h == cindex_hash(sf->buf, sf->size))
+    if (!sf || pq_is_snapshot(r->pq, pq_file(r->pq, path), sf))
         return true;
     r->modified = true;
     return false;
@@ -1814,12 +1811,13 @@ static void ren_plan_group(RenPlan *p)
     }
 }
 
-/* NULL, or why not: every file of the plan has the client's text in the snapshot. */
+/* NULL, or why not: every file the plan placed into has the client's text in the
+ * snapshot, those whose places all fell in the edit (none in p->pf) too. */
 static const char *plan_texts(Req *r, const RenPlan *p)
 {
     size_t i;
-    for (i = 0; i < p->pf.len; i++)
-        if (!text_is_snapshot(r, p->pf.data[i]->path))
+    for (i = 0; i < p->fs->v.len; i++)
+        if (!text_is_snapshot(r, p->fs->v.data[i]->path))
             return TEXT_MOVED;
     return NULL;
 }

@@ -44,6 +44,8 @@ typedef struct Unit {
     long long want, built;
     uint32_t cancel;          /* atomic */
     bool queued, building;
+    bool recheck;             /* a file it read changed on disk while it built
+                               * (lsp_file_changed): build once more after */
     /* VIEW_* bits: a semantic token or inlay hint answer lacked the unit's own
      * index: tell the client to ask again when a check publishes one (S.m) */
     unsigned views_stale;
@@ -562,6 +564,64 @@ static void schedule(Unit *u) /* S.m held */
         vec_push(&S.queue, u);
     }
     cond_broadcast(&S.work);
+}
+
+/* Whether some document has u's features (it is worth building). */
+static bool unit_open(const Unit *u) /* S.m held */
+{
+    size_t i;
+    for (i = 0; i < S.docs.len; i++)
+        if (S.docs.data[i]->unit == u)
+            return true;
+    return false;
+}
+
+/* Whether u's current snapshot read a text of path other than the one hashing
+ * to hash: by the hash its check recorded (the snapshot's buffer is not read:
+ * a mapped file truncated on disk would fault), else, with no index of that
+ * text, by whether it read path at all. */
+static bool snapshot_differs(const Unit *u, const char *path, uint64_t hash) /* S.m held */
+{
+    const Snapshot *s = u->snap;
+    int fi;
+    if (s->gen != u->want)          /* its last build failed: an edit retries it */
+        return false;
+    if (s->cidx && !s->cidx_carried && (fi = cindex_file(s->cidx, path)) >= 0 &&
+        !s->cidx->files[fi].stale)
+        return s->cidx->files[fi].hash != hash;
+    return snapshot_has((Snapshot *)s, path);
+}
+
+/* A file's disk text now hashes to hash (lsp.h).  An open document is the
+ * client's text, not the disk's: its edits schedule.  Of the units with a
+ * document: a queued build reads the disk when it starts; a running one may
+ * have read the old text, and is followed by one more (u->recheck, not a
+ * cancel: a query during the build would cancel it again); an idle unit whose
+ * snapshot read another text builds again. */
+void lsp_file_changed(const char *path, uint64_t hash)
+{
+    size_t i;
+    mutex_lock(&S.m);
+    for (i = 0; !doc_find(path) && i < S.units.len; i++) {
+        Unit *u = S.units.data[i];
+        if (!u->snap || u->queued || !unit_open(u))
+            continue;
+        if (u->building)
+            u->recheck = true;
+        else if (snapshot_differs(u, path, hash))
+            schedule(u);
+    }
+    mutex_unlock(&S.m);
+}
+
+/* The builder is done with u (its build, and its check if it had one). */
+static void build_done(Unit *u) /* S.m held */
+{
+    u->building = false;
+    if (u->recheck) {
+        u->recheck = false;
+        schedule(u);
+    }
 }
 
 /* After a snapshot of u: headers opened on their own that u includes move
@@ -1115,7 +1175,7 @@ static void *builder_main(void *arg)
             snapshot_release(snap);
         }
         if (!checking) /* a barrier (waitIdle) also waits for the check */
-            u->building = false;
+            build_done(u);
         cond_broadcast(&S.done);
         mutex_unlock(&S.m);
         snapshot_release(old);
@@ -1167,7 +1227,7 @@ static void *builder_main(void *arg)
                 }
             }
             checking->check_state = CHECK_DONE;
-            u->building = false;
+            build_done(u);
             cond_broadcast(&S.done);
             mutex_unlock(&S.m);
             cindex_free(prev); /* a request may still hold it */
@@ -2168,7 +2228,8 @@ int lsp_main(FILE *in, FILE *out)
         cond_wait(&S.done, &S.m);
     mutex_unlock(&S.m);
     pthread_join(S.builder, NULL);
-    project_stop();             /* before the units: it reads no unit, but ends first (4.4) */
+    project_stop();             /* before the units: it reads them only under S.m
+                                 * (lsp_file_changed), and ends first (4.4) */
     {
         size_t i;
         for (i = 0; i < S.units.len; i++) {

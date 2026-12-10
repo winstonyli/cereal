@@ -147,9 +147,11 @@ void pstate_allocate(PState *ps, bool force, size_t *added, size_t *dropped);
 bool pstate_bad_status(int status);
 
 /* Looks at the files again (7.2): path NULL: every one; else that one.
- * Returns how many had a different hash.  pstate_eval then re-decides which
- * units are stale and returns how many became stale. */
-size_t pstate_sweep(PState *ps, const char *path);
+ * Returns how many had a different hash, each also told to changed (if not
+ * NULL) with its new hash (0: gone).  pstate_eval then re-decides which units
+ * are stale and returns how many became stale. */
+size_t pstate_sweep(PState *ps, const char *path,
+                    void (*changed)(const char *path, uint64_t hash));
 size_t pstate_eval(PState *ps);
 
 /* (Re)loads tu's manifest from the store, e.g. after a job wrote it, then
