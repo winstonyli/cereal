@@ -1,5 +1,5 @@
 ---
-status: active
+status: draft
 ---
 
 # Lazy blobs: sharing by cell class — implementation plan
