@@ -38,6 +38,16 @@
  {"send": {"id": 13, "method": "cereal/holdChecks", "params": {"hold": false}}},
  {"idle": true},
  {"send": {"id": 14, "method": "textDocument/definition", "params": {"textDocument": {"uri": "file://$ROOT/diskmv/dm_s.c"}, "position": {"line": 1, "character": 22}}}},
+ {"note": "the same, seen by the sweep (a save) and by no request: indexWait with idle false returns once the scheduler took the save (its jobs wait for the builder, so the full barrier would not return under the hold); one more build, and sv is on line 2"},
+ {"send": {"id": 20, "method": "cereal/holdChecks", "params": {"hold": true}}},
+ {"send": {"method": "textDocument/didChange", "params": {"textDocument": {"uri": "file://$ROOT/diskmv/dm_s.c", "version": 3}, "contentChanges": [{"text": "#include \"dm_sh.h\"\nint g(void) { return sv; }\n\n\n"}]}}},
+ {"send": {"id": 21, "method": "textDocument/hover", "params": {"textDocument": {"uri": "file://$ROOT/diskmv/dm_s.c"}, "position": {"line": 1, "character": 1}}}},
+ {"write": "diskmv/dm_sh.h", "text": "/* x */\n/* y */\nint sv;\n"},
+ {"send": {"method": "textDocument/didSave", "params": {"textDocument": {"uri": "file://$ROOT/diskmv/dm_sh.h"}}}},
+ {"send": {"id": 22, "method": "cereal/indexWait", "params": {"idle": false}}},
+ {"send": {"id": 23, "method": "cereal/holdChecks", "params": {"hold": false}}},
+ {"idle": true},
+ {"send": {"id": 24, "method": "textDocument/definition", "params": {"textDocument": {"uri": "file://$ROOT/diskmv/dm_s.c"}, "position": {"line": 1, "character": 22}}}},
  {"send": {"id": 9, "method": "shutdown"}},
  {"send": {"method": "exit"}}
 ]

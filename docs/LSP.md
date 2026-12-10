@@ -653,7 +653,9 @@ publishes a result by reloading the unit's manifest and bumping `GEN`.
   differently, the same place can belong to two entities (R1 refuses the
   rename), and a static of one configuration is not the other's. Entries that
   never compile are best excluded with `cereal.index.paths`.
-- Test-only requests: `cereal/indexStats`, `cereal/indexWait` (a barrier),
+- Test-only requests: `cereal/indexStats`, `cereal/indexWait` (a barrier;
+  with `{"idle": false}` only for the events posted so far, since index jobs
+  wait for the builder and the full barrier never returns under a held check),
   `cereal/indexHold`, and `cereal/holdChecks` with `gate` (a rename waits after
   its units' checks). `tests/proj_test.py` drives them; the other LSP tests
   run with `CEREAL_INDEX_ENABLE=0`.

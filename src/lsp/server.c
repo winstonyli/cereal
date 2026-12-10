@@ -2172,7 +2172,8 @@ int lsp_main(FILE *in, FILE *out)
             send_json(&sb);
             sb_free(&sb);
         } else if (!strcmp(method, "cereal/indexWait") && id) {
-            project_wait();     /* test only: a barrier for the scheduler */
+            /* test only: a barrier for the scheduler (project.h) */
+            project_wait(json_bool_of(json_get(params, "idle"), true));
             respond_null(id);
         } else if (!strcmp(method, "cereal/indexHold") && id) {
             project_hold(json_bool_of(json_get(params, "hold"), false));

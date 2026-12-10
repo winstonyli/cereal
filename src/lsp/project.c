@@ -1551,7 +1551,7 @@ void project_hold(bool hold)
     mutex_unlock(&P.m);
 }
 
-void project_wait(void)
+void project_wait(bool idle)
 {
     unsigned n;
     Event e;
@@ -1567,7 +1567,7 @@ void project_wait(void)
     e.arg = NULL;
     vec_push(&P.events, e);
     cond_broadcast(&P.wake);
-    while (!P.stop && !(P.ready && P.sync_done >= n && P.idle))
+    while (!P.stop && !(P.ready && P.sync_done >= n && (P.idle || !idle)))
         cond_wait(&P.idle_cv, &P.m);
     mutex_unlock(&P.m);
 }

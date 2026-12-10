@@ -183,6 +183,34 @@ null
   "uri": "file://$ROOT/diskmv/dm_sh.h"
  }
 ]
+## the same, seen by the sweep (a save) and by no request: indexWait with idle false returns once the scheduler took the save (its jobs wait for the builder, so the full barrier would not return under the hold); one more build, and sv is on line 2
+>> cereal/holdChecks
+null
+>> textDocument/didChange
+>> textDocument/hover
+null
+>> textDocument/didSave
+>> cereal/indexWait
+null
+>> cereal/holdChecks
+null
+>> (idle)
+>> textDocument/definition
+[
+ {
+  "range": {
+   "end": {
+    "character": 6,
+    "line": 2
+   },
+   "start": {
+    "character": 4,
+    "line": 2
+   }
+  },
+  "uri": "file://$ROOT/diskmv/dm_sh.h"
+ }
+]
 >> shutdown
 null
 >> exit

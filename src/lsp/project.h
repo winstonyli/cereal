@@ -31,10 +31,13 @@ void project_save(const char *path);             /* didSave */
 bool project_response(const JsonValue *id);
 
 /* Test requests: cereal/indexStats writes an object; cereal/indexWait blocks
- * the caller until the scheduler has nothing to do; cereal/indexHold parks
+ * the caller until the scheduler has nothing to do, or with {"idle": false}
+ * only until it has taken the events posted so far (a save's sweep: jobs wait
+ * for the builder, so the full barrier never returns under a held check);
+ * cereal/indexHold parks
  * the jobs that start (and so keeps them running) while true. */
 void project_stats(JsonWriter *w);
-void project_wait(void);
+void project_wait(bool idle);
 void project_hold(bool hold);
 
 /* The project's names for workspace/symbol (projidx.h); NULL when indexing is
