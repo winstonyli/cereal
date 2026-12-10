@@ -577,8 +577,8 @@ static bool unit_open(const Unit *u) /* S.m held */
 }
 
 /* Whether u's current snapshot read a text of path other than the one hashing
- * to hash: by the hash its check recorded (the snapshot's buffer is not read:
- * a mapped file truncated on disk would fault), else, with no index of that
+ * to hash: by the hash its check recorded (no snapshot text is hashed under
+ * S.m), else, with no index of that
  * text, by whether it read path at all. */
 static bool snapshot_differs(const Unit *u, const char *path, uint64_t hash) /* S.m held */
 {

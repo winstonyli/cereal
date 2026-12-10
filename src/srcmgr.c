@@ -2,6 +2,7 @@
 #define _DEFAULT_SOURCE 1
 #include "srcmgr.h"
 
+#include <errno.h>
 #include <fcntl.h>
 #include <string.h>
 #include <sys/mman.h>
@@ -215,6 +216,8 @@ static SrcFile *load_locked(SrcMgr *sm, const char *path, SrcFileKind kind)
      * later writes and faults past a truncation; selftest_text_owned) */
     for (got = 0; got < size;) {
         ssize_t r = read(fd, sm->region + base + got, size - got);
+        if (r < 0 && errno == EINTR)
+            continue;
         if (r <= 0)
             break;
         got += (size_t)r;
@@ -467,6 +470,10 @@ static uint32_t selftest_text_owned(void)
     memset(text, 'a', N);
     if (fd < 0 || write(fd, text, N) != N) {
         fprintf(stderr, "srcmgr selftest: cannot write %s\n", path);
+        if (fd >= 0) {
+            close(fd);
+            unlink(path);
+        }
         free(text);
         return 1;
     }
