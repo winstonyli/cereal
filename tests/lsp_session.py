@@ -23,8 +23,9 @@ that directory's absolute path, and in the transcript it is put back.
                                        METHOD for URI not yet recorded (after
                                        an idle step: e.g. both phases' diag-
                                        nostics of one edit)
-  {"write": PATH, "text": TEXT}       create a workspace file (removed at
-                                       the end), e.g. compile_commands.json
+  {"write": PATH, "text": TEXT}       create a workspace file, and its
+                                       directories (removed at the end),
+                                       e.g. compile_commands.json
   {"send": REQUEST, "defer": true}     a request whose response is not awaited
                                        until {"await": ID}; the requests sent
                                        meanwhile are answered first
@@ -112,6 +113,7 @@ def main():
     out = []
     texts = {}  # path -> the document's text (open, and full-text changes)
     written = []
+    made = []     # directories a write made (removed at the end)
     restore = []  # (path, text) of files --flags appended to
     deferred = {}  # id -> (request, step) not awaited yet
 
@@ -145,6 +147,12 @@ def main():
             continue
         if "write" in st:
             path = os.path.join(ROOT, st["write"])
+            d = top = os.path.dirname(path)
+            while not os.path.isdir(os.path.dirname(top)):
+                top = os.path.dirname(top)
+            if not os.path.isdir(d):         # a scenario's own workspace
+                os.makedirs(d)
+                made.append(top)
             with open(path, "w") as f:
                 f.write(st["text"])
             if path not in written:      # a file may be rewritten mid-session
@@ -262,6 +270,8 @@ def main():
     rc = p.wait(timeout=60)
     for path in written:
         os.remove(path)
+    for d in reversed(made):                 # (empty now, unless the server left files)
+        shutil.rmtree(d, ignore_errors=True)
     for path, old in restore:
         with open(path, "w") as f:
             f.write(old)
