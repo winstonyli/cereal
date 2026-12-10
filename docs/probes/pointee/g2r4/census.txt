@@ -1,0 +1,66 @@
+functions 3777 translated 1070 not translated 2707
+
+== first refusal note per untranslated function (top 25 of 66 distinct); the note order is the scan's (scan notes are listed together, in scan order; an evaluator refusal is a single note)
+  547  the pointer X to a non-integer
+  392  a field of a pointer that is not a parameter plus an index
+  386  the global, static or function X
+  202  a call of a function without a prototype or with a variable argument list
+  196  a field that is not one of the pointer's integer arrays
+  126  a switch, computed goto or open block
+  115  the object X of a type outside the subset
+  102  the addr operation
+   65  the pointer X to an incomplete struct
+   58  a pointer that is assigned two allocations
+   55  a call with a pointer result
+   45  a call, store or read through a pointer in an initializer element that is not an integer
+   40  a call with a result outside the subset
+   38  a post-increment of something but a local
+   35  the va operation
+   31  the pointer X d
+   27  a pointer field of an indexed element
+   27  a pointer register with no single allocation
+   25  a pointer assigned a non-pointer (NULL or an integer)
+   16  a pointer comparison
+   13  a struct or array by value
+   12  the ptrdiff operation
+   12  a comparison or pointer used as a value
+   12  the pointer X t
+   11  a pointer local whose initializer is not its allocation
+
+== (for reference) functions naming the note anywhere, top 12
+ 1058  the pointer X to a non-integer
+  912  a field of a pointer that is not a parameter plus an index
+  771  the global, static or function X
+  277  a call of a function without a prototype or with a variable argument list
+  251  the object X of a type outside the subset
+  196  a field that is not one of the pointer's integer arrays
+  159  a pointer register with no single allocation
+  136  the addr operation
+  126  a switch, computed goto or open block
+  120  a field of something but a dereferenced pointer parameter
+  101  the pointer X to an incomplete struct
+   95  the pointer X d
+
+== by message text (NOT bypass): functions whose FIRST note is of the class / whose ONLY notes (all of them) are of the class
+  200 first    200 all-notes-in-class   a  pointer store to a field / through a pointer
+  554 first    153 all-notes-in-class   b  T** / pointer-to-pointer ('the pointer X to a non-integer', 'a pointer element')
+   25 first     16 all-notes-in-class   c  NULL/int write to a pointer local ('a pointer assigned a non-pointer')
+   92 first     72 all-notes-in-class   d  'the pointer local X'
+    0 first      0 all-notes-in-class   e  'an assignment to a parameter or a pointer'
+   12 first      8 all-notes-in-class   f  'a comparison or pointer used as a value' (pointer parameter assigned)
+
+== ONLY, by bypass (bypass the one refusal in a scratch build; the function translates): baseline-untranslated functions that the bypass run translates
+   46 translate (33 reach)   bypass a (run ca)
+   45 translate (44 reach)   bypass b (run cb)
+   17 translate (15 reach)   bypass c (run v2)
+    0 translate (0 reach)   bypass d (run cd)
+    0 translate (0 reach)   bypass e (run ce)
+    5 translate (4 reach)   bypass f (run cf)
+
+== where the functions of each class go when only that refusal is bypassed (their note in the bypass run, top 6): first-note-of-class functions that still do not translate
+ bypass a: 154 still stopping; next notes: 30 a call with a pointer result; 30 a field that is not one of the pointer's integer arrays; 21 a post-increment of something but a local; 14 the addr operation; 10 a call of a function without a prototype or with a variable ; 9 a pointer field of an indexed element
+ bypass b: 509 still stopping; next notes: 283 the pointer X to a non-integer; 65 a field of a pointer that is not a parameter plus an index; 58 a field that is not one of the pointer's integer arrays; 32 the global, static or function X; 11 a call of a function without a prototype or with a variable ; 5 a pointer that is assigned two allocations
+ bypass c: 9 still stopping; next notes: 4 a pointer that is assigned two allocations; 4 the addr operation; 1 a call of a function without a prototype or with a variable 
+ bypass d: 92 still stopping; next notes: 32 the addr operation; 23 a call of a function without a prototype or with a variable ; 11 a field that is not one of the pointer's integer arrays; 7 a switch, computed goto or open block; 4 a call, store or read through a pointer in an initializer el; 4 the va operation
+ bypass e: 0 still stopping; next notes: 
+ bypass f: 7 still stopping; next notes: 3 a comparison or pointer used as a value; 2 a post-increment of something but a local; 1 a call with a pointer result; 1 the ptrdiff operation

@@ -1,0 +1,90 @@
+newly translated 106 newly reaching 92
+
+== shape tally over newly REACHING functions (a function counts once per distinct shape tag it logged; 'none' = no lifted site logged)
+  40  pp:field
+  31  store:field:ptr
+  14  pp:param
+  10  pp:other
+  10  store:field-selflink:ptr
+   8  store:field:null
+   7  store:deref-outparam:ptr
+   4  store:deref-varidx:ptr
+   1  store:deref-varidx:null
+   1  store:deref-outparam:null
+
+== by exact combination of tags (newly reaching)
+  31  pp:field
+  17  store:field:ptr
+   9  store:field-selflink:ptr, store:field:ptr
+   6  pp:other
+   6  pp:param
+   5  store:field:null
+   5  pp:param, store:deref-outparam:ptr
+   3  pp:field, store:field:ptr
+   2  pp:field, store:field:null
+   1  store:deref-varidx:ptr
+   1  pp:other, store:deref-varidx:ptr
+   1  pp:field, pp:other, pp:param
+   1  pp:field, store:deref-varidx:null
+   1  pp:field, pp:other, pp:param, store:deref-outparam:ptr, store:deref-varidx:ptr
+   1  pp:field, pp:other, store:deref-varidx:ptr, store:field-selflink:ptr, store:field:ptr
+   1  store:field:null, store:field:ptr
+   1  pp:param, store:deref-outparam:null, store:deref-outparam:ptr
+
+== per-tag group, newly translated (all) for reference
+  41  pp:field
+  39  store:field:ptr
+  15  store:field:null
+  14  pp:param
+  12  store:field-selflink:ptr
+  10  pp:other
+   7  store:deref-outparam:ptr
+   4  store:deref-varidx:ptr
+   1  store:deref-varidx:null
+   1  store:deref-outparam:null
+
+== 15 examples (file, function, lifted source line(s))
+src_diag.c.txt  checker_first   [pp:field]
+      (no store site: a T** is read, e.g. argv[i] / *pp)  pp tags: ['pp:field']
+src_analysis_analysis.c.txt  analysis_attach   [store:field:ptr]
+      src/analysis/analysis.c:45  a->pp = pp;    <- store:field:ptr
+      src/analysis/analysis.c:46  a->arena = pp->arena;    <- store:field:ptr
+      src/analysis/analysis.c:47  a->diag = pp->diag;    <- store:field:ptr
+      src/analysis/analysis.c:48  a->sm = pp->sm;    <- store:field:ptr
+      src/analysis/analysis.c:49  a->in = pp->in;    <- store:field:ptr
+src_c_cinit.c.txt  ctx_open   [store:field-selflink:ptr, store:field:ptr]
+      src/c/cinit.c:2378  x->prev = ci->top;    <- store:field-selflink:ptr
+      src/c/cinit.c:2386  ci->top = x;    <- store:field:ptr
+src_ppexpand.c.txt  args_free   [store:field:null]
+      src/ppexpand.c:75  a->expanded = NULL;    <- store:field:null
+src_c_cmerge.c.txt  attrs_malloc_dealloc   [pp:other]
+      (no store site: a T** is read, e.g. argv[i] / *pp)  pp tags: ['pp:other']
+src_diag.c.txt  diag_shown_id   [pp:param, store:deref-outparam:ptr]
+      src/diag.c:765  *id = "cpp";    <- store:deref-outparam:ptr
+src_c_csum.c.txt  find_name   [pp:param]
+      (no store site: a T** is read, e.g. argv[i] / *pp)  pp tags: ['pp:param']
+src_index.c.txt  add_candidate   [store:deref-varidx:ptr]
+      src/index.c:1445  t->macros[t->nmacros++] = m;    <- store:deref-varidx:ptr
+src_c_prove_sum.c.txt  forget   [pp:field, store:deref-varidx:null]
+      src/c/prove_sum.c:58  p->by[sym] = NULL;    <- store:deref-varidx:null
+src_c_csymidx.c.txt  text_name   [pp:param, store:deref-outparam:null, store:deref-outparam:ptr]
+      src/c/csymidx.c:1892  *name = NULL;    <- store:deref-outparam:null
+      src/c/csymidx.c:1910  *name = buf + i, nlen = j - i;    <- store:deref-outparam:ptr
+      src/c/csymidx.c:1925  *name = buf + k;    <- store:deref-outparam:ptr
+src_index.c.txt  closure_has   [pp:field]
+      (no store site: a T** is read, e.g. argv[i] / *pp)  pp tags: ['pp:field']
+src_analysis_analysis.c.txt  analysis_attach_pc   [store:field:ptr]
+      src/analysis/analysis.c:83  a->pp = pp;    <- store:field:ptr
+      src/analysis/analysis.c:84  a->arena = pp->arena;    <- store:field:ptr
+      src/analysis/analysis.c:85  a->diag = pp->diag;    <- store:field:ptr
+      src/analysis/analysis.c:86  a->sm = pp->sm;    <- store:field:ptr
+      src/analysis/analysis.c:87  a->in = pp->in;    <- store:field:ptr
+src_pp.c.txt  frame_from_plan   [store:field-selflink:ptr, store:field:ptr]
+      src/pp.c:2896  fr->prev = frame_from_plan(pp, pf->parent);    <- store:field-selflink:ptr
+      src/pp.c:2897  fr->file = pf->file;    <- store:field:ptr
+      src/pp.c:2898  fr->presumed_name = pf->presumed_name;    <- store:field:ptr
+      src/pp.c:2899  fr->adj = pf->adj;    <- store:field:ptr
+src_c_tast.c.txt  block_of   [store:field:null]
+      src/common.h:79  #define vec_free(v) (free((v)->data), (v)->data = NULL, (v)->len = (v)->cap = 0)    <- store:field:null
+src_c_parse_spec.c.txt  ident_char   [pp:other]
+      (no store site: a T** is read, e.g. argv[i] / *pp)  pp tags: ['pp:other']

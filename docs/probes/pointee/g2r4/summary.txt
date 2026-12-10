@@ -1,0 +1,90 @@
+== base
+new  (3777, 1070, 880, 337, 2968, 4214)
+delta (0, 0, 0, 0, 0, 0)
+LOST translated []
+LOST reaching []
+LOST proved-goal count []
+LOST fully proved []
+missing from new []
+newly translated 0 newly reaching 0
+== v1
+new  (3777, 1176, 972, 347, 3177, 4646)
+delta (0, 106, 92, 10, 209, 432)
+LOST translated []
+LOST reaching []
+LOST proved-goal count []
+LOST fully proved []
+missing from new []
+newly translated 106 newly reaching 92
+== v2
+new  (3777, 1087, 895, 339, 2983, 4256)
+delta (0, 17, 15, 2, 15, 42)
+LOST translated []
+LOST reaching []
+LOST proved-goal count []
+LOST fully proved []
+missing from new []
+newly translated 17 newly reaching 15
+== v3
+new  (3777, 1199, 992, 349, 3232, 4786)
+delta (0, 129, 112, 12, 264, 572)
+LOST translated []
+LOST reaching []
+LOST proved-goal count []
+LOST fully proved []
+missing from new []
+newly translated 129 newly reaching 112
+== v4
+new  (3777, 1205, 997, 349, 3238, 4810)
+delta (0, 135, 117, 12, 270, 596)
+LOST translated []
+LOST reaching []
+LOST proved-goal count []
+LOST fully proved []
+missing from new []
+newly translated 135 newly reaching 117
+== ca
+new  (3777, 1116, 913, 345, 3065, 4355)
+delta (0, 46, 33, 8, 97, 141)
+LOST translated []
+LOST reaching []
+LOST proved-goal count []
+LOST fully proved []
+missing from new []
+newly translated 46 newly reaching 33
+== cb
+new  (3777, 1115, 924, 339, 3028, 4383)
+delta (0, 45, 44, 2, 60, 169)
+LOST translated []
+LOST reaching []
+LOST proved-goal count []
+LOST fully proved []
+missing from new []
+newly translated 45 newly reaching 44
+== cd
+new  (3777, 1070, 880, 337, 2968, 4214)
+delta (0, 0, 0, 0, 0, 0)
+LOST translated []
+LOST reaching []
+LOST proved-goal count []
+LOST fully proved []
+missing from new []
+newly translated 0 newly reaching 0
+== ce
+new  (3777, 1070, 880, 337, 2968, 4214)
+delta (0, 0, 0, 0, 0, 0)
+LOST translated []
+LOST reaching []
+LOST proved-goal count []
+LOST fully proved []
+missing from new []
+newly translated 0 newly reaching 0
+== cf
+new  (3777, 1075, 884, 337, 2971, 4228)
+delta (0, 5, 4, 0, 3, 14)
+LOST translated []
+LOST reaching []
+LOST proved-goal count []
+LOST fully proved []
+missing from new []
+newly translated 5 newly reaching 4
