@@ -67,7 +67,9 @@ void pq_init(PqFiles *fs, WsDocText doc_text, PosEncoding enc, const char *path,
              const char *text, size_t len);
 void pq_free(PqFiles *fs);          /* also asks for a sweep if fs->hint, tells
                                      * lsp_file_changed of each moved file, and logs
-                                     * a cut answer */
+                                     * a cut answer.  Called before the reply is
+                                     * sent, so that a client that saw the reply
+                                     * finds the rebuild it caused already queued */
 PqFile *pq_file(PqFiles *fs, const char *path);
 
 /* Places move between the client's text of f and a source: a snapshot's buffer

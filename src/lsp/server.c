@@ -1808,6 +1808,7 @@ static bool handle_request(const JsonValue *id, ReqKind k, CPolicy pol,
         return true;
     }
     json_end_object(&w);
+    pq_free(&fs);                          /* before the reply (projq.h, pq_free) */
     t1 = now_sec();
     send_json(&sb);
     if (stats_on())
@@ -1815,7 +1816,6 @@ static bool handle_request(const JsonValue *id, ReqKind k, CPolicy pol,
                 "carried %d\n", (int)k, t1 - t0, sb.len, now_sec() - t1,
                 (int)r.c_carried);
     sb_free(&sb);
-    pq_free(&fs);
     lsp_cdiags_release(&r);
     snapshot_release(r.snap);
     cindex_free(cx);
@@ -1857,6 +1857,7 @@ static void deferred_run(DeferredReq *d)
     JsonWriter w;
     PqFiles fs;
     const char *err = NULL;
+    int code = 0;
     /* test only (cereal/holdChecks): wait until released or stopping */
     mutex_lock(&S.m);
     while (S.hold && !S.stop)
@@ -1875,23 +1876,24 @@ static void deferred_run(DeferredReq *d)
     json_key(&w, "result");
     if (d->kind == R_RENAME) {
         if (!lsp_rename(r, &w, &err))      /* (the rename itself finds a changed text) */
-            respond_error(d->id, r->cancelled ? -32800 /* RequestCancelled */
-                                  : r->modified ? -32801 /* ContentModified */
-                                                : -32803 /* RequestFailed */, err);
-        else {
+            code = r->cancelled ? -32800 /* RequestCancelled */
+                 : r->modified ? -32801 /* ContentModified */
+                               : -32803 /* RequestFailed */;
+        else
             json_end_object(&w);
-            send_json(&sb);
-        }
     } else if (!doc_unchanged(r)) {
-        respond_error(d->id, -32801 /* ContentModified */,
-                      "the document changed while the fix-all was computed");
+        code = -32801 /* ContentModified */;
+        err = "the document changed while the fix-all was computed";
     } else {
         lsp_code_action(r, &w);
         json_end_object(&w);
-        send_json(&sb);
     }
-    pq_free(&fs);
+    pq_free(&fs);                          /* before the reply (projq.h, pq_free) */
     r->pq = NULL;
+    if (code)
+        respond_error(d->id, code, err);
+    else
+        send_json(&sb);
     sb_free(&sb);
 done:
     mutex_lock(&S.m);                      /* no cancel finds it from here on */
