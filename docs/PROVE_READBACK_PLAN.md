@@ -1,5 +1,5 @@
 ---
-status: draft
+status: active
 ---
 
 # `--prove`: reading back a stored call result (length as state)
@@ -67,6 +67,10 @@ Known limit, parked in T2: a counterexample prints the entry length (`$len(s->bu
     - Pro: no identity tracking; Con: `old = s->buf; s->buf = mk(); free(old);` stays refused (`htab_insert`).
 - p2 **Stale the aliases**: pointer locals and registers over `P` go stale at the store and at a loop head; a bound alias still refuses.
     - Con: measured by dropping each part of (d): the corpus gains no function (`htab_insert` and `is_sys` read the alias after the store), for a second stale rule at loop heads.
+
+## Decision (user, 2026-12-11)
+
+p1 **Refuse statically** (put to the user as l1); build T0 to T2.
 
 ## Review log
 

@@ -184,7 +184,7 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
                 return unsup(x, "a NULL given to a struct pointer");
         }
         if (bp[j].k == V_PTR && x->al.data[bp[j].al].rec && !in_object(x, bp[j]))
-            check(x, s, t->loc, fmt_a(x, "valid pointer for %s", name), op2(x, PS_BVULT, bp[j].t, x->al.data[bp[j].al].len));
+            check(x, s, t->loc, fmt_a(x, "valid pointer for %s", name), op2(x, PS_BVULT, bp[j].t, alen(x, s, bp[j].al)));
     }
     keep = xa(x, (x->fa.len ? x->fa.len : 1) * sizeof *keep);
     seq_live(x, n);

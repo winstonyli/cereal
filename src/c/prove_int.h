@@ -35,7 +35,7 @@ enum { SK_INT, SK_REG, SK_PTR, SK_PREG, SK_CELL };
 typedef struct Slot { uint32_t sym; uint8_t w, kind; bool sgn, param; int al; uint32_t off; } Slot;
 /* An allocation: what a pointer parameter points to, with its length in elements.  Its contents are one or more FArr: an integer array per
  * integer field (one, at offset 0, for an integer pointer). */
-typedef struct Alloc { uint32_t sym; uint32_t elem_bytes; TypeId rec; PsT len; uint64_t nelem; int parent; uint32_t poff; char name[48]; } Alloc;   /* rec: the canonical record type of a struct pointer, else 0; nelem: the constant length of a local object (> 0), else 0 (len is a free variable); parent: PAR_PARAM for a parameter, PAR_LOCAL for the object a call returns (keyed by its call node in poff, no sym), PAR_OBJ for a local struct or array (sym) or a string literal (node in poff), else the allocation whose pointer field at byte offset poff this is; name: for a witness */
+typedef struct Alloc { uint32_t sym; uint32_t elem_bytes; TypeId rec; PsT len0; uint64_t nelem; int parent; uint32_t poff; char name[48]; } Alloc;   /* rec: the canonical record type of a struct pointer, else 0; nelem: the constant length of a local object (> 0), else 0 (len0 is a free variable); len0: the length at entry, read only through alen; parent: PAR_PARAM for a parameter, PAR_LOCAL for the object a call returns (keyed by its call node in poff, no sym), PAR_OBJ for a local struct or array (sym) or a string literal (node in poff), else the allocation whose pointer field at byte offset poff this is; name: for a witness */
 enum { PAR_PARAM = -1, PAR_LOCAL = -2, PAR_OBJ = -3 };
 /* A pointer local bound once to an allocation (an alias of a parameter, a path, a call's result or another alias): it holds that allocation at offset 0 and has no state. */
 typedef struct LBind { uint32_t sym; int al; } LBind;
@@ -145,6 +145,7 @@ bool under_obj(Ctx *x, int al);
 bool param_rec(Ctx *x, int al);
 int path_find(Ctx *x, int parent, uint32_t poff);
 int cell_find(Ctx *x, int al, uint32_t off);
+PsT alen(Ctx *x, const struct St *s, int al);
 bool path_under(Ctx *x, int al, int anc);
 bool path_key(Ctx *x, uint32_t fld, int *parent, uint32_t *poff, const char **why);
 const char *sym_name(Ctx *x, uint32_t sym);
@@ -162,8 +163,8 @@ Val ev(Ctx *x, St *s, uint32_t n);
 PsT spec_expr_term(Ctx *x, St *s, uint32_t expr, const Contract *k);   /* prove_run.c */
 PsT spec_term(Ctx *x, St *s, uint32_t spec, const Contract *k);   /* prove_run.c */
 void mark_block(Ctx *x, uint8_t *in, uint32_t b);   /* prove_run.c: the nodes the walk evaluates in block b */
-PsT cnd(Ctx *x, Val v);
-PsT ptr_isnull(Ctx *x, Val v);   /* prove_state.c */
+PsT cnd(Ctx *x, const struct St *s, Val v);
+PsT ptr_isnull(Ctx *x, const struct St *s, Val v);   /* prove_state.c */
 Val bv(Ctx *x, Val v);
 PsT zero64(Ctx *x);
 void check(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g);   /* a goal owed at loc, then assumed on the path */

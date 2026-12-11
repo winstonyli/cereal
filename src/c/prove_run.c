@@ -149,7 +149,7 @@ PsT spec_expr_term(Ctx *x, St *s, uint32_t expr, const Contract *k)
         x->pool = k;
     }
     x->inspec = true;
-    r = cnd(x, ev(x, s, expr));
+    r = cnd(x, s, ev(x, s, expr));
     x->inspec = false;
     x->L = L;
     x->pool = NULL;
@@ -321,7 +321,7 @@ static void do_term(Ctx *x, St *s, uint32_t b)
         PsT c;
         St *s2;
         seq_end(x, s, B->val, a0);
-        c = cnd(x, v);
+        c = cnd(x, s, v);
         s2 = st_copy(x, s);
         push_hy(s, c);
         push_hy(s2, notq(x, c));
@@ -611,7 +611,7 @@ static void analyse(Ctx *x, FILE *out)
     for (i = 0; i < x->al.len; i++) {
         Alloc *a = &x->al.data[i];
         snprintf(nm, sizeof nm, "len%zu", i);
-        a->len = a->nelem ? ps_bvc(&x->ps, 64, a->nelem) : ps_var(&x->ps, nm, PS_BV, 64);
+        a->len0 = a->nelem ? ps_bvc(&x->ps, 64, a->nelem) : ps_var(&x->ps, nm, PS_BV, 64);
     }
     st_entries(x);
     find_loops(x);
@@ -639,7 +639,7 @@ static void analyse(Ctx *x, FILE *out)
         }
         for (k = 0; k < x->al.len; k++)         /* b1: a struct pointer parameter points to at least one element */
             if (param_rec(x, (int)k))
-                vec_push(&x->base, op2(x, PS_BVULT, ps_bvc(&x->ps, 64, 0), x->al.data[k].len));
+                vec_push(&x->base, op2(x, PS_BVULT, ps_bvc(&x->ps, 64, 0), x->al.data[k].len0));
         for (k = 0; k < x->reqt.len; k++)
             vec_push(&x->base, x->reqt.data[k]);
         if (r > 0)

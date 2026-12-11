@@ -237,7 +237,7 @@ bool param_rec(Ctx *x, int al) { return x->al.data[al].parent == PAR_PARAM && x-
 /* Is the pointer value v null (a Bool)?  A local object, a literal and a struct-pointer parameter (b1) are not.  A path allocation's nullness is
  * memory a call changes: every query is a Bool of its own, so the Bool alone proves nothing.  Any other
  * allocation has one variable, which nothing changes.  Null only if it has no elements (the Bool is ANDed with `len == 0`: a NULL has none, so a pointer known to have one is not null, even past a call: that rests on the banner's "a call does not re-point a pointer field"; a non-null pointer may have none). */
-PsT ptr_isnull(Ctx *x, Val v)
+PsT ptr_isnull(Ctx *x, const St *s, Val v)
 {
     char nm[48];
     PsT b;
@@ -249,7 +249,7 @@ PsT ptr_isnull(Ctx *x, Val v)
         snprintf(nm, sizeof nm, "nul%d", v.al);
         b = ps_var(&x->ps, nm, PS_BOOL, 0);
     }
-    return op2(x, PS_AND, b, op2(x, PS_EQ, x->al.data[v.al].len, ps_bvc(&x->ps, 64, 0)));      /* a NULL has no elements: $len(p) >= 1 makes p non-null */
+    return op2(x, PS_AND, b, op2(x, PS_EQ, alen(x, s, v.al), ps_bvc(&x->ps, 64, 0)));      /* a NULL has no elements: $len(p) >= 1 makes p non-null */
 }
 
 /* The path allocation of the pointer field at byte offset poff of allocation parent; -1 when there is none. */
@@ -270,6 +270,13 @@ int cell_find(Ctx *x, int al, uint32_t off)
         if (x->sl.data[i].kind == SK_CELL && x->sl.data[i].al == al && x->sl.data[i].off == off)
             return (int)i;
     return -1;
+}
+
+/* The length of allocation al in state s: every reader's one way in (docs/PROVE_READBACK_PLAN.md, F2). */
+PsT alen(Ctx *x, const St *s, int al)
+{
+    (void)s;
+    return x->al.data[al].len0;
 }
 
 /* Is anc a proper ancestor of path allocation al? */

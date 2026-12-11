@@ -5,14 +5,14 @@
 /* ---- expressions ---- */
 
 
-PsT cnd(Ctx *x, Val v)
+PsT cnd(Ctx *x, const St *s, Val v)
 {
     if (v.k == V_BOOL)
         return v.t;
     if (v.k == V_VOID)
         unsup(x, "the value of a void call");
     if (v.k == V_PTR)
-        return notq(x, ptr_isnull(x, v));
+        return notq(x, ptr_isnull(x, s, v));
     if (v.k == V_INT)
         return notq(x, op2(x, PS_EQ, v.t, ps_intc(&x->ps, 0)));
     return notq(x, op2(x, PS_EQ, v.t, ps_bvc(&x->ps, v.w, 0)));
@@ -110,14 +110,13 @@ static void access(Ctx *x, St *s, Val p, SrcLoc loc, bool write)
     const Alloc *a = &x->al.data[p.al];
     if (in_object(x, p))
         return;
-    check(x, s, loc, fmt_a(x, write ? "bounds write %s" : "bounds read %s", a->name), op2(x, PS_BVULT, p.t, a->len));
+    check(x, s, loc, fmt_a(x, write ? "bounds write %s" : "bounds read %s", a->name), op2(x, PS_BVULT, p.t, alen(x, s, p.al)));
 }
 
 static Val ev_slice(Ctx *x, St *s, uint32_t n)
 {
     Val v[6];
     PsT lo, hi, lo2, hi2, a, b, d, k, bound, eq;
-    const Alloc *A, *B;
     const FArr *FA, *FB;
     int j;
     for (j = 0; j < 6; j++)
@@ -129,8 +128,6 @@ static Val ev_slice(Ctx *x, St *s, uint32_t n)
             v[j] = bv(x, v[j]);
     if (x->al.data[v[0].al].rec || x->al.data[v[3].al].rec)
         return unsup(x, "a slice of a struct allocation");
-    A = &x->al.data[v[0].al];
-    B = &x->al.data[v[3].al];
     FA = &x->fa.data[farr_of(x, v[0].al, 0)];
     FB = &x->fa.data[farr_of(x, v[3].al, 0)];
     if (FA->w != FB->w || FA->sgn != FB->sgn)
@@ -141,9 +138,9 @@ static Val ev_slice(Ctx *x, St *s, uint32_t n)
     lo = ext64(x, v[1]); hi = ext64(x, v[2]); lo2 = ext64(x, v[4]); hi2 = ext64(x, v[5]);
     d = op2(x, PS_BVSUB, hi, lo);
     bound = op2(x, PS_BVULE, lo, hi);
-    bound = andq(x, bound, op2(x, PS_BVULE, hi, A->len));
+    bound = andq(x, bound, op2(x, PS_BVULE, hi, alen(x, s, v[0].al)));
     bound = andq(x, bound, op2(x, PS_BVULE, lo2, hi2));
-    bound = andq(x, bound, op2(x, PS_BVULE, hi2, B->len));
+    bound = andq(x, bound, op2(x, PS_BVULE, hi2, alen(x, s, v[3].al)));
     bound = andq(x, bound, op2(x, PS_EQ, d, op2(x, PS_BVSUB, hi2, lo2)));
     k = ps_fresh(&x->ps, PS_BV, 64);
     a = op2(x, PS_SEL, s->mem[farr_of(x, v[0].al, 0)], op2(x, PS_BVADD, lo, k));
@@ -323,7 +320,7 @@ static Val path_load(Ctx *x, St *s, uint32_t ld)
     if (!param_rec(x, p.al) && !in_object(x, p)) {      /* the parent is itself a path: its first element is not assumed to exist */
         if (x->inspec)
             return unsup(x, "a pointer field of a pointer field in a spec");
-        check(x, s, nd(x->L, ld)->loc, fmt_a(x, "valid pointer for %s", x->al.data[p.al].name), op2(x, PS_BVULT, p.t, x->al.data[p.al].len));
+        check(x, s, nd(x->L, ld)->loc, fmt_a(x, "valid pointer for %s", x->al.data[p.al].name), op2(x, PS_BVULT, p.t, alen(x, s, p.al)));
     }
     r = mkv(V_PTR, zero64(x), 64, false);
     r.al = a;
@@ -598,7 +595,7 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
             if (!param_rec(x, p.al) && !in_object(x, p)) {
                 if (x->inspec)
                     return unsup(x, "an array member of a pointer field in a spec");
-                check(x, s, nd(L, n)->loc, fmt_a(x, "valid pointer for %s", x->al.data[p.al].name), op2(x, PS_BVULT, p.t, x->al.data[p.al].len));
+                check(x, s, nd(L, n)->loc, fmt_a(x, "valid pointer for %s", x->al.data[p.al].name), op2(x, PS_BVULT, p.t, alen(x, s, p.al)));
             }
             r = mkv(V_PTR, zero64(x), 64, false);
             r.al = ch;
@@ -641,7 +638,7 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
         }
         a = ev(x, s, kid(L, n, 0));
         if (tkind(x->c, t->ty) == TY_BOOL)
-            return boolv(x, t->ty, cnd(x, a));
+            return boolv(x, t->ty, cnd(x, s, a));
         if (is_ptr(x->c, t->ty)) {
             if (a.k != V_PTR)
                 return unsup(x, "a cast to a pointer");
@@ -661,7 +658,7 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
     case TO_UNOP: {
         Val a = ev(x, s, kid(L, n, 0));
         if (t->pun == P_BANG)
-            return boolv(x, t->ty, notq(x, cnd(x, a)));
+            return boolv(x, t->ty, notq(x, cnd(x, s, a)));
         if (x->inspec && a.k == V_INT) {
             if (t->pun == P_PLUS)
                 return a;
@@ -715,13 +712,13 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
             Val p = a.k == V_PTR ? a : b, o = a.k == V_PTR ? b : a;
             if ((t->pun != P_EQEQ && t->pun != P_NE) || o.k != V_BV || !is_const0(x, o.t))
                 return unsup(x, "a pointer comparison");
-            return boolv(x, t->ty, t->pun == P_EQEQ ? notq(x, cnd(x, p)) : cnd(x, p));
+            return boolv(x, t->ty, t->pun == P_EQEQ ? notq(x, cnd(x, s, p)) : cnd(x, s, p));
         }
         a = ev_cmp(x, t->pun, a, b);
         return boolv(x, t->ty, a.t);
     }
     case TO_LOGAND: case TO_LOGOR: {            /* code's are lowered to branches (T8); only a spec's reach here, and a spec owes nothing */
-        PsT a = cnd(x, ev(x, s, kid(L, n, 0))), b = cnd(x, ev(x, s, kid(L, n, 1)));
+        PsT a = cnd(x, s, ev(x, s, kid(L, n, 0))), b = cnd(x, s, ev(x, s, kid(L, n, 1)));
         return boolv(x, t->ty, op2(x, t->op == TO_LOGAND ? PS_AND : PS_OR, a, b));
     }
     case TO_PTRADD: {
@@ -746,7 +743,7 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
         if (p.k != V_PTR)
             return unsup(x, "$len of something but a pointer parameter");
         {   /* what remains past the pointer's offset: len - off, or 0 at, past or before (a negative offset) the end */
-            PsT len = x->al.data[p.al].len, z = ps_bvc(&x->ps, 64, 0);
+            PsT len = alen(x, s, p.al), z = ps_bvc(&x->ps, 64, 0);
             if (is_const0(x, p.t))
                 return mkv(V_BV, len, 64, false);
             return mkv(V_BV, ps_ite(&x->ps, andq(x, op2(x, PS_BVSLE, z, p.t), op2(x, PS_BVULE, p.t, len)), op2(x, PS_BVSUB, len, p.t), z), 64, false);
