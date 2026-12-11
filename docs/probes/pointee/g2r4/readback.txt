@@ -1,0 +1,46 @@
+newly translated 106 {'no-store': 45, 'fi-clean': 27, 'fs0': 17, 'fs1': 7, 'readback': 10}
+newly reaching 92 {'no-store': 44, 'fi-clean': 23, 'fs0': 11, 'fs1': 5, 'readback': 9}
+newly fully proved 10 {'no-store': 2, 'fi-clean': 6, 'fs0': 1, 'readback': 1}
+== fs0
+   analysis_take_pc  [('LD', 0, 'F:0:72', 'src/analysis/analysis.c:93')]
+   av_free  [('LD', 0, 'F:0:0', 'src/ppexpand.c:40'), ('LD', 0, 'F:0:0', 'src/ppexpand.c:41')]
+   block_of reaching [('LD', 0, 'F:1:0', 'src/c/tast.c:1569'), ('LD', 0, 'F:1:0', 'src/common.h:79')]
+   ctx_open reaching [('LD', 0, 'F:1:0', 'src/c/cinit.c:2378')]
+   eval_release reaching [('LD', 0, 'F:0:264', 'src/c/eval.c:2626')]
+   forget reaching [('LD', 0, 'E:2', 'src/c/prove_sum.c:57')]
+   lexer_free reaching [('LD', 0, 'F:0:176', 'src/lex.c:448')]
+   pp_assert_str reaching [('LD', 0, 'F:0:1312', 'src/pp.c:2354')]
+   pp_install_macro reaching [('LD', 0, 'F:4:8', 'src/pp.c:680')]
+   ps_new  [('LD', 0, 'F:1:104', 'src/c/cinit.c:368')]
+   push_cond reaching [('LD', 0, 'F:0:984', 'src/pp.c:1222')]
+   push_range_stack reaching [('LD', 0, 'F:0:88', 'src/c/cinit.c:1951'), ('LD', 0, 'F:0:88', 'src/c/cinit.c:1957')]
+   px_unary reaching [('LD', 0, 'F:0:16', 'src/analysis/pcexpr.c:173')]
+   rs_new  [('LD', 0, 'F:1:96', 'src/c/cinit.c:1941')]
+   sb_free  [('LD', 0, 'F:0:0', 'src/common.c:234')]
+   sink_free  [('LD', 0, 'F:0:0', 'src/ppout.c:56')]
+   sq_new reaching [('LD', 0, 'F:1:8', 'src/c/cseqpt.c:41')]
+== fs1
+   add_candidate reaching [('LD', 1, 'E:1', 'src/index.c:1442')]
+   args_free reaching [('LD', 1, 'F:0:184', 'src/ppexpand.c:71'), ('LD', 1, 'F:0:184', 'src/ppexpand.c:72'), ('LD', 1, 'F:0:184', 'src/ppexpand.c:73')]
+   free_dead reaching [('LD', 1, 'F:0:0', 'src/common.h:79'), ('LD', 1, 'F:0:0', 'src/lsp/projidx.c:282')]
+   grow_nodes  [('LD', 1, 'F:0:1064', 'src/c/check.c:539'), ('LD', 1, 'F:0:1072', 'src/c/check.c:529'), ('LD', 1, 'F:0:1080', 'src/c/check.c:530')]
+   prove_free reaching [('LD', 1, 'F:0:2256', 'src/c/prove_sum.c:151'), ('LD', 1, 'F:0:2256', 'src/c/prove_sum.c:152'), ('LD', 1, 'F:0:2256', 'src/c/prove_sum.c:153')]
+   reads_grow reaching [('LD', 1, 'F:0:8192', 'src/cell.c:35'), ('LD', 1, 'F:0:8192', 'src/cell.c:43')]
+   sb_reserve  [('LD', 1, 'F:0:0', 'src/common.c:177')]
+== readback
+   ci_get  [('LD', 0, 'F:0:2280', 'src/c/cinit.c:232')]
+   diag_shown_id reaching [('LD', 0, 'E:0', 'src/diag.c:768'), ('LD', 0, 'E:0', 'src/diag.c:769'), ('LD', 0, 'E:0', 'src/diag.c:770')]
+   ev_of reaching [('LD', 0, 'F:0:264', 'src/c/eval.c:2476'), ('LD', 0, 'F:0:264', 'src/c/eval.c:2478'), ('LD', 0, 'F:1:0', 'src/c/eval.c:2470')]
+   htab_insert reaching [('LD', 2, 'F:0:232', 'src/analysis/pcexpr.c:313'), ('LD', 2, 'F:0:232', 'src/analysis/pcexpr.c:315'), ('LD', 3, 'F:0:232', 'src/analysis/pcexpr.c:306')]
+   kids_get reaching [('LD', 0, 'F:2:96', 'src/c/cdecl_int.h:143')]
+   lexer_seek reaching [('LD', 0, 'F:0:0', 'src/lex.c:484')]
+   macros_grow reaching [('LD', 2, 'F:0:2584', 'src/analysis/pc.c:277'), ('LD', 2, 'F:0:2584', 'src/analysis/pc.c:279')]
+   px_cond reaching [('LD', 0, 'F:0:16', 'src/analysis/pcexpr.c:210'), ('LD', 0, 'F:0:16', 'src/analysis/pcexpr.c:214')]
+   rehash reaching [('LD', 2, 'F:0:40', 'src/c/type.c:56'), ('LD', 2, 'F:0:40', 'src/c/type.c:58')]
+   text_name reaching [('LD', 1, 'E:0', 'src/c/csymidx.c:1940')]
+== unknown
+== element-site holder stores: 0 of newly translated; 0 reaching; Counter()
+   []
+== base-translated functions with a pointer in a struct initialiser: 0 Counter()
+   lost if an initialiser element is a store (readback): []
+   newly translated with initstore: Counter()

@@ -108,7 +108,7 @@ Searched: removed `pal`, partition, the loop rule and the NULL write from the fi
 
 ## Decision (user, 2026-11-30)
 
-d1 **G1a only**; e1 **lift** `p++` and `p += k` on a pointer local. G1b, G2 and Design A stay parked (links from `PARKED.md`); re-measure G2 on the built G1a before planning cells. The G1a task plan is `docs/PROVE_POINTEE_G1A_PLAN.md` (done 2026-11-30: +19 / +19, see Evidence). The re-measure is still open: the 22 functions above are the first G2 candidates.
+d1 **G1a only**; e1 **lift** `p++` and `p += k` on a pointer local. G1b, G2 and Design A stay parked (links from `PARKED.md`); re-measure G2 on the built G1a before planning cells. The G1a task plan is `docs/PROVE_POINTEE_G1A_PLAN.md` (done 2026-11-30: +19 / +19, see Evidence). The re-measure is done (Evidence, 2026-12-10); decision c1 (user, 2026-12-10) on it is planned in `docs/PROVE_POINTEE_C1_PLAN.md` (draft): loads through a `T **` and write-only pointer stores, leaving read-back to G2.
 
 ## Review log
 
