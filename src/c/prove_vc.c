@@ -437,8 +437,10 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
     const TNode *t = nd(x->L, lv);
     SrcLoc loc = nd(x->L, n)->loc;
     uint32_t lo[2], hi[2];          /* the operands' accesses: the value's, then the target address's (6.5.16p3: unsequenced) */
-    Val v;
-    int pi;
+    Val v, p;
+    uint32_t d = lv, off = 0;
+    bool cell;
+    int pi, k = -1;
     lo[0] = ACCN(x);
     v = ev(x, s, kid(x->L, n, 1));
     hi[0] = lo[1] = hi[1] = ACCN(x);
@@ -456,36 +458,9 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
         }
         return v;
     }
-    if ((t->op == TO_DEREF || t->op == TO_FIELD) && is_ptr(x->c, t->ty)) {      /* a pointer cell (W3): the value is dropped, the cell goes stale */
-        uint32_t d, off = 0;
-        const char *why;
-        Val p;
-        int c;
-        if (t->op == TO_DEREF) {
-            p = ev(x, s, kid(x->L, lv, 0));
-            if ((why = qual_why(x, t->ty, false)))
-                return unsup(x, "%s", why);
-            if (p.k != V_PTR)
-                return unsup(x, "a store through a non-pointer");
-            if (x->al.data[p.al].rec)
-                return unsup(x, "a store through a view of a struct allocation");
-            access(x, s, p, t->loc, true);
-        } else {
-            p = field_base(x, s, lv, &d, &off);
-            if (x->al.data[p.al].rec != (type_is_record(&x->c->tt, nd(x->L, d)->ty) ? type_record(&x->c->tt, nd(x->L, d)->ty)->ty : 0))
-                return unsup(x, "a pointer field through a pointer of another struct type");
-            if (!is_const0(x, p.t) || !param_rec(x, p.al))
-                access(x, s, p, nd(x->L, d)->loc, true);
-        }
-        hi[1] = ACCN(x);
-        c = cell_find(x, p.al, off);
-        if (c < 0 || c != store_cell(x, lv))        /* the scan's holder is a hint, the evaluated one the authority; the region rule reads the scan's */
-            return unsup(x, "a pointer stored where the function has no pointer cell");
-        seq_check(x, s, loc, lo, hi, 2, logacc(x, s, c, 0, true));
-        s->loc[c] = 0;
-        return v;
-    }
-    v = bv(x, v);
+    cell = (t->op == TO_DEREF || t->op == TO_FIELD) && is_ptr(x->c, t->ty);
+    if (!cell)
+        v = bv(x, v);
     if (t->op == TO_REG) {
         int i = slot_of(x, (uint32_t)t->val, true);
         if (v.w != x->sl.data[i].w)
@@ -503,36 +478,45 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
         s->loc[i] = seq_pois(x, n, i, v.t);
         return v;
     }
+    if (t->op != TO_DEREF && t->op != TO_FIELD)
+        return unsup(x, "a store to a %s", opn[t->op]);
+    /* A store to memory: one address for both kinds of target (the pointer p and the member's byte offset in its element), then an
+     * integer array takes the value, or a pointer cell (W3) drops it and goes stale. */
     if (t->op == TO_DEREF) {
-        Val p = ev(x, s, kid(x->L, lv, 0));
-        const char *why = qual_why(x, nd(x->L, lv)->ty, false);
-        int f;
-        hi[1] = ACCN(x);
-        if (why)
+        const char *why;
+        p = ev(x, s, kid(x->L, lv, 0));
+        if ((why = qual_why(x, t->ty, false)))
             return unsup(x, "%s", why);
         if (p.k != V_PTR)
             return unsup(x, "a store through a non-pointer");
         if (x->al.data[p.al].rec)
             return unsup(x, "a store through a view of a struct allocation");
-        f = farr_of(x, p.al, 0);
-        if (v.w != x->fa.data[f].w || (nd(x->L, lv)->ty && !ptr_compatible(x, p.al, nd(x->L, lv)->ty, NULL)))
+    } else
+        p = field_base(x, s, lv, &d, &off);
+    if (cell) {
+        if (t->op == TO_FIELD && x->al.data[p.al].rec != (type_is_record(&x->c->tt, nd(x->L, d)->ty) ? type_record(&x->c->tt, nd(x->L, d)->ty)->ty : 0))
+            return unsup(x, "a pointer field through a pointer of another struct type");
+    } else {
+        if (t->op == TO_FIELD && (type_is_record(&x->c->tt, t->ty) || tkind(x->c, t->ty) == TY_ARRAY))
+            return unsup(x, "a struct copy");         /* it would move the pointers inside */
+        k = (int)x->sl.len + farr_of(x, p.al, off);
+        if (v.w != x->fa.data[k - (int)x->sl.len].w || (t->op == TO_DEREF && t->ty && !ptr_compatible(x, p.al, t->ty, NULL)))
             return unsup(x, "a store of another element width");
-        access(x, s, p, nd(x->L, lv)->loc, true);
-        seq_check(x, s, loc, lo, hi, 2, logacc(x, s, (int)x->sl.len + f, p.t, true));
-        s->mem[f] = seq_pois(x, n, (int)x->sl.len + f, ps_store(&x->ps, s->mem[f], p.t, v.t));
+    }
+    if (t->op == TO_DEREF || !is_const0(x, p.t) || !param_rec(x, p.al))     /* a field of a struct parameter's first element owes no goal (field_access) */
+        access(x, s, p, nd(x->L, d)->loc, true);
+    hi[1] = ACCN(x);
+    if (cell) {
+        k = cell_find(x, p.al, off);
+        if (k < 0 || k != store_cell(x, lv))        /* the scan's holder is a hint, the evaluated one the authority; the region rule reads the scan's */
+            return unsup(x, "a pointer stored where the function has no pointer cell");
+        seq_check(x, s, loc, lo, hi, 2, logacc(x, s, k, 0, true));
+        s->loc[k] = 0;
         return v;
     }
-    if (t->op == TO_FIELD) {
-        int f;
-        Val p = field_access(x, s, lv, &f, true);
-        hi[1] = ACCN(x);
-        if (v.w != x->fa.data[f].w)
-            return unsup(x, "a store of another element width");
-        seq_check(x, s, loc, lo, hi, 2, logacc(x, s, (int)x->sl.len + f, p.t, true));
-        s->mem[f] = seq_pois(x, n, (int)x->sl.len + f, ps_store(&x->ps, s->mem[f], p.t, v.t));
-        return v;
-    }
-    return unsup(x, "a store to a %s", opn[t->op]);
+    seq_check(x, s, loc, lo, hi, 2, logacc(x, s, k, p.t, true));
+    s->mem[k - (int)x->sl.len] = seq_pois(x, n, k, ps_store(&x->ps, s->mem[k - (int)x->sl.len], p.t, v.t));
+    return v;
 }
 
 /* ---- calls (T7) ---- */
