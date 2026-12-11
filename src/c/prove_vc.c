@@ -508,10 +508,11 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
         if (k < 0 || k != store_cell(x, lv))        /* the scan's holder is a hint, the evaluated one the authority; the region rule reads the scan's */
             return unsup(x, "a pointer stored where the function has no pointer cell");
         seq_check(x, s, loc, lo, hi, 2, logacc(x, s, k, 0, true));
-        if ((pi = fresh_store(x, n)) >= 0) {        /* a fresh store (docs/PROVE_READBACK_PLAN.md, F3): the cell keeps its path allocation, whose length is now unknown; its contents the value's call has made fresh */
+        if ((pi = fresh_store(x, n)) >= 0) {        /* a fresh store (docs/PROVE_READBACK_PLAN.md, F3): the cell keeps its path allocation with a new length; its contents the value's call has made fresh */
             if (!is_const0(x, p.t))                 /* fresh_store's (c) names element 0; anything else would be a store this model cannot place */
                 return unsup(x, "a call result stored into a field of an indexed element");
-            s->loc[len_slot(x, pi)] = ps_fresh(&x->ps, PS_BV, 64);
+            /* the new object's length is the call result's where the two count in one element size (docs/PROVE_STORED_LEN_PLAN.md, S3), else unknown */
+            s->loc[len_slot(x, pi)] = v.k == V_PTR && x->al.data[v.al].elem_bytes == x->al.data[pi].elem_bytes ? alen(x, s, v.al) : ps_fresh(&x->ps, PS_BV, 64);
             s->loc[k] = ps_fresh(&x->ps, PS_BV, 64);
             v = mkv(V_PTR, zero64(x), 64, false);       /* the store's value is the field's allocation, so the refusals for an argument beside a field of it see it */
             v.al = pi;
