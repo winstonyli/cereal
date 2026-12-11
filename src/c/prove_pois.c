@@ -102,7 +102,7 @@ static int writer_keys(Ctx *x, uint32_t n, size_t nc, uint32_t *keys)
         int c = store_cell(x, x->L->e->kids.data[t->kid0]);
         if (c < 0)
             keys[k++] = (uint32_t)nc + 1;
-        else if ((size_t)c >= x->sl.len || !x->sl.data[c].reg)     /* a register slot: no access reads it through seq_pois */
+        else if ((size_t)c >= x->sl.len || (x->sl.data[c].kind != SK_REG && x->sl.data[c].kind != SK_PREG))     /* a register slot: no access reads it through seq_pois */
             keys[k++] = (uint32_t)c;
     }
     return k;

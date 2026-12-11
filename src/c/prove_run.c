@@ -418,7 +418,7 @@ static void stale_carried(Ctx *x, St *s)
     size_t i, b;
     for (i = 0; i < x->sl.len; i++) {
         int a;
-        if (!x->sl.data[i].ptr)
+        if (x->sl.data[i].kind != SK_PTR && x->sl.data[i].kind != SK_PREG)
             continue;
         if (!in) {          /* the nodes of every loop body */
             size_t c;

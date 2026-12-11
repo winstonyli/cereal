@@ -317,7 +317,7 @@ static void resolve_ptrs(Ctx *x, const U32Vec *unbound, const U32Vec *pregs)
             }
             if (a >= 0) {
                 Slot sl;
-                sl.sym = sym; sl.w = 64; sl.sgn = false; sl.param = false; sl.reg = reg; sl.ptr = true; sl.al = a;
+                sl.sym = sym; sl.w = 64; sl.sgn = false; sl.param = false; sl.kind = reg ? SK_PREG : SK_PTR; sl.al = a;
                 vec_push(&x->sl, sl);
                 progress = true;
             }
@@ -399,7 +399,7 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
                 note(x, "a register of a type outside the subset");
                 continue;
             }
-            sl.sym = (uint32_t)t->val; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = false; sl.reg = true; sl.ptr = false; sl.al = -1;
+            sl.sym = (uint32_t)t->val; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = false; sl.kind = SK_REG; sl.al = -1;
             vec_push(&x->sl, sl);
             continue;
         }
@@ -424,7 +424,7 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
             make_alloc(x, sym, pointee(c, t->ty), PAR_PARAM, 0, 0, cident(c, s->name));
         } else if (int_ty(x, t->ty, &w, &sg)) {
             Slot sl;
-            sl.sym = sym; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = !isdecl; sl.reg = false; sl.ptr = false; sl.al = -1;
+            sl.sym = sym; sl.w = (uint8_t)w; sl.sgn = sg; sl.param = !isdecl; sl.kind = SK_INT; sl.al = -1;
             vec_push(&x->sl, sl);
         } else if (isdecl && !x->pool && (ne = obj_shape(x, t->ty, &et, false)) > 0) {      /* a local struct or array: an allocation of known length (a by-value struct parameter is not one) */
             make_alloc(x, sym, et, PAR_OBJ, 0, ne, cident(c, s->name));
@@ -575,7 +575,7 @@ void scan_syms(Ctx *x)
             if (chain_alloc(x, d) < 0)
                 unsup(x, "a pointer that is not a parameter plus an index");
             farr_of(x, chain_alloc(x, d), off);
-        } else if (c >= 0 && (op == TO_DEREF || op == TO_FIELD || (op == TO_SYM && !x->sl.data[c].ptr)))      /* a slot: only a parameter's (the one slot with an entry term) is read */
+        } else if (c >= 0 && (op == TO_DEREF || op == TO_FIELD || (op == TO_SYM && x->sl.data[c].kind == SK_INT)))      /* a slot: only a parameter's (the one slot with an entry term) is read */
             mark(x, (size_t)c);
     }
     if (x->hascall)                 /* a call may store to any of them: a loop region starts them havoced */

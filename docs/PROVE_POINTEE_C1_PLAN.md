@@ -1,5 +1,5 @@
 ---
-status: draft
+status: active
 ---
 
 # `--prove`: pointer loads and write-only pointer stores (pointee c1)
@@ -94,6 +94,10 @@ Searched: one object per holder (every element one allocation) was tried and rem
     - Pro: no new case; Con: L's known-limit function proves a false divisor from any `T **`.
 - h2 **One object per constant index**: element loads of one holder at the same constant index share an allocation, through copies of the holder too; variable indices stay per site.
     - Pro: closes that function; Con: an element's key is its load node today (`path_find`, `stale_carried` read it), so this needs a tagged key and changes in both (about 25 lines), a banner wording change, and `pp[i]` read twice, or against `pp[j]`, stays an assumption.
+
+## Decision (user, 2026-12-10)
+
+f1 **Stale marker**, g1 **Head rule W5**, h1 **Keep per-site**. U and W6 land first as their own commits (abb3825, 0a4f94c), then T0 to T4.
 
 ## Review log
 

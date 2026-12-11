@@ -144,7 +144,7 @@ int slot_of(Ctx *x, uint32_t sym, bool reg)
     if (sym == SYM_NONE)                /* an unnamed parameter has no name to match */
         return -1;
     for (i = 0; i < x->sl.len; i++)
-        if (x->sl.data[i].sym == sym && x->sl.data[i].reg == reg && !x->sl.data[i].ptr)      /* an integer slot: a pointer entry is found by its own lookup */
+        if (x->sl.data[i].sym == sym && x->sl.data[i].kind == (reg ? SK_REG : SK_INT))      /* an integer slot: a pointer entry is found by its own lookup */
             return (int)i;
     return -1;
 }
@@ -158,7 +158,7 @@ int pslot_of(Ctx *x, uint32_t sym, bool reg)
     if (sym == SYM_NONE)
         return -1;
     for (i = 0; i < x->sl.len; i++)
-        if (x->sl.data[i].ptr && x->sl.data[i].reg == reg && x->sl.data[i].sym == sym)
+        if (x->sl.data[i].kind == (reg ? SK_PREG : SK_PTR) && x->sl.data[i].sym == sym)
             return (int)i;
     return -1;
 }
@@ -170,7 +170,7 @@ int alloc_of_sym(Ctx *x, uint32_t sym)
     if (sym == SYM_NONE)
         return -1;
     for (i = 0; i < x->sl.len; i++)             /* a pointer entry holds its slot's allocation (its offset is the slot's) */
-        if (x->sl.data[i].ptr && !x->sl.data[i].reg && x->sl.data[i].sym == sym)
+        if (x->sl.data[i].kind == SK_PTR && x->sl.data[i].sym == sym)
             return x->sl.data[i].al;
     for (i = 0; i < x->al.len; i++)
         if (x->al.data[i].sym == sym)
@@ -408,7 +408,7 @@ St *st_init(Ctx *x, unsigned rg)
         }
         if (!sl)
             snprintf(nm, sizeof nm, "M%zu_r%u", i - x->sl.len, rg);
-        else if (sl->reg)
+        else if (sl->kind == SK_REG || sl->kind == SK_PREG)
             snprintf(nm, sizeof nm, "t%zu_r%u", i, rg);
         else
             snprintf(nm, sizeof nm, "v%zu_%.14s_r%u", i, sym_name(x, sl->sym), rg);
