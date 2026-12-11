@@ -1,0 +1,69 @@
+elem: assuming pointer parameters are distinct allocations, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  pp_load.c:5:48  not proved (sat)       bounds read pp
+      with $len(pp) = 0, i = 0
+  pp_load.c:5:51  not proved (sat)       bounds read a pointer element
+      with $len(pp) = 1, $len(a pointer element) = 0, i = 0, j = 0
+elem: 0 proved, 2 not proved, 0 unsupported
+elem_ok: assuming pointer parameters are distinct allocations, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  pp_load.c:9:17  proved                 bounds read pp
+  pp_load.c:10:13  not proved (sat)       bounds read a pointer element
+      with $len(pp) = 2, $len(a pointer element) = 0
+elem_ok: 1 proved, 1 not proved, 0 unsupported
+deref: assuming pointer parameters are distinct allocations, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  pp_load.c:12:31  not proved (sat)       bounds read pp
+      with $len(pp) = 0
+  pp_load.c:12:30  not proved (sat)       bounds read a pointer element
+      with $len(pp) = 18446744073709551615, $len(a pointer element) = 0
+deref: 0 proved, 2 not proved, 0 unsupported
+field: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  pp_load.c:13:49  not proved (sat)       bounds read s->names
+      with $len(s) = 18446744073709551615, $len(s->names) = 0, i = 0
+  pp_load.c:13:52  not proved (sat)       bounds read a pointer element
+      with $len(s) = 18446744073709551615, $len(s->names) = 1, $len(a pointer element) = 0, i = 0
+field: 0 proved, 2 not proved, 0 unsupported
+result: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  pp_load.c:14:31  not proved (sat)       bounds read mk()@14:29
+      with $len(mk()@14:29) = 0
+  pp_load.c:14:34  not proved (sat)       bounds read a pointer element
+      with $len(mk()@14:29) = 18446744073709551615, $len(a pointer element) = 0
+result: 0 proved, 2 not proved, 0 unsupported
+deep: assuming pointer parameters are distinct allocations, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  pp_load.c:15:30  not proved (sat)       bounds read p
+      with $len(p) = 0
+  pp_load.c:15:33  not proved (sat)       bounds read a pointer element
+      with $len(p) = 18446744073709551615, $len(a pointer element) = 0
+  pp_load.c:15:36  not proved (sat)       bounds read a pointer element
+      with $len(p) = 18446744073709551615, $len(a pointer element) = 18446744073709551615, $len(a pointer element) = 0
+deep: 0 proved, 3 not proved, 0 unsupported
+loop: assuming pointer parameters are distinct allocations, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  pp_load.c:21:16  not proved (sat)       bounds read pp
+      with $len(pp) = 9223372036854775296, n = 1
+  pp_load.c:21:19  not proved (sat)       bounds read a pointer element
+      with $len(pp) = 9223371488172703744, $len(a pointer element) = 0, n = 549755813888
+loop: 0 proved, 2 not proved, 0 unsupported
+as_long: unsupported: a field that is not one of the pointer's integer arrays
+pass: unsupported: an argument of another element type
+store: unsupported: a field that is not one of the pointer's integer arrays
+twice: assuming pointer parameters are distinct allocations, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  pp_load.c:33:32  not proved (sat)       bounds read pp
+      with $len(pp) = 0
+  pp_load.c:33:46  proved                 bounds read pp
+  pp_load.c:33:52  not proved (sat)       bounds write a pointer element
+      with $len(pp) = 18446744073709551615, $len(a pointer element) = 0
+  pp_load.c:33:62  not proved (sat)       bounds write a pointer element
+      with $len(pp) = 18446744073709551615, $len(a pointer element) = 18446744073709551615, $len(a pointer element) = 0
+  pp_load.c:33:84  proved                 bounds read a pointer element
+  pp_load.c:33:81  proved                 divisor
+twice: 3 proved, 3 not proved, 0 unsupported
+twice_copy: assuming pointer parameters are distinct allocations, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  pp_load.c:34:52  not proved (sat)       bounds read pp
+      with $len(pp) = 0
+  pp_load.c:34:68  proved                 bounds read pp
+  pp_load.c:34:74  not proved (sat)       bounds write a pointer element
+      with $len(pp) = 18446744073709551615, $len(a pointer element) = 0
+  pp_load.c:34:84  not proved (sat)       bounds write a pointer element
+      with $len(pp) = 18446744073709551615, $len(a pointer element) = 18446744073709551615, $len(a pointer element) = 0
+  pp_load.c:34:106  proved                 bounds read a pointer element
+  pp_load.c:34:103  proved                 divisor
+twice_copy: 3 proved, 3 not proved, 0 unsupported
+exit 1

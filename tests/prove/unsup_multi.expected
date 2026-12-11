@@ -1,2 +1,2 @@
-h: unsupported: the global, static or function g; the pointer r to a non-integer; the pointer local l
+h: unsupported: the global, static or function g; the pointer local l
 exit 1

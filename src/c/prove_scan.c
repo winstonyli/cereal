@@ -135,7 +135,8 @@ static uint64_t obj_shape(Ctx *x, TypeId ty, TypeId *elem, bool member)
 
 /* An allocation for a pointer to pt: sym names a parameter (parent PAR_PARAM) or a local object of nelem elements of type pt (PAR_OBJ);
  * a call's pointer result (PAR_LOCAL) has no sym and its call node in poff, a string literal (PAR_OBJ, no sym) its node; else it is
- * the array a pointer field of allocation parent holds at byte offset poff.
+ * the array a pointer field of allocation parent holds at byte offset poff.  A pointee of pointer type is an allocation of pointer
+ * elements with no contents of its own (docs/PROVE_POINTEE_C1_PLAN.md, L).
  * nm names it in a refusal and a witness.  A struct's integer arrays are made by scan_fields; an integer pointee's one array here.  A
  * pointee outside the subset is noted and makes no allocation (an object's shape was checked by obj_shape). */
 static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t poff, uint64_t nelem, const char *nm)
@@ -164,7 +165,7 @@ static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t pof
             x->assume |= 2;
         return;
     }
-    if (nelem && is_ptr(x->c, pt)) {            /* an array of pointers (obj_shape: a member): no integer array, so nothing is stored to it */
+    if (is_ptr(x->c, pt)) {                     /* pointers (a `T **`'s pointee, or an inline array of them): no integer array; an element is loaded as its load site's path */
         bool ok;
         a.elem_bytes = (uint32_t)type_size(&x->c->tt, pt, &ok);
         vec_push(&x->al, a);
