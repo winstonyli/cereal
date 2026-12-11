@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 ---
 
 # `--prove`: a stored call result keeps the length its contract gives
@@ -64,8 +64,15 @@ No new module, slot kind, table, field or dispatcher branch.
 
 Guard: none new (no drift class removed).
 
+## Built (2026-12-11, commits 534b853, 7bf7086 and the closing commit)
+
+Goldens 184 of 184 (`ens_ptr` new, 52 functions; `pp_carry` new, 24; `null_value` and `pp_fresh` updated). Corpus (204 files, `~/g2r4/out/sl` against `out/t1`): 1170 / 969 / 346 / 3186 unchanged, witness lines of one report differ, nothing lost. Gate `2026-12-11-storedlen-gate` on 7bf7086: suite 2735 passed, sanitizer suite 2732 passed, findings 0, verify 2 / 1 / 0 differ, callgrind 3.8007 G; the closing commit's change ran under the plain suite (`2026-12-11-storedlen-suite`).
+
+Deviations: the carry cases are in a new golden `pp_carry.c` (the callees of `pp_fresh.c` have no contract); S3 keeps `v.k == V_PTR` beside the size test; the same-size case returns before the size refusal, so a zero-size pointee at its own size still translates (final review M1). S3 makes the report's assumption "a call does not re-point a field" carry more proofs: `s->buf = mk(8); other(s); s->buf[7]` is proved (`pp_carry` `then_call`).
+
 ## Review log
 
 - Round 1 (2026-12-11, workflow `wf_2061fdf5-abf`: soundness, regression and claims, cut-only; about 600 probe functions on the prototype). Material: S2 as a bare multiply keyed on `void *` gave false proofs for byte counts that do not divide (C1), vacuous paths on `==` (C2), and left the `(char *)` cast hole (also in the built binary); fixed by the size rule with `rem`. Docs list in T2 was incomplete (seven places). Tests lacked non-multiple, cast, previous-iteration and merge cases. Cuts taken: S3's guard to the size test, restated F3/F4 sentences, three Searched bullets, the Docs row, two answered open questions, one corpus run instead of two. S1 and S3 held on every probe; `return == p` at a call is ignored (kept, stated in T0).
 - Round 2 (2026-12-11, workflow `wf_3d52a5b4-4c9`: soundness on the revised S2, claims and corpus; about 12,000 probe functions, 11,300 generated, type sizes checked against gcc for 24 layouts). No false proof or crash in the prototype. Material: the plan's per-allocation `rem` (not what the prototype does) is unsound after a fresh store, reproduced in a scratch build; cut back to the per-mention form. Docs list gained three places. Claims verified otherwise; corpus unchanged.
 - Round 3 (2026-12-11, one Sonnet reviewer, text against the patch). Material, all taken: T0 lacked cases for the unknown-size refusal, the cap and an offset; the S3 guard count was wrong and unexplained; no `Searched:` line and no real novel entry. Minor wording fixed. The patch matches S1 to S3. Not re-reviewed after these text fixes.
+- Final review (2026-12-11, workflow `wf_a68f43b8-a45`, one fresh Sonnet reviewer on the built binary, about 500 probe functions): no false proof, crash or regression in the goldens. Minor, taken: a zero-size pointee was refused at its own size; two lines of `PROVE_OBLIGATIONS_DESIGN.md`; missing pins (a cast of `return` in a callee's contract used at a call, `return == 0` at a call, struct pointee and local holder for S3, the narrower direction of the size test, a call after the store).

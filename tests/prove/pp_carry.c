@@ -1,6 +1,7 @@
 /* A call result stored into a pointer field carries the length its contract gives (docs/PROVE_STORED_LEN_PLAN.md, S3).  The callees of
  * pp_fresh.c have no contract; these do. */
-struct S { char *buf; long n; int *ip; long *lp; };
+struct N { int x; };
+struct S { char *buf; long n; int *ip; long *lp; struct N *nd; };
 char *mk(long n)
 {
 #pragma cereal requires n >= 0
@@ -102,3 +103,14 @@ void pin(struct S *s)       /* not proved: the old object had ten bytes, the new
 #pragma cereal ensures $len((char *)s->lp) >= 10
     s->lp = alloc_eq(8);
 }
+struct N *nmk(long n)
+{
+#pragma cereal requires n >= 0
+#pragma cereal ensures $len(return) >= n
+    ;
+}
+void other(struct S *s);
+int pointee(struct S *s) { s->nd = nmk(2); return s->nd[1].x; }     /* proved */
+int local_holder(void) { struct S o; o.n = 0; o.buf = mk(5); return o.buf[4]; }    /* proved */
+int narrower(struct S *s) { s->ip = (int *)mk(8); return s->ip[0]; }    /* not proved: eight chars carried as ints would be too many, the length stays unknown */
+int then_call(struct S *s) { s->buf = mk(8); other(s); return s->buf[7]; }  /* proved under the assumption that a call does not re-point a field */

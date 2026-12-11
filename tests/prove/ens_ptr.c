@@ -1,6 +1,7 @@
 /* A contract may name a returned pointer, and $len counts in its operand's static pointee size (docs/PROVE_STORED_LEN_PLAN.md, S1, S2). */
 struct T12 { int a, b, c; };
 struct Inc;
+struct E0 { };
 int *typed(long n)
 {
 #pragma cereal requires n >= 0
@@ -100,6 +101,16 @@ int c_same(int *q)
 #pragma cereal requires $len((unsigned *)q) >= 4
     return q[3];                    /* proved: the same size, unchanged */
 }
+int c_zero(struct E0 *e)
+{
+#pragma cereal requires $len(e) >= 2
+    return 1;                       /* translates: the same (zero) size needs no scaling */
+}
+int c_zero_cast(int *q)
+{
+#pragma cereal requires $len((struct E0 *)q) >= 2
+    return q[0];                    /* refused */
+}
 
 /* ---- the callee's own exit ---- */
 int *own_len(int *p)
@@ -161,3 +172,18 @@ int consume(int *q)
 }
 int pass_ok(void) { return consume(alloc(16)); }        /* requires of consume proved */
 int pass_short(void) { return consume(alloc(15)); }     /* not proved: three ints */
+
+/* ---- a cast of the result in the callee's contract ---- */
+int *bytes(long n)
+{
+#pragma cereal requires n >= 0
+#pragma cereal ensures $len((char *)return) >= n
+    ;
+}
+int use_bytes(void) { int *p = bytes(10); return p[1] + p[2]; }     /* [1] proved, [2] not: ten bytes */
+int *maybe(void)
+{
+#pragma cereal ensures return == 0
+    ;
+}
+int use_null(void) { int *p = maybe(); return p == 0 ? 1 : 1 / 0; }     /* the dead division is proved */

@@ -761,10 +761,10 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
              * unknown under e, fresh at each mention (a goal must hold for every rem, a hypothesis admits the real one; one term per
              * allocation would outlive the object a fresh store replaces). */
             sz = tkind(x->c, pt) == TY_VOID ? 1 : (uint64_t)type_size(&x->c->tt, pt, &ok);
-            if (!ok || !sz || !e)
-                return unsup(x, "$len of a pointer to a type of unknown size");
-            if (sz == e)
+            if (ok && sz == e)
                 return mkv(V_BV, r, 64, false);
+            if (!ok || !sz || !e)
+                return unsup(x, "$len of a pointer to a type of zero or unknown size, cast from another");
             rem = ps_fresh(&x->ps, PS_BV, 64);
             push_hy(s, op2(x, PS_BVULT, rem, ps_bvc(&x->ps, 64, e)));
             push_hy(s, op2(x, PS_BVULE, r, ps_bvc(&x->ps, 64, (UINT64_MAX - e) / e)));     /* an object is under 2^64 bytes, so the product does not wrap */

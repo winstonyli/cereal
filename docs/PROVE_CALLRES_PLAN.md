@@ -56,7 +56,7 @@ R2. Closing: gate through `run.ps1`; `docs/PROVE_CORPUS.md` (proved-goal delta s
 ## Not in this plan
 
 - Nullness and a pointer used as a condition (378 first-stops; `PARKED.md` P2, held). (Built by `docs/PROVE_NULL_PLAN.md`, N2 and N3, 2026-11-29.)
-- A returned length from a contract, `$result` of a pointer result.
+- A returned length from a contract, `$result` of a pointer result. (Built 2026-12-11: `docs/PROVE_STORED_LEN_PLAN.md`.)
 - Compound assignment and increment through a result (lowering spills the lvalue into a `TO_TMP`), and a result passed to a `void *` parameter.
 
 ## Review log
