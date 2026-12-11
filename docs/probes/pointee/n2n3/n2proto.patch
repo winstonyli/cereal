@@ -1,0 +1,22 @@
+diff --git a/src/c/prove_vc.c b/src/c/prove_vc.c
+index b5416e6..40c47eb 100644
+--- a/src/c/prove_vc.c
++++ b/src/c/prove_vc.c
+@@ -511,7 +511,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
+         if ((pi = fresh_store(x, n)) >= 0) {        /* a fresh store (docs/PROVE_READBACK_PLAN.md, F3): the cell keeps its path allocation, whose length is now unknown; its contents the value's call has made fresh */
+             if (!is_const0(x, p.t))                 /* fresh_store's (c) names element 0; anything else would be a store this model cannot place */
+                 return unsup(x, "a call result stored into a field of an indexed element");
+-            s->loc[len_slot(x, pi)] = ps_fresh(&x->ps, PS_BV, 64);
++            s->loc[len_slot(x, pi)] = v.k == V_PTR && v.al >= 0 && x->al.data[v.al].parent == PAR_LOCAL && is_const0(x, v.t) && x->al.data[v.al].elem_bytes == x->al.data[pi].elem_bytes ? alen(x, s, v.al) : ps_fresh(&x->ps, PS_BV, 64);      /* n2: the stored object's length is the call result's */
+             s->loc[k] = ps_fresh(&x->ps, PS_BV, 64);
+             v = mkv(V_PTR, zero64(x), 64, false);       /* the store's value is the field's allocation, so the refusals for an argument beside a field of it see it */
+             v.al = pi;
+@@ -742,8 +742,6 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
+         return p;
+     }
+     case TO_RESULT:
+-        if (x->ret.k == V_PTR)
+-            return unsup(x, "return of a pointer in an ensures");
+         if (!x->ret.t)             /* falling off the end of a non-void function: no value (C11 6.9.1p12) */
+             return unsup(x, "an ensures naming return on a path that returns no value");
+         return x->ret;

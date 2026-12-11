@@ -1,0 +1,121 @@
+diff --git a/src/c/prove_int.h b/src/c/prove_int.h
+index 2b6dad3..96aceb1 100644
+--- a/src/c/prove_int.h
++++ b/src/c/prove_int.h
+@@ -194,6 +194,7 @@ void seq_live(Ctx *x, uint32_t n);      /* guard: refuses the function when seq_
+ PsT seq_pois(Ctx *x, uint32_t n, int c, PsT cur);
+ void seq_hide(Ctx *x, St *s, uint32_t n, PsT *keep);
+ int store_cell(Ctx *x, uint32_t tg);     /* prove_scan.c */
+-int fresh_store(Ctx *x, uint32_t st);    /* prove_scan.c */
++int fresh_store(Ctx *x, uint32_t st);
++int self_store(Ctx *x, uint32_t st);    /* prove_scan.c */
+ 
+ #endif
+diff --git a/src/c/prove_run.c b/src/c/prove_run.c
+index 3ed8d4b..34e9389 100644
+--- a/src/c/prove_run.c
++++ b/src/c/prove_run.c
+@@ -470,6 +470,11 @@ static void stale_cells(Ctx *x, St *s, uint32_t head)
+             s->loc[len_slot(x, k)] = ps_fresh(&x->ps, PS_BV, 64);
+             continue;
+         }
++        if (in[n] && (k = self_store(x, n)) >= 0) {
++            if (s->loc[k])
++                s->loc[k] = ps_fresh(&x->ps, PS_BV, 64);
++            continue;
++        }
+         if (in[n] && e->nodes.data[n].op == TO_STORE && (k = store_cell(x, e->kids.data[e->nodes.data[n].kid0])) >= 0 && (size_t)k < x->sl.len && x->sl.data[k].kind == SK_CELL)
+             s->loc[k] = 0;
+     }
+diff --git a/src/c/prove_scan.c b/src/c/prove_scan.c
+index c764519..94d6647 100644
+--- a/src/c/prove_scan.c
++++ b/src/c/prove_scan.c
+@@ -562,6 +562,32 @@ int fresh_store(Ctx *x, uint32_t st)
+     return P;
+ }
+ 
++/* n3 prototype: a store into a pointer field of a pointer into that field's own path allocation (a bump): its cell slot, else -1. */
++int self_store(Ctx *x, uint32_t st)
++{
++    uint32_t tg, vn, d, off;
++    const char *why;
++    int h, P;
++    if (nd(x->L, st)->op != TO_STORE)
++        return -1;
++    tg = kid(x->L, st, 0);
++    vn = kid(x->L, st, 1);
++    if (nd(x->L, tg)->op != TO_FIELD || !is_ptr(x->c, nd(x->L, tg)->ty) || !field_chain(x, tg, &d, &off, &why))
++        return -1;
++    if (nd(x->L, d)->op == TO_DEREF) {
++        uint32_t pn = kid(x->L, d, 0), q;
++        if (nd(x->L, pn)->op != TO_LOAD)
++            return -1;
++        q = kid(x->L, pn, 0);
++        if (nd(x->L, q)->op == TO_SYM ? pslot_of(x, nd(x->L, q)->sym, false) >= 0 : nd(x->L, q)->op != TO_FIELD)
++            return -1;
++    }
++    h = chain_alloc(x, d);
++    if (h < 0 || !x->al.data[h].rec || (P = path_find(x, h, off)) < 0 || ptr_root(x, vn) != P)
++        return -1;
++    return cell_find(x, h, off);
++}
++
+ /* A slot per pointer cell the function stores to (W1), and a length slot per path allocation a fresh store re-makes.  The holder must be known, and neither be nor lie under an element of an array
+  * of pointers: that allocation is one per load site, so another load of the same element would be another cell and read as present.
+  * A pointer stored through an integer or struct allocation gets no cell: the store refuses (ev_store). */
+@@ -677,6 +703,8 @@ void scan_syms(Ctx *x)
+             if (chain_alloc(x, d) < 0)
+                 unsup(x, "a pointer that is not a parameter plus an index");
+             farr_of(x, chain_alloc(x, d), off);
++        } else if (c >= 0 && x->sl.len > (size_t)c && x->sl.data[c].kind == SK_CELL) {
++            ;       /* n3: a cell is not marked stored: its entry offset is 0, and stale_cells resets it */
+         } else if (c >= 0 && (op == TO_DEREF || op == TO_FIELD || (op == TO_SYM && x->sl.data[c].kind == SK_INT)))      /* a slot: only a parameter's (the one slot with an entry term) is read */
+             mark(x, (size_t)c);
+     }
+diff --git a/src/c/prove_state.c b/src/c/prove_state.c
+index a775f5d..51bf488 100644
+--- a/src/c/prove_state.c
++++ b/src/c/prove_state.c
+@@ -412,6 +412,8 @@ void st_entries(Ctx *x)
+     }
+     for (i = 0; i < x->sl.len; i++) {
+         const Slot *sl = &x->sl.data[i];
++        if (sl->kind == SK_CELL)
++            x->cell[i].entry = zero64(x);
+         if (sl->kind == SK_LEN)         /* the entry length; not marked stored: a region starts with it unless a fresh store may have run (stale_cells) */
+             x->cell[i].entry = x->al.data[sl->al].len0;
+         if (!sl->param)
+diff --git a/src/c/prove_vc.c b/src/c/prove_vc.c
+index b5416e6..c2f05bc 100644
+--- a/src/c/prove_vc.c
++++ b/src/c/prove_vc.c
+@@ -322,7 +322,7 @@ static Val path_load(Ctx *x, St *s, uint32_t ld)
+             return unsup(x, "a pointer field of a pointer field in a spec");
+         check(x, s, nd(x->L, ld)->loc, fmt_a(x, "valid pointer for %s", x->al.data[p.al].name), op2(x, PS_BVULT, p.t, alen(x, s, p.al)));
+     }
+-    r = mkv(V_PTR, zero64(x), 64, false);
++    r = mkv(V_PTR, cell_find(x, p.al, off) >= 0 ? s->loc[cell_find(x, p.al, off)] : zero64(x), 64, false);
+     r.al = a;
+     return r;
+ }
+@@ -512,11 +512,18 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
+             if (!is_const0(x, p.t))                 /* fresh_store's (c) names element 0; anything else would be a store this model cannot place */
+                 return unsup(x, "a call result stored into a field of an indexed element");
+             s->loc[len_slot(x, pi)] = ps_fresh(&x->ps, PS_BV, 64);
+-            s->loc[k] = ps_fresh(&x->ps, PS_BV, 64);
++            s->loc[k] = zero64(x);
+             v = mkv(V_PTR, zero64(x), 64, false);       /* the store's value is the field's allocation, so the refusals for an argument beside a field of it see it */
+             v.al = pi;
+             return v;
+         }
++        if (self_store(x, n) >= 0) {        /* n3: the cell keeps its allocation; its offset is the value's */
++            if (!is_const0(x, p.t) || v.k != V_PTR || v.al != path_find(x, p.al, off) || self_store(x, n) != k)
++                return unsup(x, "a pointer field assigned a pointer the scan read otherwise");
++            if (s->loc[k])
++                s->loc[k] = v.t;
++            return v;
++        }
+         s->loc[k] = 0;
+         return v;
+     }
