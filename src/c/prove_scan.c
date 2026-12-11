@@ -14,9 +14,46 @@ const char *qual_why(Ctx *x, TypeId ty, bool field)
     return NULL;
 }
 
+/* The named members of record r (at byte offset base of the outer record) that lie over bytes [lo, hi): the members of an unnamed
+ * struct or union are the outer record's own (lookup flattens them into one field node), so they are counted at their summed
+ * offsets; an unnamed field of any other type is padding. */
+static unsigned leaves_over(Ctx *x, const Record *r, uint64_t base, uint64_t lo, uint64_t hi)
+{
+    TypeTable *tt = &x->c->tt;
+    unsigned n = 0;
+    uint32_t i;
+    bool ok;
+    for (i = 0; i < r->nfields; i++) {
+        const Field *f = &tt->fields.data[r->fields + i];
+        uint64_t flo = base + f->off_bits / 8, fhi;
+        if (!f->name) {
+            if (!f->width && type_is_record(tt, f->ty))
+                n += leaves_over(x, type_record(tt, f->ty), flo, lo, hi);
+            continue;
+        }
+        fhi = f->width ? base + (f->off_bits + f->width + 7) / 8 : flo + type_size(tt, f->ty, &ok);
+        n += flo < hi && lo < fhi;
+    }
+    return n;
+}
+
+/* Is the member the field node fl names the only one over its bytes?  Two members of an anonymous union would be two models of the
+ * same memory (docs/PROVE_POINTEE_C1_PLAN.md, U).  A member of unknown or no size (a flexible array) shares nothing. */
+static bool member_alone(Ctx *x, uint32_t fl)
+{
+    TypeTable *tt = &x->c->tt;
+    uint64_t lo = (uint64_t)nd(x->L, fl)->val, sz;
+    bool ok;
+    TypeId bty = nd(x->L, kid(x->L, fl, 0))->ty;
+    if (!type_is_record(tt, bty))
+        return false;
+    sz = type_size(tt, nd(x->L, fl)->ty, &ok);
+    return !ok || !sz || leaves_over(x, type_record(tt, bty), 0, lo, lo + sz) == 1;
+}
+
 /* A field access `f1.f2...fn` ending at a DEREF or at a local object itself: that base node and the byte offset summed along the chain.  False, with the reason,
  * for what the integer arrays of an allocation cannot hold: a bit-field, a volatile or atomic field (qual_why), a union, or a chain not
- * rooted at a dereference. */
+ * rooted at a dereference; or a member that shares its bytes with another. */
 bool field_chain(Ctx *x, uint32_t n, uint32_t *deref, uint32_t *off, const char **why)
 {
     TypeTable *tt = &x->c->tt;
@@ -35,6 +72,10 @@ bool field_chain(Ctx *x, uint32_t n, uint32_t *deref, uint32_t *off, const char 
             *why = "a union member";
             return false;
         }
+        if (!member_alone(x, n)) {
+            *why = "a member that shares its bytes with another member";
+            return false;
+        }
         o += (uint64_t)t->val;
         n = b;
     }
@@ -51,31 +92,6 @@ bool field_chain(Ctx *x, uint32_t n, uint32_t *deref, uint32_t *off, const char 
 static TypeId rec_of(Ctx *x, TypeId ty)
 {
     return type_is_record(&x->c->tt, ty) ? type_record(&x->c->tt, ty)->ty : 0;
-}
-
-/* Is the array member fl a named field of its record and the only one over its bytes?  The members of an anonymous union are reached through the
- * enclosing struct, so a scalar or another array at the same offset would be a second model of the same memory. */
-static bool member_alone(Ctx *x, uint32_t fl)
-{
-    TypeTable *tt = &x->c->tt;
-    const Record *r;
-    uint64_t lo = (uint64_t)nd(x->L, fl)->val, hi, n = 0;
-    uint32_t i;
-    bool ok;
-    TypeId bty = nd(x->L, kid(x->L, fl, 0))->ty;
-    if (!type_is_record(tt, bty))
-        return false;
-    r = type_record(tt, bty);
-    hi = lo + type_size(tt, nd(x->L, fl)->ty, &ok);
-    if (!ok)
-        return false;
-    for (i = 0; i < r->nfields; i++) {
-        const Field *f = &tt->fields.data[r->fields + i];
-        uint64_t flo = f->off_bits / 8, fhi = f->width ? (f->off_bits + f->width + 7) / 8 : flo + type_size(tt, f->ty, &ok);
-        if (flo < hi && lo < fhi)
-            n += f->name && flo == lo ? 1 : 2;      /* an unnamed field (an anonymous union or struct holds the member) is not the member */
-    }
-    return n == 1;
 }
 
 /* Why a struct is not an allocation element (NULL: it is one): a complete, non-union, non-packed, non-variably-modified record. */
@@ -344,7 +360,7 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
             uint32_t fl = kid(x->L, (uint32_t)i, 0), d2, off2;
             const char *why2;
             int par;
-            if (field_chain(x, fl, &d2, &off2, &why2) && (par = chain_alloc(x, d2)) >= 0 && x->al.data[par].rec == rec_of(x, nd(x->L, d2)->ty) && member_alone(x, fl) && path_find(x, par, off2) < 0 &&
+            if (field_chain(x, fl, &d2, &off2, &why2) && (par = chain_alloc(x, d2)) >= 0 && x->al.data[par].rec == rec_of(x, nd(x->L, d2)->ty) && path_find(x, par, off2) < 0 &&
                 (ne = obj_shape(x, nd(x->L, fl)->ty, &et, true)) > 0)
                 make_alloc(x, SYM_NONE, et, par, off2, ne, "an array member");
             continue;

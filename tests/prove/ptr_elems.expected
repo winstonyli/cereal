@@ -69,5 +69,5 @@ copy_in: unsupported: a call with a pointer result
 copy_struct: unsupported: a field that is not one of the pointer's integer arrays
 copy_then_load: unsupported: a field that is not one of the pointer's integer arrays
 union_holder: unsupported: a union member
-anon_union_holder: unsupported: the addr operation (no member allocation)
+anon_union_holder: unsupported: a member that shares its bytes with another member
 exit 1

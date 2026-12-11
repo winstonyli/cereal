@@ -1,0 +1,17 @@
+ptr_long: unsupported: a member that shares its bytes with another member
+ptr_array: unsupported: a member that shares its bytes with another member
+int_pair: unsupported: a member that shares its bytes with another member
+in_anon_struct: unsupported: a member that shares its bytes with another member
+struct_scalar: unsupported: a member that shares its bytes with another member
+nested_named: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+nested_named: 0 proved, 0 not proved, 0 unsupported
+anon_structs: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  anon_union.c:18:63  proved                 divisor
+anon_structs: 1 proved, 0 not proved, 0 unsupported
+padding: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  anon_union.c:20:58  proved                 divisor
+padding: 1 proved, 0 not proved, 0 unsupported
+one_member: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  anon_union.c:22:64  proved                 divisor
+one_member: 1 proved, 0 not proved, 0 unsupported
+exit 1

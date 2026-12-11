@@ -72,5 +72,5 @@ via_field: 1 proved, 1 not proved, 0 unsupported
 cast_small: unsupported: the addr operation (no member allocation)
 cast_local: unsupported: the addr operation (no member allocation)
 cast_content: unsupported: a pointer that is not a parameter plus an index
-anon_union: unsupported: a pointer that is not a parameter plus an index
+anon_union: unsupported: a member that shares its bytes with another member
 exit 1
