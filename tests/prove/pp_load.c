@@ -27,7 +27,11 @@ long as_long(int **pp) { return *(long *)pp; }
 #pragma cereal requires $len(pp) >= 1
 void take(char **pp);
 void pass(char **pp) { take(pp); }
-void store(int **out, int *q) { *out = q; }
+int in_spec(char **pp)
+{
+#pragma cereal requires $len(pp) >= 1 && $len(pp[0]) >= 1
+    return pp[0][0];
+}
 
 /* the banner's limit (entry 6: an element loaded twice is two objects): both divisors are proved, and both are 0 */
 int twice(int **pp) { int *x = *pp; int *y = *pp; x[0] = 1; y[0] = 0; return 10 / x[0]; }

@@ -36,34 +36,36 @@ same_elem_twice: assuming pointer parameters are distinct allocations, struct-po
       with $len(a) = 64, $len(p) = 18446744073709551615
   ptr_elems.c:29:13  proved                 bounds read a
 same_elem_twice: 1 proved, 1 not proved, 0 unsupported
-store_elem: unsupported: a field that is not one of the pointer's integer arrays
-store_null: unsupported: a field that is not one of the pointer's integer arrays
+store_elem: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+store_elem: 0 proved, 0 not proved, 0 unsupported
+store_null: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+store_null: 0 proved, 0 not proved, 0 unsupported
 store_through_view: unsupported: a field that is not one of the pointer's integer arrays
 addr_elem: unsupported: the address of a pointer element; a field that is not one of the pointer's integer arrays
 addr_elem_call: unsupported: the address of a pointer element
 idx_guard: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
-  ptr_elems.c:41:67  proved                 bounds read an array member
+  ptr_elems.c:42:67  proved                 bounds read an array member
 idx_guard: 1 proved, 0 not proved, 0 unsupported
 idx_mask8: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
-  ptr_elems.c:42:56  not proved (sat)       bounds read an array member
+  ptr_elems.c:43:56  not proved (sat)       bounds read an array member
       with $len(p) = 18446744073709551615, i = 4
 idx_mask8: 0 proved, 1 not proved, 0 unsupported
 check_then_deref: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
-  ptr_elems.c:45:70  not proved (sat)       bounds read a pointer element
+  ptr_elems.c:46:70  not proved (sat)       bounds read a pointer element
       with $len(p) = 18446744073709551615, $len(a pointer element) = 0, $len(a pointer element) = 0
 check_then_deref: 0 proved, 1 not proved, 0 unsupported
 kid_chain: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
-  ptr_elems.c:48:49  not proved (sat)       valid pointer for a pointer element
+  ptr_elems.c:49:49  not proved (sat)       valid pointer for a pointer element
       with $len(q) = 18446744073709551615, $len(a pointer element) = 0
-  ptr_elems.c:48:58  not proved (sat)       bounds read a pointer element
+  ptr_elems.c:49:58  not proved (sat)       bounds read a pointer element
       with $len(q) = 18446744073709551615, $len(a pointer element) = 18446744073709551615, $len(a pointer element) = 0
 kid_chain: 0 proved, 2 not proved, 0 unsupported
 alias_param: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
-  ptr_elems.c:55:6  proved                 bounds write a
-  ptr_elems.c:57:19  not proved (sat)       bounds write a pointer element
+  ptr_elems.c:56:6  proved                 bounds write a
+  ptr_elems.c:58:19  not proved (sat)       bounds write a pointer element
       with $len(a) = 18446744073692774399, $len(p) = 18446744073709551615, $len(a pointer element) = 0, $len(a pointer element) = 0
-  ptr_elems.c:58:13  proved                 bounds read a
-  ptr_elems.c:58:29  proved                 bounds read a
+  ptr_elems.c:59:13  proved                 bounds read a
+  ptr_elems.c:59:29  proved                 bounds read a
 alias_param: 3 proved, 1 not proved, 0 unsupported
 copy_in: unsupported: a call with a pointer result
 copy_struct: unsupported: a field that is not one of the pointer's integer arrays

@@ -28,9 +28,11 @@ typedef struct Val {
 
 /* A state slot, by kind: an integer local or parameter (SK_INT, sym; param: a parameter), an integer register of the lowering (SK_REG:
  * sym is the register number), or the offset of a pointer local (SK_PTR) or pointer register (SK_PREG) that holds allocation al (an
- * integer slot has al -1). */
-enum { SK_INT, SK_REG, SK_PTR, SK_PREG };
-typedef struct Slot { uint32_t sym; uint8_t w, kind; bool sgn, param; int al; } Slot;
+ * integer slot has al -1), or a pointer cell (SK_CELL): the pointers at byte offset off of each element of allocation al, which the
+ * function stores to.  A cell's term is only present or absent (stale, 0): a store makes it stale and a stale cell refuses to load
+ * (docs/PROVE_POINTEE_C1_PLAN.md, W). */
+enum { SK_INT, SK_REG, SK_PTR, SK_PREG, SK_CELL };
+typedef struct Slot { uint32_t sym; uint8_t w, kind; bool sgn, param; int al; uint32_t off; } Slot;
 /* An allocation: what a pointer parameter points to, with its length in elements.  Its contents are one or more FArr: an integer array per
  * integer field (one, at offset 0, for an integer pointer). */
 typedef struct Alloc { uint32_t sym; uint32_t elem_bytes; TypeId rec; PsT len; uint64_t nelem; int parent; uint32_t poff; char name[48]; } Alloc;   /* rec: the canonical record type of a struct pointer, else 0; nelem: the constant length of a local object (> 0), else 0 (len is a free variable); parent: PAR_PARAM for a parameter, PAR_LOCAL for the object a call returns (keyed by its call node in poff, no sym), PAR_OBJ for a local struct or array (sym) or a string literal (node in poff), else the allocation whose pointer field at byte offset poff this is; name: for a witness */
@@ -142,6 +144,7 @@ int chain_alloc(Ctx *x, uint32_t d);
 bool under_obj(Ctx *x, int al);
 bool param_rec(Ctx *x, int al);
 int path_find(Ctx *x, int parent, uint32_t poff);
+int cell_find(Ctx *x, int al, uint32_t off);
 bool path_under(Ctx *x, int al, int anc);
 bool path_key(Ctx *x, uint32_t fld, int *parent, uint32_t *poff, const char **why);
 const char *sym_name(Ctx *x, uint32_t sym);

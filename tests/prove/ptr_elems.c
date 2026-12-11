@@ -29,7 +29,8 @@ int same_elem_twice(struct P *p, int *a)
     return a[0];
 }
 
-/* refused: a store into an element (of a pointer, of NULL, through a view), the address of an element */
+/* a store into an element (of a pointer, of NULL) translates: it only makes the cell stale (pp_store.c); refused: a store through a
+ * view, the address of an element */
 int g(int **);
 void store_elem(struct P *p, int *q) { p->ptrs[1] = q; }
 void store_null(struct P *p) { p->ptrs[0] = 0; }

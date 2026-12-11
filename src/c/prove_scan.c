@@ -506,9 +506,53 @@ int store_cell(Ctx *x, uint32_t tg)
     switch (t->op) {
     case TO_SYM: return (k = slot_of(x, t->sym, false)) >= 0 ? k : pslot_of(x, t->sym, false);
     case TO_REG: return (k = slot_of(x, (uint32_t)t->val, true)) >= 0 ? k : pslot_of(x, (uint32_t)t->val, true);
-    case TO_DEREF: return fa_find(x, ptr_root(x, tg), 0);
-    case TO_FIELD: return field_chain(x, tg, &d, &off, &why) ? fa_find(x, chain_alloc(x, d), off) : -1;
+    case TO_DEREF: return is_ptr(x->c, t->ty) ? cell_find(x, ptr_root(x, tg), 0) : fa_find(x, ptr_root(x, tg), 0);
+    case TO_FIELD:
+        if (!field_chain(x, tg, &d, &off, &why))
+            return -1;
+        return is_ptr(x->c, t->ty) ? cell_find(x, chain_alloc(x, d), off) : fa_find(x, chain_alloc(x, d), off);
     default: return -1;
+    }
+}
+
+/* A slot per pointer cell the function stores to (W1).  The holder must be known, and neither be nor lie under an element of an array
+ * of pointers: that allocation is one per load site, so another load of the same element would be another cell and read as present.
+ * A pointer stored through an integer or struct allocation gets no cell: the store refuses (ev_store). */
+static void scan_cells(Ctx *x)
+{
+    El *e = x->L->e;
+    size_t i;
+    for (i = 0; i < e->nodes.len; i++) {
+        uint32_t tg, d, off = 0;
+        const TNode *g;
+        const char *why;
+        int al, a;
+        Slot sl;
+        if (e->nodes.data[i].op != TO_STORE)
+            continue;
+        tg = e->kids.data[e->nodes.data[i].kid0];
+        g = &e->nodes.data[tg];
+        if ((g->op != TO_DEREF && g->op != TO_FIELD) || !is_ptr(x->c, g->ty))
+            continue;
+        if (g->op == TO_DEREF) {
+            al = ptr_root(x, tg);
+            if (al >= 0 && !ptr_elems(x, al))
+                continue;
+        } else {
+            if (!field_chain(x, tg, &d, &off, &why))
+                unsup(x, "%s", why);
+            al = chain_alloc(x, d);
+        }
+        if (al < 0)
+            unsup(x, "a pointer stored through a pointer that is not a parameter plus an index");
+        for (a = al; a >= 0; a = x->al.data[a].parent)
+            if (x->al.data[a].parent >= 0 && ptr_elems(x, x->al.data[a].parent))
+                unsup(x, "a pointer stored into an object that a pointer element holds");
+        if (cell_find(x, al, off) >= 0)
+            continue;
+        memset(&sl, 0, sizeof sl);
+        sl.sym = SYM_NONE; sl.w = 64; sl.kind = SK_CELL; sl.al = al; sl.off = off;
+        vec_push(&x->sl, sl);
     }
 }
 
@@ -544,6 +588,7 @@ void scan_syms(Ctx *x)
         snprintf(x->why, sizeof x->why, "%s", x->refs);
         longjmp(x->jb, 1);
     }
+    scan_cells(x);
     x->cell = xa(x, st_cells(x) * sizeof *x->cell);
     x->eff = xa(x, e->nodes.len);
     for (i = 0; i < e->nodes.len; i++) {

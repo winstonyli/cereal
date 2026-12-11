@@ -3,8 +3,9 @@ elem_array: unsupported: a pointer field of an indexed element
 cast_field: unsupported: a field through a pointer of another struct type
 int_parent: unsupported: a field of the integer pointer p
 union_ancestor: unsupported: a union member
-store_ptr: unsupported: a field that is not one of the pointer's integer arrays
-incr_ptr: unsupported: a field that is not one of the pointer's integer arrays
+store_ptr: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+store_ptr: 0 proved, 0 not proved, 0 unsupported
+incr_ptr: unsupported: a post-increment of something but a local
 copy_struct: unsupported: a field that is not one of the pointer's integer arrays
 copy_inner: unsupported: a field that is not one of the pointer's integer arrays
 global_beside: unsupported: the global, static or function gp

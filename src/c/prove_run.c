@@ -442,6 +442,34 @@ static void stale_carried(Ctx *x, St *s)
     }
 }
 
+/* A pointer cell starts the region of head stale when a store to it may have run before control reaches the head: one in a block of
+ * any loop body, or in a block placed before the head (W5).  A store outside every loop and placed after the head cannot reach it: the
+ * first edge of such a path to go below the store's block would be a retreating edge whose loop holds that block. */
+static void stale_cells(Ctx *x, St *s, uint32_t head)
+{
+    const El *e = x->L->e;
+    uint8_t *in;
+    size_t b, c;
+    uint32_t n;
+    for (c = 0; c < x->sl.len && x->sl.data[c].kind != SK_CELL; c++)
+        ;
+    if (c == x->sl.len)
+        return;
+    in = xa(x, e->nodes.len);
+    for (b = 0; b < x->nblk; b++) {
+        bool m = x->L->b.data[b].pos < x->L->b.data[head].pos;
+        for (c = 0; c < x->nblk && !m; c++)
+            m = x->cut[c] && x->body[c * x->nblk + b];
+        if (m)
+            mark_block(x, in, (uint32_t)b);
+    }
+    for (n = 0; n < e->nodes.len; n++) {
+        int k;
+        if (in[n] && e->nodes.data[n].op == TO_STORE && (k = store_cell(x, e->kids.data[e->nodes.data[n].kid0])) >= 0 && (size_t)k < x->sl.len && x->sl.data[k].kind == SK_CELL)
+            s->loc[k] = 0;
+    }
+}
+
 static void run_block(Ctx *x, St *s, uint32_t b)
 {
     const CBlk *B = &x->L->b.data[b];
@@ -601,8 +629,10 @@ static void analyse(Ctx *x, FILE *out)
         x->base.len = 0;
         x->kills.len = 0;           /* a kill of another region is foreign anyway */
         s = st_init(x, (unsigned)r);
-        if (r > 0)
+        if (r > 0) {
             stale_carried(x, s);
+            stale_cells(x, s, x->regs.data[r].blk);
+        }
         if (r == 0) {
             for (k = 0; k < x->req.len; k++)
                 vec_push(&x->reqt, spec_term(x, s, x->req.data[k], x->inh));

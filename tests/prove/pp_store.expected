@@ -1,0 +1,55 @@
+ctor: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+ctor: 0 proved, 0 not proved, 0 unsupported
+link: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+link: 0 proved, 0 not proved, 0 unsupported
+clear_after: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  pp_store.c:17:15  not proved (sat)       bounds write s->buf
+      with $len(s) = 18446744073709551615, $len(s->buf) = 9223372036854775296, n = 1
+clear_after: 0 proved, 1 not proved, 0 unsupported
+null_store: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+null_store: 0 proved, 0 not proved, 0 unsupported
+out_param: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  pp_store.c:21:39  not proved (sat)       bounds write out
+      with $len(out) = 0
+out_param: 0 proved, 1 not proved, 0 unsupported
+alias_before: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  pp_store.c:27:13  proved                 bounds read s->buf
+alias_before: 1 proved, 0 not proved, 0 unsupported
+bump: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+bump: 0 proved, 0 not proved, 0 unsupported
+as_value: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+as_value: 0 proved, 0 not proved, 0 unsupported
+other_field: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  pp_store.c:35:18  proved                 bounds read s->buf
+other_field: 1 proved, 0 not proved, 0 unsupported
+fill: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  pp_store.c:41:12  not proved (sat)       bounds write out
+      with $len(out) = 9223372036854775296, n = 1
+fill: 0 proved, 1 not proved, 0 unsupported
+local_obj: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+local_obj: 0 proved, 0 not proved, 0 unsupported
+read_back: unsupported: a pointer read after the function may have re-pointed it
+cond_store: unsupported: a pointer read after the function may have re-pointed it
+loop_carry: unsupported: a pointer read after the function may have re-pointed it
+outer_inner: unsupported: a pointer read after the function may have re-pointed it
+before_loop: unsupported: a pointer read after the function may have re-pointed it
+elem_back: unsupported: a pointer read after the function may have re-pointed it
+elem_holder: unsupported: a pointer stored into an object that a pointer element holds
+elem_holder_i: unsupported: a pointer stored into an object that a pointer element holds
+path_holder_elem: unsupported: a pointer stored into an object that a pointer element holds
+arg_order1: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  pp_store.c:76:44  not proved (sat)       unsequenced access
+      with $len(a) = 18446744073709551615
+arg_order1: 0 proved, 1 not proved, 0 unsupported
+arg_order2: unsupported: a pointer read after the function may have re-pointed it
+ens: unsupported: a pointer read after the function may have re-pointed it
+inv: unsupported: a pointer read after the function may have re-pointed it
+callee_req: unsupported: a pointer read after the function may have re-pointed it
+int_alloc: unsupported: a pointer stored where the function has no pointer cell
+view: unsupported: a field that is not one of the pointer's integer arrays
+post_inc: unsupported: a post-increment of something but a local
+addr_field: unsupported: the address of a pointer field
+copy: unsupported: a field that is not one of the pointer's integer arrays
+sib_init: unsupported: a pointer read after the function may have re-pointed it
+join: unsupported: a pointer read after the function may have re-pointed it
+exit 1

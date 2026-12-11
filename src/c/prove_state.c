@@ -262,6 +262,16 @@ int path_find(Ctx *x, int parent, uint32_t poff)
     return -1;
 }
 
+/* The slot of the pointer cell at byte offset off of allocation al; -1 when the function stores no pointer there. */
+int cell_find(Ctx *x, int al, uint32_t off)
+{
+    size_t i;
+    for (i = 0; al >= 0 && i < x->sl.len; i++)
+        if (x->sl.data[i].kind == SK_CELL && x->sl.data[i].al == al && x->sl.data[i].off == off)
+            return (int)i;
+    return -1;
+}
+
 /* Is anc a proper ancestor of path allocation al? */
 bool path_under(Ctx *x, int al, int anc)
 {
@@ -408,7 +418,7 @@ St *st_init(Ctx *x, unsigned rg)
         }
         if (!sl)
             snprintf(nm, sizeof nm, "M%zu_r%u", i - x->sl.len, rg);
-        else if (sl->kind == SK_REG || sl->kind == SK_PREG)
+        else if (sl->kind != SK_INT && sl->kind != SK_PTR)      /* a register or a pointer cell: no symbol */
             snprintf(nm, sizeof nm, "t%zu_r%u", i, rg);
         else
             snprintf(nm, sizeof nm, "v%zu_%.14s_r%u", i, sym_name(x, sl->sym), rg);

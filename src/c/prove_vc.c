@@ -282,11 +282,26 @@ static Val field_access(Ctx *x, St *s, uint32_t fld, int *f, bool write)
     return p;
 }
 
+/* A load at node n of the pointer cell at byte offset off of allocation al (W4): a cell the function stores to refuses once it is
+ * stale, or when a sibling may write it (seq_pois would hand back another term; stale itself is tested here, never through it).  A
+ * cell with no slot is stored by nothing the walk runs.  lo: the access log's length before the load's operand. */
+static void cell_read(Ctx *x, St *s, uint32_t n, int al, uint32_t off, uint32_t lo)
+{
+    int c = cell_find(x, al, off);
+    uint32_t hi = ACCN(x);
+    if (c < 0)
+        return;
+    if (s->loc[c])
+        seq_check(x, s, nd(x->L, n)->loc, &lo, &hi, 1, logacc(x, s, c, 0, false));
+    if (!s->loc[c] || seq_pois(x, n, c, s->loc[c]) != s->loc[c])
+        unsup(x, "a pointer read after the function may have re-pointed it");
+}
+
 /* The load ld of a pointer field: a static pointer to the path allocation of the field of the struct its parent pointer addresses
  * (it reads no state).  Only the first element of the parent's allocation has one: `s[1].d` and `(c+1)->p` refuse. */
 static Val path_load(Ctx *x, St *s, uint32_t ld)
 {
-    uint32_t fld = kid(x->L, ld, 0), d, off;
+    uint32_t fld = kid(x->L, ld, 0), d, off, lo = ACCN(x);
     const char *why;
     Val p, r;
     int a;
@@ -304,6 +319,7 @@ static Val path_load(Ctx *x, St *s, uint32_t ld)
     a = path_find(x, p.al, off);
     if (a < 0)
         return unsup(x, "a pointer field that is not one of the pointer's allocations");
+    cell_read(x, s, ld, p.al, off, lo);
     if (!param_rec(x, p.al) && !in_object(x, p)) {      /* the parent is itself a path: its first element is not assumed to exist */
         if (x->inspec)
             return unsup(x, "a pointer field of a pointer field in a spec");
@@ -389,6 +405,7 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
         if (is_ptr(x->c, nd(x->L, n)->ty) && (ea = path_find(x, p.al, lv)) >= 0) {      /* an element of an array of pointers: the path allocation of this load site (it reads no state) */
             Val r = mkv(V_PTR, zero64(x), 64, false);
             access(x, s, p, nd(x->L, lv)->loc, false);
+            cell_read(x, s, n, p.al, 0, lo);
             r.al = ea;
             return r;
         }
@@ -437,6 +454,35 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
             seq_check(x, s, loc, lo, hi, 2, logacc(x, s, pi, 0, true));
             s->loc[pi] = seq_pois(x, n, pi, v.t);       /* a sibling may store after it (prove_pois.c) */
         }
+        return v;
+    }
+    if ((t->op == TO_DEREF || t->op == TO_FIELD) && is_ptr(x->c, t->ty)) {      /* a pointer cell (W3): the value is dropped, the cell goes stale */
+        uint32_t d, off = 0;
+        const char *why;
+        Val p;
+        int c;
+        if (t->op == TO_DEREF) {
+            p = ev(x, s, kid(x->L, lv, 0));
+            if ((why = qual_why(x, t->ty, false)))
+                return unsup(x, "%s", why);
+            if (p.k != V_PTR)
+                return unsup(x, "a store through a non-pointer");
+            if (x->al.data[p.al].rec)
+                return unsup(x, "a store through a view of a struct allocation");
+            access(x, s, p, t->loc, true);
+        } else {
+            p = field_base(x, s, lv, &d, &off);
+            if (x->al.data[p.al].rec != (type_is_record(&x->c->tt, nd(x->L, d)->ty) ? type_record(&x->c->tt, nd(x->L, d)->ty)->ty : 0))
+                return unsup(x, "a pointer field through a pointer of another struct type");
+            if (!is_const0(x, p.t) || !param_rec(x, p.al))
+                access(x, s, p, nd(x->L, d)->loc, true);
+        }
+        hi[1] = ACCN(x);
+        c = cell_find(x, p.al, off);
+        if (c < 0 || c != store_cell(x, lv))        /* the scan's holder is a hint, the evaluated one the authority; the region rule reads the scan's */
+            return unsup(x, "a pointer stored where the function has no pointer cell");
+        seq_check(x, s, loc, lo, hi, 2, logacc(x, s, c, 0, true));
+        s->loc[c] = 0;
         return v;
     }
     v = bv(x, v);
