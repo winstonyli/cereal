@@ -515,7 +515,53 @@ int store_cell(Ctx *x, uint32_t tg)
     }
 }
 
-/* A slot per pointer cell the function stores to (W1).  The holder must be known, and neither be nor lie under an element of an array
+/* Is store node st a fresh store (docs/PROVE_READBACK_PLAN.md, F1): a call's result put straight into a pointer field whose path
+ * allocation nothing else in the function names?  That path allocation, else -1.  Read off the tree and the scan's tables, so the
+ * scan, the evaluator and the loop-head rule agree on every node.
+ * (c) the holder is named at offset 0 by construction: a local object, or a dereference of a loaded parameter, bound alias or pointer
+ * field (a pointer sum, a pointer entry, a register or a call may be at another element, where there is no path allocation).
+ * (d) nothing else names the path allocation: no child of it, no bound alias, no pointer entry.  A pointer to it held across the
+ * store would name the old object in the code and the new one here. */
+int fresh_store(Ctx *x, uint32_t st)
+{
+    uint32_t tg, vn, d, off;
+    const char *why;
+    int h, P;
+    size_t i;
+    if (nd(x->L, st)->op != TO_STORE)
+        return -1;
+    tg = kid(x->L, st, 0);
+    vn = kid(x->L, st, 1);
+    if (nd(x->L, tg)->op != TO_FIELD || !is_ptr(x->c, nd(x->L, tg)->ty))
+        return -1;
+    while (nd(x->L, vn)->op == TO_CAST)
+        vn = kid(x->L, vn, 0);
+    if (nd(x->L, vn)->op != TO_CALL || !field_chain(x, tg, &d, &off, &why))
+        return -1;
+    if (nd(x->L, d)->op == TO_DEREF) {
+        uint32_t pn = kid(x->L, d, 0), q;
+        if (nd(x->L, pn)->op != TO_LOAD)
+            return -1;
+        q = kid(x->L, pn, 0);
+        if (nd(x->L, q)->op == TO_SYM ? pslot_of(x, nd(x->L, q)->sym, false) >= 0 : nd(x->L, q)->op != TO_FIELD)
+            return -1;
+    }
+    h = chain_alloc(x, d);
+    if (h < 0 || !x->al.data[h].rec || (P = path_find(x, h, off)) < 0)
+        return -1;
+    for (i = 0; i < x->al.len; i++)
+        if (x->al.data[i].parent == P)
+            return -1;
+    for (i = 0; i < x->lb.len; i++)
+        if (x->lb.data[i].al == P)
+            return -1;
+    for (i = 0; i < x->sl.len; i++)
+        if ((x->sl.data[i].kind == SK_PTR || x->sl.data[i].kind == SK_PREG) && x->sl.data[i].al == P)
+            return -1;
+    return P;
+}
+
+/* A slot per pointer cell the function stores to (W1), and a length slot per path allocation a fresh store re-makes.  The holder must be known, and neither be nor lie under an element of an array
  * of pointers: that allocation is one per load site, so another load of the same element would be another cell and read as present.
  * A pointer stored through an integer or struct allocation gets no cell: the store refuses (ev_store). */
 static void scan_cells(Ctx *x)
@@ -552,6 +598,15 @@ static void scan_cells(Ctx *x)
             continue;
         memset(&sl, 0, sizeof sl);
         sl.sym = SYM_NONE; sl.w = 64; sl.kind = SK_CELL; sl.al = al; sl.off = off;
+        vec_push(&x->sl, sl);
+    }
+    for (i = 0; i < e->nodes.len; i++) {
+        int P = fresh_store(x, (uint32_t)i);
+        Slot sl;
+        if (P < 0 || len_slot(x, P) >= 0)
+            continue;
+        memset(&sl, 0, sizeof sl);
+        sl.sym = SYM_NONE; sl.w = 64; sl.kind = SK_LEN; sl.al = P;
         vec_push(&x->sl, sl);
     }
 }

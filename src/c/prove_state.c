@@ -272,11 +272,22 @@ int cell_find(Ctx *x, int al, uint32_t off)
     return -1;
 }
 
-/* The length of allocation al in state s: every reader's one way in (docs/PROVE_READBACK_PLAN.md, F2). */
+/* The length slot of path allocation al (one a fresh store re-makes); -1 when it has none. */
+int len_slot(Ctx *x, int al)
+{
+    size_t i;
+    for (i = 0; i < x->sl.len; i++)
+        if (x->sl.data[i].kind == SK_LEN && x->sl.data[i].al == al)
+            return (int)i;
+    return -1;
+}
+
+/* The length of allocation al in state s: every reader's one way in (docs/PROVE_READBACK_PLAN.md, F2).  Its slot's term when a fresh
+ * store may re-make it, else the entry length. */
 PsT alen(Ctx *x, const St *s, int al)
 {
-    (void)s;
-    return x->al.data[al].len0;
+    int i = len_slot(x, al);
+    return i >= 0 ? s->loc[i] : x->al.data[al].len0;
 }
 
 /* Is anc a proper ancestor of path allocation al? */
@@ -390,7 +401,7 @@ void push_hy(St *s, PsT t) { vec_push(&s->hy, t); }
 size_t st_cells(const Ctx *x) { return x->sl.len + x->fa.len; }
 
 /* The entry terms: a parameter's value as the caller passed it (p<slot>_<name>, the name put_model parses back) and a field array's
- * contents at entry (M<i>).  Other cells start fresh in every region. */
+ * contents at entry (M<i>), a length slot's entry length.  Other cells start fresh in every region. */
 void st_entries(Ctx *x)
 {
     size_t i;
@@ -401,6 +412,8 @@ void st_entries(Ctx *x)
     }
     for (i = 0; i < x->sl.len; i++) {
         const Slot *sl = &x->sl.data[i];
+        if (sl->kind == SK_LEN)         /* the entry length; not marked stored: a region starts with it unless a fresh store may have run (stale_cells) */
+            x->cell[i].entry = x->al.data[sl->al].len0;
         if (!sl->param)
             continue;
         snprintf(nm, sizeof nm, "p%zu_%.14s", i, sym_name(x, sl->sym));

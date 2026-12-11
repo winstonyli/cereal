@@ -30,8 +30,9 @@ typedef struct Val {
  * sym is the register number), or the offset of a pointer local (SK_PTR) or pointer register (SK_PREG) that holds allocation al (an
  * integer slot has al -1), or a pointer cell (SK_CELL): the pointers at byte offset off of each element of allocation al, which the
  * function stores to.  A cell's term is only present or absent (stale, 0): a store makes it stale and a stale cell refuses to load
- * (docs/PROVE_POINTEE_C1_PLAN.md, W). */
-enum { SK_INT, SK_REG, SK_PTR, SK_PREG, SK_CELL };
+ * (docs/PROVE_POINTEE_C1_PLAN.md, W), except a fresh store, which leaves it present; or the length of path allocation al (SK_LEN), which
+ * a fresh store re-makes (docs/PROVE_READBACK_PLAN.md). */
+enum { SK_INT, SK_REG, SK_PTR, SK_PREG, SK_CELL, SK_LEN };
 typedef struct Slot { uint32_t sym; uint8_t w, kind; bool sgn, param; int al; uint32_t off; } Slot;
 /* An allocation: what a pointer parameter points to, with its length in elements.  Its contents are one or more FArr: an integer array per
  * integer field (one, at offset 0, for an integer pointer). */
@@ -145,6 +146,7 @@ bool under_obj(Ctx *x, int al);
 bool param_rec(Ctx *x, int al);
 int path_find(Ctx *x, int parent, uint32_t poff);
 int cell_find(Ctx *x, int al, uint32_t off);
+int len_slot(Ctx *x, int al);
 PsT alen(Ctx *x, const struct St *s, int al);
 bool path_under(Ctx *x, int al, int anc);
 bool path_key(Ctx *x, uint32_t fld, int *parent, uint32_t *poff, const char **why);
@@ -192,5 +194,6 @@ void seq_live(Ctx *x, uint32_t n);      /* guard: refuses the function when seq_
 PsT seq_pois(Ctx *x, uint32_t n, int c, PsT cur);
 void seq_hide(Ctx *x, St *s, uint32_t n, PsT *keep);
 int store_cell(Ctx *x, uint32_t tg);     /* prove_scan.c */
+int fresh_store(Ctx *x, uint32_t st);    /* prove_scan.c */
 
 #endif
