@@ -1,0 +1,238 @@
+diff --git a/src/c/prove_call.c b/src/c/prove_call.c
+index 263ac4a..8656165 100644
+--- a/src/c/prove_call.c
++++ b/src/c/prove_call.c
+@@ -184,7 +184,7 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
+                 return unsup(x, "a NULL given to a struct pointer");
+         }
+         if (bp[j].k == V_PTR && x->al.data[bp[j].al].rec && !in_object(x, bp[j]))
+-            check(x, s, t->loc, fmt_a(x, "valid pointer for %s", name), op2(x, PS_BVULT, bp[j].t, x->al.data[bp[j].al].len));
++            check(x, s, t->loc, fmt_a(x, "valid pointer for %s", name), op2(x, PS_BVULT, bp[j].t, alen(x, s, bp[j].al)));
+     }
+     keep = xa(x, (x->fa.len ? x->fa.len : 1) * sizeof *keep);
+     seq_live(x, n);
+diff --git a/src/c/prove_int.h b/src/c/prove_int.h
+index ae358d8..8bbf6aa 100644
+--- a/src/c/prove_int.h
++++ b/src/c/prove_int.h
+@@ -31,7 +31,7 @@ typedef struct Val {
+  * integer slot has al -1), or a pointer cell (SK_CELL): the pointers at byte offset off of each element of allocation al, which the
+  * function stores to.  A cell's term is only present or absent (stale, 0): a store makes it stale and a stale cell refuses to load
+  * (docs/PROVE_POINTEE_C1_PLAN.md, W). */
+-enum { SK_INT, SK_REG, SK_PTR, SK_PREG, SK_CELL };
++enum { SK_INT, SK_REG, SK_PTR, SK_PREG, SK_CELL, SK_LEN };
+ typedef struct Slot { uint32_t sym; uint8_t w, kind; bool sgn, param; int al; uint32_t off; } Slot;
+ /* An allocation: what a pointer parameter points to, with its length in elements.  Its contents are one or more FArr: an integer array per
+  * integer field (one, at offset 0, for an integer pointer). */
+@@ -145,6 +145,9 @@ bool under_obj(Ctx *x, int al);
+ bool param_rec(Ctx *x, int al);
+ int path_find(Ctx *x, int parent, uint32_t poff);
+ int cell_find(Ctx *x, int al, uint32_t off);
++int len_slot(Ctx *x, int al);
++PsT alen(Ctx *x, const struct St *s, int al);
++int relen_store(Ctx *x, uint32_t st);
+ bool path_under(Ctx *x, int al, int anc);
+ bool path_key(Ctx *x, uint32_t fld, int *parent, uint32_t *poff, const char **why);
+ const char *sym_name(Ctx *x, uint32_t sym);
+diff --git a/src/c/prove_run.c b/src/c/prove_run.c
+index 9373b40..395007d 100644
+--- a/src/c/prove_run.c
++++ b/src/c/prove_run.c
+@@ -465,7 +465,7 @@ static void stale_cells(Ctx *x, St *s, uint32_t head)
+     }
+     for (n = 0; n < e->nodes.len; n++) {
+         int k;
+-        if (in[n] && e->nodes.data[n].op == TO_STORE && (k = store_cell(x, e->kids.data[e->nodes.data[n].kid0])) >= 0 && (size_t)k < x->sl.len && x->sl.data[k].kind == SK_CELL)
++        if (in[n] && e->nodes.data[n].op == TO_STORE && relen_store(x, n) < 0 && (k = store_cell(x, e->kids.data[e->nodes.data[n].kid0])) >= 0 && (size_t)k < x->sl.len && x->sl.data[k].kind == SK_CELL)
+             s->loc[k] = 0;
+     }
+ }
+diff --git a/src/c/prove_scan.c b/src/c/prove_scan.c
+index 9dfd734..ad9d66a 100644
+--- a/src/c/prove_scan.c
++++ b/src/c/prove_scan.c
+@@ -515,6 +515,35 @@ int store_cell(Ctx *x, uint32_t tg)
+     }
+ }
+ 
++/* j1 prototype: is store node st a call's result put straight into a pointer field whose path allocation nothing else names?  Its
++ * path allocation, else -1. */
++int relen_store(Ctx *x, uint32_t st)
++{
++    uint32_t tg = kid(x->L, st, 0), vn = kid(x->L, st, 1), d, off;
++    const char *why;
++    int h, P;
++    size_t i;
++    if (nd(x->L, st)->op != TO_STORE || nd(x->L, tg)->op != TO_FIELD || !is_ptr(x->c, nd(x->L, tg)->ty))
++        return -1;
++    while (nd(x->L, vn)->op == TO_CAST)
++        vn = kid(x->L, vn, 0);
++    if (nd(x->L, vn)->op != TO_CALL || !field_chain(x, tg, &d, &off, &why))
++        return -1;
++    h = chain_alloc(x, d);
++    if (h < 0 || !x->al.data[h].rec || (P = path_find(x, h, off)) < 0)
++        return -1;
++    for (i = 0; i < x->al.len; i++)
++        if (x->al.data[i].parent == P)
++            return -1;
++    for (i = 0; i < x->lb.len; i++)
++        if (x->lb.data[i].al == P)
++            return -1;
++    for (i = 0; i < x->sl.len; i++)
++        if ((x->sl.data[i].kind == SK_PTR || x->sl.data[i].kind == SK_PREG) && x->sl.data[i].al == P)
++            return -1;
++    return P;
++}
++
+ /* A slot per pointer cell the function stores to (W1).  The holder must be known, and neither be nor lie under an element of an array
+  * of pointers: that allocation is one per load site, so another load of the same element would be another cell and read as present.
+  * A pointer stored through an integer or struct allocation gets no cell: the store refuses (ev_store). */
+@@ -589,6 +618,15 @@ void scan_syms(Ctx *x)
+         longjmp(x->jb, 1);
+     }
+     scan_cells(x);
++    for (i = 0; i < e->nodes.len; i++) {        /* j1 prototype: a length slot per re-lengthed path allocation */
++        int P = e->nodes.data[i].op == TO_STORE ? relen_store(x, (uint32_t)i) : -1;
++        Slot sl;
++        if (P < 0 || len_slot(x, P) >= 0)
++            continue;
++        memset(&sl, 0, sizeof sl);
++        sl.sym = SYM_NONE; sl.w = 64; sl.kind = SK_LEN; sl.al = P;
++        vec_push(&x->sl, sl);
++    }
+     x->cell = xa(x, st_cells(x) * sizeof *x->cell);
+     x->eff = xa(x, e->nodes.len);
+     for (i = 0; i < e->nodes.len; i++) {
+@@ -624,6 +662,9 @@ void scan_syms(Ctx *x)
+         } else if (c >= 0 && (op == TO_DEREF || op == TO_FIELD || (op == TO_SYM && x->sl.data[c].kind == SK_INT)))      /* a slot: only a parameter's (the one slot with an entry term) is read */
+             mark(x, (size_t)c);
+     }
++    for (i = 0; i < x->sl.len; i++)
++        if (x->sl.data[i].kind == SK_LEN)
++            mark(x, i);
+     if (x->hascall)                 /* a call may store to any of them: a loop region starts them havoced */
+         for (i = 0; i < x->fa.len; i++)
+             mark(x, x->sl.len + i);
+diff --git a/src/c/prove_state.c b/src/c/prove_state.c
+index 06410eb..5f13b0b 100644
+--- a/src/c/prove_state.c
++++ b/src/c/prove_state.c
+@@ -243,6 +243,8 @@ PsT ptr_isnull(Ctx *x, Val v)
+     PsT b;
+     if (x->al.data[v.al].nelem || param_rec(x, v.al))
+         return notq(x, ps_true(&x->ps));
++    if (len_slot(x, v.al) >= 0)
++        return ps_fresh(&x->ps, PS_BOOL, 0);
+     if (x->al.data[v.al].parent >= 0) {
+         b = ps_fresh(&x->ps, PS_BOOL, 0);
+     } else {
+@@ -272,6 +274,22 @@ int cell_find(Ctx *x, int al, uint32_t off)
+     return -1;
+ }
+ 
++/* j1 prototype: the length slot of allocation al, -1 for none; an allocation's length in state s. */
++int len_slot(Ctx *x, int al)
++{
++    size_t i;
++    for (i = 0; i < x->sl.len; i++)
++        if (x->sl.data[i].kind == SK_LEN && x->sl.data[i].al == al)
++            return (int)i;
++    return -1;
++}
++
++PsT alen(Ctx *x, const St *s, int al)
++{
++    int i = len_slot(x, al);
++    return i >= 0 ? s->loc[i] : x->al.data[al].len;
++}
++
+ /* Is anc a proper ancestor of path allocation al? */
+ bool path_under(Ctx *x, int al, int anc)
+ {
+@@ -412,6 +430,10 @@ St *st_init(Ctx *x, unsigned rg)
+     for (i = 0; i < st_cells(x); i++) {
+         const Cell *c = &x->cell[i];
+         const Slot *sl = i < x->sl.len ? &x->sl.data[i] : NULL;
++        if (sl && sl->kind == SK_LEN && (rg == 0 || !c->stored)) {
++            s->loc[i] = x->al.data[sl->al].len;
++            continue;
++        }
+         if (c->entry && (rg == 0 || !c->stored)) {
+             s->loc[i] = c->entry;
+             continue;
+diff --git a/src/c/prove_vc.c b/src/c/prove_vc.c
+index f82f3fe..20760ee 100644
+--- a/src/c/prove_vc.c
++++ b/src/c/prove_vc.c
+@@ -110,7 +110,7 @@ static void access(Ctx *x, St *s, Val p, SrcLoc loc, bool write)
+     const Alloc *a = &x->al.data[p.al];
+     if (in_object(x, p))
+         return;
+-    check(x, s, loc, fmt_a(x, write ? "bounds write %s" : "bounds read %s", a->name), op2(x, PS_BVULT, p.t, a->len));
++    check(x, s, loc, fmt_a(x, write ? "bounds write %s" : "bounds read %s", a->name), op2(x, PS_BVULT, p.t, alen(x, s, p.al)));
+ }
+ 
+ static Val ev_slice(Ctx *x, St *s, uint32_t n)
+@@ -141,9 +141,9 @@ static Val ev_slice(Ctx *x, St *s, uint32_t n)
+     lo = ext64(x, v[1]); hi = ext64(x, v[2]); lo2 = ext64(x, v[4]); hi2 = ext64(x, v[5]);
+     d = op2(x, PS_BVSUB, hi, lo);
+     bound = op2(x, PS_BVULE, lo, hi);
+-    bound = andq(x, bound, op2(x, PS_BVULE, hi, A->len));
++    bound = andq(x, bound, op2(x, PS_BVULE, hi, alen(x, s, v[0].al)));
+     bound = andq(x, bound, op2(x, PS_BVULE, lo2, hi2));
+-    bound = andq(x, bound, op2(x, PS_BVULE, hi2, B->len));
++    bound = andq(x, bound, op2(x, PS_BVULE, hi2, alen(x, s, v[3].al)));
+     bound = andq(x, bound, op2(x, PS_EQ, d, op2(x, PS_BVSUB, hi2, lo2)));
+     k = ps_fresh(&x->ps, PS_BV, 64);
+     a = op2(x, PS_SEL, s->mem[farr_of(x, v[0].al, 0)], op2(x, PS_BVADD, lo, k));
+@@ -323,7 +323,7 @@ static Val path_load(Ctx *x, St *s, uint32_t ld)
+     if (!param_rec(x, p.al) && !in_object(x, p)) {      /* the parent is itself a path: its first element is not assumed to exist */
+         if (x->inspec)
+             return unsup(x, "a pointer field of a pointer field in a spec");
+-        check(x, s, nd(x->L, ld)->loc, fmt_a(x, "valid pointer for %s", x->al.data[p.al].name), op2(x, PS_BVULT, p.t, x->al.data[p.al].len));
++        check(x, s, nd(x->L, ld)->loc, fmt_a(x, "valid pointer for %s", x->al.data[p.al].name), op2(x, PS_BVULT, p.t, alen(x, s, p.al)));
+     }
+     r = mkv(V_PTR, zero64(x), 64, false);
+     r.al = a;
+@@ -511,6 +511,23 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
+         if (k < 0 || k != store_cell(x, lv))        /* the scan's holder is a hint, the evaluated one the authority; the region rule reads the scan's */
+             return unsup(x, "a pointer stored where the function has no pointer cell");
+         seq_check(x, s, loc, lo, hi, 2, logacc(x, s, k, 0, true));
++        if (relen_store(x, n) >= 0) {       /* j1 prototype: the cell keeps its path allocation, whose length and contents are fresh */
++            int P = relen_store(x, n);
++            size_t i;
++            if (!is_const0(x, p.t))
++                return unsup(x, "a call result stored into a field of an indexed element");
++            s->loc[len_slot(x, P)] = ps_fresh(&x->ps, PS_BV, 64);
++            for (i = 0; i < x->fa.len; i++)
++                if (x->fa.data[i].al == P)
++                    s->mem[i] = ps_fresh(&x->ps, PS_ARR, x->fa.data[i].w);
++            for (i = 0; i < x->sl.len; i++)
++                if (x->sl.data[i].kind == SK_CELL && x->sl.data[i].al == P)
++                    s->loc[i] = 0;
++            s->loc[k] = ps_fresh(&x->ps, PS_BV, 64);
++            v = mkv(V_PTR, zero64(x), 64, false);
++            v.al = P;
++            return v;
++        }
+         s->loc[k] = 0;
+         return v;
+     }
+@@ -598,7 +615,7 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
+             if (!param_rec(x, p.al) && !in_object(x, p)) {
+                 if (x->inspec)
+                     return unsup(x, "an array member of a pointer field in a spec");
+-                check(x, s, nd(L, n)->loc, fmt_a(x, "valid pointer for %s", x->al.data[p.al].name), op2(x, PS_BVULT, p.t, x->al.data[p.al].len));
++                check(x, s, nd(L, n)->loc, fmt_a(x, "valid pointer for %s", x->al.data[p.al].name), op2(x, PS_BVULT, p.t, alen(x, s, p.al)));
+             }
+             r = mkv(V_PTR, zero64(x), 64, false);
+             r.al = ch;
+@@ -746,7 +763,7 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
+         if (p.k != V_PTR)
+             return unsup(x, "$len of something but a pointer parameter");
+         {   /* what remains past the pointer's offset: len - off, or 0 at, past or before (a negative offset) the end */
+-            PsT len = x->al.data[p.al].len, z = ps_bvc(&x->ps, 64, 0);
++            PsT len = alen(x, s, p.al), z = ps_bvc(&x->ps, 64, 0);
+             if (is_const0(x, p.t))
+                 return mkv(V_BV, len, 64, false);
+             return mkv(V_BV, ps_ite(&x->ps, andq(x, op2(x, PS_BVSLE, z, p.t), op2(x, PS_BVULE, p.t, len)), op2(x, PS_BVSUB, len, p.t), z), 64, false);
