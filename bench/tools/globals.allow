@@ -30,6 +30,7 @@ main rsp  CLI state set before threads (@file arguments)
 # Language server: state outside the checker; B5 does not change its thread discipline.
 lsp/features tok_cache  server (semantic token cache)
 lsp/features tok_next_id  server
+lsp/projq stub_text  selftest only: the document text pq_selftest's stub reader returns, single-threaded
 lsp/rpc out_fp  server (protocol output)
 lsp/rpc out_m  server (its lock)
 lsp/server S  the server
