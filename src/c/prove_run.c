@@ -213,11 +213,31 @@ static void ev_drop(Ctx *x, St *s, uint32_t n)
         seq_check(x, s, t->loc, lo, hi, t->nkids, -1);
 }
 
+/* Does a value of type ty hold a pointer: is it one, or an array or record with one at any depth? */
+static bool holds_ptr(Ctx *x, TypeId ty)
+{
+    TypeTable *tt = &x->c->tt;
+    if (is_ptr(x->c, ty))
+        return true;
+    if (tkind(x->c, ty) == TY_ARRAY)
+        return holds_ptr(x, type_base(tt, type_canon(tt, ty)));
+    if (type_is_record(tt, ty)) {
+        const Record *r = type_record(tt, ty);
+        uint32_t i;
+        for (i = 0; i < r->nfields; i++)
+            if (holds_ptr(x, tt->fields.data[r->fields + i].ty))
+                return true;
+    }
+    return false;
+}
+
 /* The initialiser of a struct or array local: `elem +off value` kids (a `load` of another object or a `str` stand alone), whether or
  * not the local is read.  An integer value is evaluated, its goals owed, and discarded (the object's contents stay free); a
  * floating or pointer one is evaluated for its goals (ev_drop); an aggregate one is skipped, or refused when it has a call, a
  * store or a read through a pointer (a goal it would owe).  The kids run in any
- * order (6.7.9p23): what one may write is poisoned in the others (prove_pois.c). */
+ * order (6.7.9p23): what one may write is poisoned in the others (prove_pois.c).
+ * An element that puts a pointer into the object refuses (a pointer that is not a constant, or an aggregate that holds one): its
+ * value is dropped, so the field would read as an object of its own, apart from the one stored (docs/PROVE_POINTEE_C1_PLAN.md, W6). */
 static void init_kids(Ctx *x, St *s, uint32_t n)
 {
     Cfg *L = x->L;
@@ -225,7 +245,11 @@ static void init_kids(Ctx *x, St *s, uint32_t n)
     unsigned w;
     bool sg;
     for (j = 0; j < nd(L, n)->nkids; j++) {
-        uint32_t k = kid(L, n, j), v = nd(L, k)->op == TO_ELEM ? kid(L, k, 0) : k;
+        uint32_t k = kid(L, n, j), v = nd(L, k)->op == TO_ELEM ? kid(L, k, 0) : k, cv = v;
+        while (nd(L, cv)->op == TO_CAST)
+            cv = kid(L, cv, 0);
+        if (is_ptr(x->c, nd(L, v)->ty) ? nd(L, cv)->op != TO_CONST : holds_ptr(x, nd(L, v)->ty))
+            unsup(x, "a pointer put into a local object by its initializer");
         if (int_ty(x, nd(L, v)->ty, &w, &sg))
             ev(x, s, v);
         else if (!type_is_record(&x->c->tt, nd(L, v)->ty) && tkind(x->c, nd(L, v)->ty) != TY_ARRAY)

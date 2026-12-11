@@ -140,7 +140,7 @@ elvis_deep: assuming pointer parameters are distinct allocations; proved provide
   unseq_reg.c:200:47  proved                 bounds read a
 elvis_deep: 1 proved, 0 not proved, 0 unsupported
 init_elem: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
-  unseq_reg.c:207:28  not proved (sat)       unsequenced access
+  unseq_reg.c:207:32  not proved (sat)       unsequenced access
       with c = -1
 init_elem: 0 proved, 1 not proved, 0 unsupported
 loop_reg: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows

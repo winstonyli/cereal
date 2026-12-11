@@ -200,11 +200,11 @@ int elvis_deep(int *a, int n)
     return n + ((((((((((((((((((((((((((((((a[0] ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1)
         ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1) ?: 1);
 }
-/* an element that is not an integer, filled through a register that stores: its goals are owed, as init_ptr's (ev_drop) */
-struct P2 { int *p; int k; };
+/* an element that is not an integer, filled through a register that stores: its goals are owed (ev_drop) */
+struct P2 { double p; int k; };
 int init_elem(int *a, int c, int n)
 {
-    struct P2 s = { a + (n + (c ? n++ : 0)), 0 };
+    struct P2 s = { (double)(n + (c ? n++ : 0)), 0 };
     return 0;
 }
 

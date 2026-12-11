@@ -1,0 +1,18 @@
+flat: unsupported: a pointer put into a local object by its initializer
+designated: unsupported: a pointer put into a local object by its initializer
+nested: unsupported: a pointer put into a local object by its initializer
+array_member: unsupported: a pointer put into a local object by its initializer
+copied: unsupported: a pointer put into a local object by its initializer
+literal: unsupported: a pointer put into a local object by its initializer
+nulls: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  init_ptr.c:17:52  not proved (sat)       divisor
+nulls: 0 proved, 1 not proved, 0 unsupported
+ints: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+ints: 0 proved, 0 not proved, 0 unsupported
+chars: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+chars: 0 proved, 0 not proved, 0 unsupported
+nested_ints: assuming pointer parameters are distinct allocations, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+nested_ints: 0 proved, 0 not proved, 0 unsupported
+copied_ints: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+copied_ints: 0 proved, 0 not proved, 0 unsupported
+exit 1
