@@ -137,3 +137,27 @@ int null_before(struct S *s, int c)
     if (c) s->buf = mk(8);
     return r;
 }
+
+/* ---- specs and other holders ---- */
+void ens_len(struct S *s)       /* not proved: the ensures speaks of the fresh length */
+{
+#pragma cereal requires $len(s->buf) >= 8
+#pragma cereal ensures $len(s->buf) >= 8
+    s->buf = mk(8);
+}
+void ens_join(struct S *s, int c)       /* proved: the path that does not store keeps the entry length */
+{
+#pragma cereal requires $len(s->buf) >= 8
+#pragma cereal ensures c || $len(s->buf) >= 8
+    if (c) s->buf = mk(8);
+}
+void inv_len(struct S *s, long n)       /* the invariant holds on entry and is not preserved: the loop re-makes the length */
+{
+#pragma cereal requires $len(s->buf) >= 8
+    for (long i = 0; i < n; i++) {
+#pragma cereal invariant $len(s->buf) >= 8
+        s->buf = mk(8);
+    }
+}
+int path_holder(struct S *s) { s->nx->in = mki(); return s->nx->in->x; }
+int local_holder(void) { struct S o; o.n = 0; o.in = mki(); return o.in->x; }

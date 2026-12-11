@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 ---
 
 # `--prove`: reading back a stored call result (length as state)
@@ -72,7 +72,14 @@ Known limit, parked in T2: a counterexample prints the entry length (`$len(s->bu
 
 p1 **Refuse statically** (put to the user as l1); build T0 to T2.
 
+## Built (2026-12-11, commits fbb4b2f and faa9047)
+
+Corpus (204 files, base `~/g2r4/out/c1`, new `~/g2r4/out/t1`, scripts `docs/probes/pointee/g2r4/g4run.sh`, `g4an.py` and `~/cp/cmp10.py`): translated 1166 -> 1170 names, reaching 966 -> 969, fully proved 346 -> 346, proved goals 3177 -> 3186 of 4648; no function lost translation, reach, a proved goal or full proof. The reports are byte-identical to prototype version 2's. Newly translated: `ci_get`, `ev_of`, `kids_get`, `macros_grow` and the second `rehash`. T0 alone left the corpus byte-identical. Goldens 182 of 182 (`pp_fresh` new, 29 functions). Gate `2026-12-11-readback-gate` on faa9047: suite 2733 passed, sanitizer suite 2730 passed, findings 0, globals 37 allowed, verify 2 / 1 / 0 differ, callgrind 3.8007 G.
+
+Deviations from the rules above: none. After the final review the guard row moved out of the suite's solver branch (it needs no z3), and `pp_fresh` gained five cases (the function's own `ensures`, an invariant on the length, a path holder, a local-object holder).
+
 ## Review log
 
 - Round 1 (three fresh Sonnet reviewers: soundness with about 705 probes including 428 generated programs checked against a sanitizer oracle, claims against the code, cut-only with 10 one-edit variants of the prototype each run on the corpus). No false proof, crash or assertion. Material: the slot marked stored function-wide lost loop proofs the unpatched binary makes (now F4); the evaluator's offset refusal turned four shapes that translate today into refusals (now F1(c)); the prototype's nullness shortcut lost proofs before the store (F5 folded into F2 and prototyped); the `clear_after` counter-example in Searched did not prove; one of the three false-proof pins was "unsupported", not "not proved" (a spec cannot name a pointee's contents); the grep guard could not be written and its lint step did not exist (now the `len0` rename and a suite row). Cuts taken: the array and child-cell resets, the `st_init` branch, the Evidence section (a link), F6 (a golden). All taken into this text and into prototype version 2, which passes the 181 goldens unchanged, the reviewers' regression probes and the same corpus figures.
 - Round 2 (two fresh Sonnet reviewers on this text and prototype version 2: soundness of the three changed rules with about 330 hand-written probes, 570 generated goto and loop programs against a sanitizer oracle and a differential pass over 150 programs plus the corpus and goldens; cut and consistency with four cut variants built). No false proof, no regression against the unpatched binary, nothing material. Minor, all taken: F4's wording (the test is positional), the banner entry's wider reach, the `cnd` count, the guard's allowlist, the golden list, a stale T2 clause, the changed goal label. One cut offered and not taken (Searched, F1(c) in the evaluator). A full pass found nothing further.
+- Final review (one fresh Sonnet reviewer on the built branch: about 210 hand-written probe functions, 360 generated programs against a sanitizer oracle, the goldens under a sanitizer build): no false proof, crash, regression or code defect. Minor, taken: the guard row ran only with z3; the classifier comment named two of four conditions; five uncovered shapes added to the golden.

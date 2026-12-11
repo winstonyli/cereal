@@ -120,3 +120,7 @@ None of the 16 has another blocker. Every proved goal among them is callee valid
 ## After `T **` loads and write-only pointer stores (pointee c1, 2026-12-10)
 
 Translated 1070 -> 1166, reaching a goal 880 -> 966, fully proved 337 -> 346, nothing lost (204 files, tag v0.36.0). Figures, base and scripts: `docs/PROVE_POINTEE_C1_PLAN.md`, "Built".
+
+## After reading back a stored call result (read-back plan, 2026-12-11)
+
+Translated 1166 -> 1170, reaching a goal 966 -> 969, proved goals 3177 -> 3186, nothing lost (204 files). Figures, base and scripts: `docs/PROVE_READBACK_PLAN.md`, "Built".

@@ -517,7 +517,8 @@ int store_cell(Ctx *x, uint32_t tg)
 
 /* Is store node st a fresh store (docs/PROVE_READBACK_PLAN.md, F1): a call's result put straight into a pointer field whose path
  * allocation nothing else in the function names?  That path allocation, else -1.  Read off the tree and the scan's tables, so the
- * scan, the evaluator and the loop-head rule agree on every node.
+ * scan, the evaluator and the loop-head rule agree on every node.  (a) the target is a pointer field with a path allocation; (b) the
+ * value is a call, under casts.
  * (c) the holder is named at offset 0 by construction: a local object, or a dereference of a loaded parameter, bound alias or pointer
  * field (a pointer sum, a pointer entry, a register or a call may be at another element, where there is no path allocation).
  * (d) nothing else names the path allocation: no child of it, no bound alias, no pointer entry.  A pointer to it held across the

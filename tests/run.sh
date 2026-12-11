@@ -1118,6 +1118,9 @@ for ch in "and 40000" "elif 8000"; do
     chain $ch >"$TMP/chain.c"
     if timeout 5 "$CEREAL" check --target=x86_64-linux-gnu "$TMP/chain.c" >/dev/null 2>&1 </dev/null; then ok; else bad "long chain $ch: over 5 s or failed"; fi
 done
+# an allocation's length is read through alen (docs/PROVE_READBACK_PLAN.md, F2): a direct reader would see the entry length after a
+# fresh store.  Only these files may name the entry field; the list can only shrink.
+if grep -l 'len0' "$ROOT"/src/c/prove_*.[ch] | grep -v -e '/prove_int\.h$' -e '/prove_state\.c$' -e '/prove_run\.c$' | grep -q .; then bad "prove/len0 named outside prove_int.h, prove_state.c, prove_run.c"; else ok; fi
 # z3 runs the block below; look where the census scripts install it too. A machine without it fails here unless
 # CEREAL_NO_Z3=1 says to skip the block: the gate once skipped all of it silently, having no z3 on PATH (2026-12-07)
 [ -x "$HOME/tools/z3/z3" ] && PATH=$HOME/tools/z3:$PATH
@@ -1136,9 +1139,6 @@ else   # the prover's term DAG and solver pipe (docs/PROVER_DESIGN.md)
         { "$CEREAL" check --target=x86_64-linux-gnu --prove "$f" 2>&1 </dev/null; echo "exit $?"; } >"$TMP/prove.out"
         if diff -u "$n.expected" "$TMP/prove.out" >"$TMP/prove.diff"; then ok; else bad "prove/$n"; sed 's/^/    /' "$TMP/prove.diff" | head -20; fi
     done
-    # an allocation's length is read through alen (docs/PROVE_READBACK_PLAN.md, F2): a direct reader would see the entry length after a
-    # fresh store.  Only these files may name the entry field; the list can only shrink.
-    if grep -l 'len0' "$ROOT"/src/c/prove_*.[ch] | grep -v -e '/prove_int\.h$' -e '/prove_state\.c$' -e '/prove_run\.c$' | grep -q .; then bad "prove/len0 named outside prove_int.h, prove_state.c, prove_run.c"; else ok; fi
     # one solver per run, started by the first goal (y2): array_member's 18 functions spawn z3 once, a file with no goal never;
     # the wrapper counts starts (n) and earlier solvers still alive at a start (live)
     Z=$TMP/z3spawn
