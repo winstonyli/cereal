@@ -4,74 +4,70 @@ status: draft
 
 # `--prove`: reading back a stored call result (length as state)
 
-Goal: translate a function that stores a call's pointer result into a field and then reads the field (`if (!c->ci) c->ci = xcalloc(..); return c->ci;`). Decision j1 (user, 2026-12-10) on the survey and prototype in `PROVE_POINTEE_PLAN.md` (Evidence, "Read-back by shape" and "Length as state, prototyped"). It replaces that plan's G2 (a per-cell allocation index) for this shape; G2 stays parked for the rest.
+Goal: translate a function that stores a call's pointer result into a field and then reads the field (`if (!c->ci) c->ci = xcalloc(..); return c->ci;`). Decision j1 (user, 2026-12-10). Survey, prototype and numbers: `PROVE_POINTEE_PLAN.md`, Evidence ("Read-back by shape", "Length as state, prototyped"); the prototype is `docs/probes/pointee/j1/j1proto.patch` (version 2, the rules below). It replaces that plan's G2 (a per-cell allocation index) for this shape; G2 stays parked for alias stores.
 
-The idea: such a store does not change **which** allocation the field's cell names. The cell keeps its path allocation `P`; what changes is what the model knows about `P`: its length and its integer contents become fresh. A join or a loop head then merges terms, which the state already does, and never has to merge two allocation identities.
+The idea: such a store does not change **which** allocation the field's cell names. The cell keeps its path allocation `P`; what changes is what the model knows about `P`: its length becomes a fresh state term, and its integer contents are already fresh because the stored value is a call. A join or a loop head then merges terms, which the state already does, and never two allocation identities.
 
-## Evidence
-
-Prototype `docs/probes/pointee/j1/j1proto.patch` on 0c61085 (92 lines), 204-file corpus against the c1 run: translated 1166 -> 1170 names, reaching 966 -> 969, proved goals 3177 -> 3186, fully proved 346 -> 346, nothing lost. Newly translated: `ci_get`, `ev_of`, `kids_get`, `macros_grow`, and the second `rehash`. Still refused, by rule: `htab_insert` (a local alias of the old buffer, F1), `lexer_seek` and `px_cond` (the value is not a call), `text_name` (NULL). The probe file `j1t.c` pins three false-proof shapes as "not proved": a `requires` on the old length, a content written before the store, a `requires` on the old pointee's field.
-
-The gain is translation and reach, not proofs: the stored object's length is unknown (N1 below), so its bounds goals read "not proved" until a `requires` or a callee contract speaks of them.
+Expected on the 204-file corpus against the c1 run (measured on prototype version 2): translated 1166 -> 1170 names, reaching 966 -> 969, proved goals 3177 -> 3186, nothing lost per function or per proved-goal count. The gain is translation and reach; a read-back bound is proved only where a `requires` rules out the storing path (as in a lazy initialiser), because the stored object's own length is unknown (parked, T2).
 
 ## Rules
 
-**F1, a fresh store (static, read off the tree).** A store node is fresh when all hold:
+**F1, a fresh store (static, read off the tree).** A store node is fresh when all hold; any other pointer store is as today (its cell goes stale):
 
-- its target is a pointer field (a field chain) of a struct allocation `H`, and the path allocation `P` of that field exists (some load reads it);
-- its value is a call, under any casts;
-- nothing else names `P` in the function: no allocation has `P` as parent (a child path, an array member, a pointer element), no bound alias holds `P` (`LBind`), and no pointer local or register slot is over `P`.
+- (a) its target is a pointer field (a field chain) of a struct allocation `H`, and the path allocation `P` of that field exists (some load reads it);
+- (b) its value is a call, under any casts;
+- (c) `H` is named at offset 0 by construction: the chain's base is a local object, or a dereference of a load of a parameter, of a bound alias, or of a pointer field. A pointer sum, a pointer local or register with an offset slot, or a call as the base makes the store ordinary. (`ev_store` still checks the evaluated offset is the constant 0 and refuses otherwise; with (c) that refusal is a guard, not a path a function takes.)
+- (d) nothing else names `P` in the function: no allocation has `P` as parent (a child path, an array member, a pointer element), no bound alias holds `P`, and no pointer local or register slot is over `P`.
 
-Any other pointer store is as today: its cell goes stale. The third condition is what makes the rule sound without tracking identity: after the store, every pointer the function holds to the old object would be a pointer to the new one in the model. With no such pointer, `P` is reachable only by loading the cell.
+(d) is what makes the rule sound without tracking identity: with no other pointer to `P` in the function, `P` is reachable only by loading the cell. Each part of (d), and (c), was removed in turn by the cut review and each removal gave a false proof (`review1/adv.c`, `adv2.c`).
 
-**F2, the length is state.** A path allocation with a fresh store gets a length slot (slot kind `SK_LEN`, 64 bits, keyed by the allocation). Its entry term is the allocation's length variable, so a `requires` on `$len(s->buf)` still speaks of the entry value. Every read of an allocation's length goes through one accessor, `alen(x, s, al)`: the slot's term in state `s` when the allocation has one, else the static variable. The slot is marked stored, so a loop region starts it fresh, as it does any stored slot.
+**F2, the length is state.** A path allocation with a fresh store gets a length slot (slot kind `SK_LEN`, 64 bits, keyed by the allocation). Its entry term (`Cell.entry`, set in `st_entries`) is the allocation's length variable, and it is **not** marked stored: a region starts it at the entry term unless F4 resets it. Every read of an allocation's length goes through one accessor, `alen(x, s, al)`: the slot's term in state `s` when the allocation has one, else the entry variable. `ptr_isnull` is one of those readers, so it and `cnd` take the state (7 calls of `cnd`).
 
-**F3, what the store does** (in `ev_store`'s cell tail, state `s`):
+**F3, what the store does** (in `ev_store`'s cell tail): `P`'s length slot takes a fresh term; the cell is present (not stale), and the access log takes the cell write as today; the store expression's value is `P` at offset 0, so the existing refusals for a pointer argument beside a pointer field of it see `P`. `P`'s integer arrays need no step: the value's call has already made every field array fresh (`prove_call.c`, the havoc loop), and a spec cannot name a pointee's contents.
 
-- the pointer through which it stores must be at constant offset 0 (element 0, the only element a path allocation exists for); else it refuses;
-- `P`'s length slot takes a fresh term (N1);
-- every integer array of `P` takes a fresh array;
-- the cell is present (not stale), and the access log takes the cell write as today;
-- the store expression's value is `P` at offset 0, so the call's own result allocation never reaches a local or another cell.
+**F4, loop heads.** The pass that today makes cells stale at a region's start (`stale_cells`: every store in a block placed before the head or inside any loop body) treats a fresh store differently: it leaves the cell present and gives `P`'s length slot a fresh term. A loop that no fresh store can precede keeps the entry length, so its proofs from a `requires` on the length stand (`review1/snd_l.c` `l2`, `l5`).
 
-**F4, loops.** `stale_cells` skips fresh stores: the cell's identity never changes, so it is not stale at a loop head. What a loop head forgets is the length (F2) and the contents (the function has a call, so every field array already starts fresh in a loop region).
+Not rules, but relied on: the banner's "the object a call returns is a new object each time" (F1's soundness) and "a call does not re-point a field" (the length survives a call); no new banner entry. An unsequenced sibling that reads `P` must load the cell, which conflicts with the store's logged write; pinned by a golden.
 
-**F5, nullness.** `ptr_isnull` reads the length through `alen`, so it and `cnd` take the state (6 callers of `cnd`). The prototype dropped the `len == 0` conjunct for such an allocation instead; that is weaker and stays out.
-
-**F6, sequencing.** An unsequenced sibling that reads `P` must load the cell, and the load logs a read of the cell the store writes, so the existing conflict check covers it. Pinned by a golden (`f(s->buf[0], s->buf = mk())`), not assumed.
-
-**N1, the fresh length is unknown.** The call's result has a length of its own, in the callee's element units; carrying it over (when the element sizes match, so that `ensures $len(return) >= n` reaches the field) is additive and parked with its trigger: a wanted function whose read-back bounds a contract could close.
-
-No new banner entry: the last one ("the object a call returns is a new object each time") already states what F1 rests on, and "a call does not re-point a field" what lets the length survive a call.
+Known limit, parked in T2: a counterexample prints the entry length (`$len(s->buf) = 101`) even when the goal failed on the fresh one, which has no name.
 
 ## Searched
 
-- Tried folding the length into the cell's own state term (no new slot kind). It fails on a cell with only ordinary stores: a loop region would start the term fresh and lose the `requires` on the length that `clear_after` (golden `pp_store`) proves from. A slot only where a fresh store exists keeps that.
-- Tried making every allocation's length a slot (no accessor fallback). It adds a slot per allocation for no function gained; rejected.
-- Removed from the prototype: making the cells held by `P` stale at the store. F1 forbids any allocation under `P`, so such a cell can never be loaded.
-- Re-tested G2's allocation index against this: it reaches `kids_get`, `lexer_seek` and `px_cond`, and loses the two lazy initialisers and the two loops. It stays parked for alias stores.
+- Tried folding the length into the cell's own state term (no new slot kind). A cell with only ordinary stores would then start its length fresh in every loop region and lose proofs that rest on a `requires` (`review1/snd_l.c` `l1`). A slot only where a fresh store exists, reset only where one can have run (F4), keeps them.
+- Tried the length as a field array: a call makes every field array fresh, and the length must survive a call.
+- Tried a length slot for every allocation (no accessor fallback): a slot per allocation for no function gained.
+- Removed after review round 1: the store's reset of `P`'s integer arrays and of the cells `P` holds (both dead: the call's havoc, and F1(d)); the function-wide "stored" mark on the slot (it lost loop proofs); a dedicated `st_init` branch (the entry term does it).
+- G2's allocation index, re-tested: it reaches `kids_get`, `lexer_seek` and `px_cond` and loses the two lazy initialisers and the two loops.
 - Prior art (separation-logic tools, CBMC) models the heap cell's value. No surveyed tool keeps the cell's identity and re-versions the pointee's size; that is this plan's own shape.
 
 ## End-state fit
 
-- Where: the classifier `fresh_store` beside `store_cell` in `prove_scan.c`; the slot in the existing slot table; `alen` beside `path_find` in `prove_state.c`; the store's tail in `ev_store` (`prove_vc.c`), which 15a2cb9 made one place.
-- Replaces: eight direct reads of `Alloc.len` in the evaluator, the call and `ptr_isnull`; the stale marking of a fresh store.
-- Deletes: nothing. `Alloc.len` stays as the entry term.
-- Guard: golden `tests/prove/pp_fresh.c` with one case per lifted shape, per kept refusal (alias local, bound alias, child path, indexed element, non-call value, value kept in a local) and per false-proof pin; the corpus no-function-lost comparison. A grep check that no file but `prove_state.c` and `prove_run.c` reads `.len` of an allocation (allowlist of the two; it can only shrink) runs with the suite's lint step.
+- Where: the classifier `fresh_store` beside `store_cell` in `prove_scan.c`; the slot in the existing slot table; `alen` beside `path_find` in `prove_state.c`; the store's tail in `ev_store` (`prove_vc.c`); the head rule in `stale_cells` (`prove_run.c`).
+- Replaces: the eight direct reads of an allocation's length (`prove_call.c` 1, `prove_vc.c` 6, `ptr_isnull` 1); the stale marking of a fresh store.
+- Deletes: nothing. The field is renamed `Alloc.len0` (the entry length), so a direct reader no longer compiles.
+- Guard: a row in the `--prove` block of `tests/run.sh` that fails when `len0` appears outside `prove_state.c` and `prove_run.c` (where it is made, read by `alen` and by the b1 hypothesis); the allowlist can only shrink. Golden `tests/prove/pp_fresh.c`; the corpus comparison per function and per proved-goal count.
 
 ## Tasks
 
-- **T0 Length accessor** (own commit, no behaviour change): `alen`, the eight read sites, `ptr_isnull` and `cnd` take the state; the grep guard. Check: goldens 181 of 181, corpus byte-identical.
-- **T1 Fresh store**: `fresh_store`, the `SK_LEN` slot and its entry, `ev_store`'s tail, `stale_cells`; golden `pp_fresh.c`, written first and seen to fail. Check: goldens, then the corpus matches the prototype (1170 / 969, nothing lost).
-- **T2 Close**: `PARKED.md` (N1 as a new row; the re-binding row z43 and the pointee row updated), `PROVE_POINTEE_PLAN.md` link, `PROVE_CORPUS.md` entry, one whole-branch review by a fresh reviewer running probes against the binary, the gate.
+- **T0 Length accessor** (own commit, no behaviour change): rename to `len0`, `alen`, the eight sites, `ptr_isnull` and `cnd` take the state, the guard row. Check: goldens 181 of 181, corpus byte-identical to the c1 run.
+- **T1 Fresh store**: `fresh_store`, the `SK_LEN` slot and its entry term, `ev_store`'s tail, `stale_cells`. Golden `pp_fresh.c` first, seen to fail:
+    - translates: lazy initialiser (read proved under a `requires`, and not proved without one), store then loop, store in a loop, a fresh store after an ordinary one to the same field, a struct pointee whose field is written and read;
+    - stays as before (ordinary store, same output as today): `s[i].buf`, `s[0].buf`, `(s + 1)->buf`, a pointer local with an offset (`review1/snd_o.c`, `b.c` `idx4`);
+    - stays refused: a local alias read after the store, a bound alias, an entry alias (`o++`), a child path, a non-call value (`review1/adv.c` `lb_fp`, `pt_fp`, `c0_fp`; `adv2.c` `child_fp2`);
+    - not proved (false-proof pins): a `requires` on the old length, a content written before the store, a null test after the store under `requires $len >= 1` (`adv6.c` `f5`), an unsequenced read beside the store (pinned on its "unsequenced access" line; later goals on that path are conditional on it);
+    - stays proved: a loop before the store and a loop in a function whose store comes later (`snd_l.c` `l2`, `l5`), a nullness fact before the store.
+  Check: goldens; corpus against c1 gives the expected figures above and loses nothing.
+- **T2 Close**: `PARKED.md` (new rows: the stored object's length from the call's own result or contract, trigger a wanted function whose read-back bound a contract could close; the witness's unnamed fresh length; and the Decide outcome below as a decided-against line; the re-binding row z43 and the pointee row updated), `PROVE_POINTEE_PLAN.md` (link, and its line on sequencing, which is wrong: the prototype logs the cell write), `PROVE_CORPUS.md` entry, one whole-branch review by a fresh reviewer running probes against the binary, the gate.
 
 ## Decide
 
-**Decide (aliases of the re-pointed allocation):**
+**Decide (aliases of the re-pointed allocation):** j1 as put to the user said local aliases "go stale"; the prototype refuses them statically instead, so this is the user's to confirm.
 
-- p1 **Refuse statically** (recommended): F1's third condition as written.
-    - Pro: no identity tracking, and the corpus loses one function to it (`htab_insert`); Con: `old = s->buf; s->buf = mk(); free(old);` stays refused.
+- p1 **Refuse statically** (recommended): F1(d) as written.
+    - Pro: no identity tracking; Con: `old = s->buf; s->buf = mk(); free(old);` stays refused (`htab_insert`).
 - p2 **Stale the aliases**: pointer locals and registers over `P` go stale at the store and at a loop head; a bound alias still refuses.
-    - Pro: translates a store whose alias is dead afterwards; Con: `htab_insert` still refuses (it reads `old` after), so the corpus gains nothing, for a second stale rule at loop heads.
+    - Con: measured by dropping each part of (d): the corpus gains no function (`htab_insert` and `is_sys` read the alias after the store), for a second stale rule at loop heads.
 
 ## Review log
+
+- Round 1 (three fresh Sonnet reviewers: soundness with about 705 probes including 428 generated programs checked against a sanitizer oracle, claims against the code, cut-only with 10 one-edit variants of the prototype each run on the corpus). No false proof, crash or assertion. Material: the slot marked stored function-wide lost loop proofs the unpatched binary makes (now F4); the evaluator's offset refusal turned four shapes that translate today into refusals (now F1(c)); the prototype's nullness shortcut lost proofs before the store (F5 folded into F2 and prototyped); the `clear_after` counter-example in Searched did not prove; one of the three false-proof pins was "unsupported", not "not proved" (a spec cannot name a pointee's contents); the grep guard could not be written and its lint step did not exist (now the `len0` rename and a suite row). Cuts taken: the array and child-cell resets, the `st_init` branch, the Evidence section (a link), F6 (a golden). All taken into this text and into prototype version 2, which passes the 181 goldens unchanged, the reviewers' regression probes and the same corpus figures.
