@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 ---
 
 # `--prove`: pointer loads and write-only pointer stores (pointee c1)
@@ -99,9 +99,16 @@ Searched: one object per holder (every element one allocation) was tried and rem
 
 f1 **Stale marker**, g1 **Head rule W5**, h1 **Keep per-site**. U and W6 land first as their own commits (abb3825, 0a4f94c), then T0 to T4.
 
+## Built (2026-12-10, commits abb3825..585560b)
+
+Corpus (same 204 files, `~/g2r4/out/base` against `~/g2r4/out/c1`, `g4an.py` and `~/cp/cmp10.py`): translated 1070 -> 1166 (+96), reaching 880 -> 966 (+86), fully proved 337 -> 346 (+9), proved goals 2968 -> 3177; no function lost in translation, reach, proved-goal count or full proof. Estimate was +96 / +83. Changed source lines: about 250 (T0 30, U 45, W6 30, L 4, W 140, against an estimate of 115 to 145 without U's recursion). Goldens: `anon_union`, `init_ptr`, `pp_load`, `pp_store` new; `array_member`, `ptr_elems`, `path_refuse`, `obj_init_mem`, `unseq_reg`, `ptrloc_renew`, `unsup_multi` changed (three of them rewritten without a pointer initialiser so they still pin their own rule).
+
+Deviations: the evaluator also refuses a store whose evaluated cell differs from the scan's (`ev_store`), because the region rule reads the scan's; `struct S o = { "ab", 0 }` is refused (a string literal is a non-constant pointer element).
+
 ## Review log
 
 - Round 1 (two fresh Sonnet reviewers, soundness with the probe build and cut-only, 2026-12-10): one blocker (an anonymous union overlays a pointer and an integer field; closed by U, which also closes a false proof in today's tree) and seven material findings (the same overlay through an array member; a cell slot keyed by an offset in the symbol namespace; "no slot" read as present without the two refusals of W1 and W3; a known-limit example that was a true proof; a wrong reason in Searched; missing sites in End-state fit; the `PARKED.md` rows).
 - Round 2 (two fresh reviewers on the revision): four material findings (a store through an element-site holder is not seen by another load site, now refused in W1; a struct initialiser's pointer element is a store nothing recorded, now W6, also a false proof in today's tree; U as probed refuses anonymous structs; `array_member.expected` changes) and minors (pre-increment translates, the struct-view check order, the cell's width, cross-references, cuts). The table, the sums, W5 against `find_loops` and the reader list of W4 were rechecked and stand.
 - Round 3 (two fresh reviewers): two blockers, both in round 2's W6 as a store (a copied or nested record carries pointers no element names; an array member's elements load through another cell), so W6 is now a refusal; material: stale must bypass `seq_pois`, U's check order and the goldens it changes, the initialiser forms in T3's golden. The readers of the two slot flags were listed and five kinds cover them.
 - Round 4 (two fresh reviewers): W, L and W6 stood (every route that observes or writes a pointer in memory was traced to a rule or an existing refusal; W5 re-derived against `find_loops`). One material finding, on U: "pass over an anonymous struct" could not be implemented as worded, and its natural reading let a union inside an anonymous struct through. U is now one leaf count, prototyped and run on the reviewers' cases, the four goldens and the corpus. Minors taken. No round 5: the one changed rule was checked by running it.
+- Final whole-branch review (one fresh Sonnet reviewer on `8b161c1..585560b`, 2026-12-10): about 330 probe functions in 30 files (`~/g2r4/rv/c1final`) across holders, loop shapes (backward `goto`, `continue`, stores in a loop condition), unsequenced forms, initialisers, unions and contracts; no false proof, crash or wrong refusal. Gate run `2026-12-10-c1-gate2`: suite 2731 passed, sanitizer suite 2728 passed with 0 findings, globals all allowed, verify 2 / 1 / 0 differ, callgrind 3.8007 G. The first run (`2026-12-10-c1-gate`) failed on the `check_int.h` self-proof row (now 34 / 50) and an unlisted selftest global from ae928f5; both fixed.
