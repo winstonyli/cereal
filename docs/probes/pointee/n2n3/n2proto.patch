@@ -1,5 +1,5 @@
 diff --git a/src/c/prove_vc.c b/src/c/prove_vc.c
-index b5416e6..40c47eb 100644
+index b5416e6..6f5ae22 100644
 --- a/src/c/prove_vc.c
 +++ b/src/c/prove_vc.c
 @@ -511,7 +511,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
@@ -20,3 +20,30 @@ index b5416e6..40c47eb 100644
          if (!x->ret.t)             /* falling off the end of a non-void function: no value (C11 6.9.1p12) */
              return unsup(x, "an ensures naming return on a path that returns no value");
          return x->ret;
+@@ -752,10 +750,22 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
+         if (p.k != V_PTR)
+             return unsup(x, "$len of something but a pointer parameter");
+         {   /* what remains past the pointer's offset: len - off, or 0 at, past or before (a negative offset) the end */
+-            PsT len = alen(x, s, p.al), z = ps_bvc(&x->ps, 64, 0);
+-            if (is_const0(x, p.t))
+-                return mkv(V_BV, len, 64, false);
+-            return mkv(V_BV, ps_ite(&x->ps, andq(x, op2(x, PS_BVSLE, z, p.t), op2(x, PS_BVULE, p.t, len)), op2(x, PS_BVSUB, len, p.t), z), 64, false);
++            PsT len = alen(x, s, p.al), z = ps_bvc(&x->ps, 64, 0), r;
++            r = is_const0(x, p.t) ? len : ps_ite(&x->ps, andq(x, op2(x, PS_BVSLE, z, p.t), op2(x, PS_BVULE, p.t, len)), op2(x, PS_BVSUB, len, p.t), z);
++            {   /* n2: an operand whose static pointee is another size (void: 1) counts in that size: (elements * e + rem) / size, rem the object's trailing bytes */
++                TypeId pt = pointee(x->c, nd(L, kid(L, n, 0))->ty);
++                bool ok = true;
++                uint64_t e = x->al.data[p.al].elem_bytes, sz = tkind(x->c, pt) == TY_VOID ? 1 : (uint64_t)type_size(&x->c->tt, pt, &ok);
++                if (!ok || !sz || !e)
++                    return unsup(x, "$len of a pointer to a type of unknown size");
++                if (sz != e) {
++                    PsT rem = ps_fresh(&x->ps, PS_BV, 64);
++                    push_hy(s, op2(x, PS_BVULT, rem, ps_bvc(&x->ps, 64, e)));
++                    push_hy(s, op2(x, PS_BVULE, r, ps_bvc(&x->ps, 64, (UINT64_MAX - e) / e)));     /* an object is under 2^64 bytes */
++                    r = op2(x, PS_BVUDIV, op2(x, PS_BVADD, op2(x, PS_BVMUL, r, ps_bvc(&x->ps, 64, e)), rem), ps_bvc(&x->ps, 64, sz));
++                }
++            }
++            return mkv(V_BV, r, 64, false);
+         }
+     }
+     case TO_SLICEEQ: return ev_slice(x, s, n);
