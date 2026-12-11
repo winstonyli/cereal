@@ -1,5 +1,5 @@
 ---
-status: draft
+status: active
 ---
 
 # `--prove`: a stored call result keeps the length its contract gives

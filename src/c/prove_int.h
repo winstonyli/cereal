@@ -34,7 +34,7 @@ typedef struct Val {
  * a fresh store re-makes (docs/PROVE_READBACK_PLAN.md). */
 enum { SK_INT, SK_REG, SK_PTR, SK_PREG, SK_CELL, SK_LEN };
 typedef struct Slot { uint32_t sym; uint8_t w, kind; bool sgn, param; int al; uint32_t off; } Slot;
-/* An allocation: what a pointer parameter points to, with its length in elements.  Its contents are one or more FArr: an integer array per
+/* An allocation: what a pointer parameter points to, with its length in elements ($len of a pointer of another pointee size scales it: prove_vc.c, TO_LEN).  Its contents are one or more FArr: an integer array per
  * integer field (one, at offset 0, for an integer pointer). */
 typedef struct Alloc { uint32_t sym; uint32_t elem_bytes; TypeId rec; PsT len0; uint64_t nelem; int parent; uint32_t poff; char name[48]; } Alloc;   /* rec: the canonical record type of a struct pointer, else 0; nelem: the constant length of a local object (> 0), else 0 (len0 is a free variable); len0: the length at entry, read only through alen; parent: PAR_PARAM for a parameter, PAR_LOCAL for the object a call returns (keyed by its call node in poff, no sym), PAR_OBJ for a local struct or array (sym) or a string literal (node in poff), else the allocation whose pointer field at byte offset poff this is; name: for a witness */
 enum { PAR_PARAM = -1, PAR_LOCAL = -2, PAR_OBJ = -3 };

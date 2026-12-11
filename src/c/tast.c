@@ -1253,7 +1253,7 @@ static uint32_t ex(El *e, uint32_t n, bool allow_void)
     }
     case N_SPEC_RESULT:         /* a spec's `return`: the function's value */
         return mk(e, TO_RESULT, t, loc, 0, 0, 0, NULL, 0);
-    case N_SPEC_LEN: {          /* $len(p): the extent of p, in elements */
+    case N_SPEC_LEN: {          /* $len(p): the extent of p, in elements of p's static pointee type (void: bytes) */
         uint32_t x;
         if (nkids(c, i, k, 1) != 1)
             return tunsup(e, "malformed $len");

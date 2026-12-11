@@ -1,0 +1,172 @@
+typed: unsupported: an ensures naming return on a path that returns no value
+alloc: unsupported: an ensures naming return on a path that returns no value
+alloc_eq: unsupported: an ensures naming return on a path that returns no value
+nonnull: unsupported: an ensures naming return on a path that returns no value
+t_last: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:29:34  proved                 requires of typed
+  ens_ptr.c:29:47  proved                 bounds read typed()@29:34
+t_last: 2 proved, 0 not proved, 0 unsupported
+t_past: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:30:34  proved                 requires of typed
+  ens_ptr.c:30:47  not proved (sat)       bounds read typed()@30:34
+      with $len(typed()@30:34) = 4
+t_past: 1 proved, 1 not proved, 0 unsupported
+v_int_last: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:33:38  proved                 requires of alloc
+  ens_ptr.c:33:65  proved                 bounds read alloc()@33:38
+v_int_last: 2 proved, 0 not proved, 0 unsupported
+v_int_past: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:34:38  proved                 requires of alloc
+  ens_ptr.c:34:65  not proved (sat)       bounds read alloc()@34:38
+      with $len(alloc()@34:38) = 4
+v_int_past: 1 proved, 1 not proved, 0 unsupported
+v_char: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:35:35  proved                 requires of alloc
+  ens_ptr.c:35:48  proved                 bounds read alloc()@35:35
+v_char: 2 proved, 0 not proved, 0 unsupported
+v_char_past: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:36:40  proved                 requires of alloc
+  ens_ptr.c:36:53  not proved (sat)       bounds read alloc()@36:40
+      with $len(alloc()@36:40) = 4
+v_char_past: 1 proved, 1 not proved, 0 unsupported
+v_long10: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:37:37  proved                 requires of alloc
+  ens_ptr.c:37:51  proved                 bounds read alloc()@37:37
+v_long10: 2 proved, 0 not proved, 0 unsupported
+v_long10_past: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:38:42  proved                 requires of alloc
+  ens_ptr.c:38:56  not proved (sat)       bounds read alloc()@38:42
+      with $len(alloc()@38:42) = 1
+v_long10_past: 1 proved, 1 not proved, 0 unsupported
+v_int6_past: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:39:39  proved                 requires of alloc
+  ens_ptr.c:39:52  not proved (sat)       bounds read alloc()@39:39
+      with $len(alloc()@39:39) = 1
+v_int6_past: 1 proved, 1 not proved, 0 unsupported
+v_t12: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:40:40  proved                 requires of alloc
+  ens_ptr.c:40:54  proved                 bounds read alloc()@40:40
+v_t12: 2 proved, 0 not proved, 0 unsupported
+v_t12_past: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:41:45  proved                 requires of alloc
+  ens_ptr.c:41:59  not proved (sat)       bounds read alloc()@41:45
+      with $len(alloc()@41:45) = 1
+v_t12_past: 1 proved, 1 not proved, 0 unsupported
+v_sym: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:42:40  proved                 requires of alloc
+  ens_ptr.c:42:66  proved                 bounds read alloc()@42:40
+v_sym: 2 proved, 0 not proved, 0 unsupported
+v_sym_past: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:43:45  proved                 requires of alloc
+  ens_ptr.c:43:71  not proved (sat)       bounds read alloc()@43:45
+      with $len(alloc()@43:45) = 1, n = 15
+v_sym_past: 1 proved, 1 not proved, 0 unsupported
+eq_exact: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:46:40  proved                 requires of alloc_eq
+  ens_ptr.c:46:53  proved                 bounds read alloc_eq()@46:40
+eq_exact: 2 proved, 0 not proved, 0 unsupported
+eq_floor: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:47:39  proved                 requires of alloc_eq
+  ens_ptr.c:47:53  proved                 bounds read alloc_eq()@47:39
+eq_floor: 2 proved, 0 not proved, 0 unsupported
+eq_floor_past: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:48:44  proved                 requires of alloc_eq
+  ens_ptr.c:48:58  not proved (sat)       bounds read alloc_eq()@48:44
+      with $len(alloc_eq()@48:44) = 2
+eq_floor_past: 1 proved, 1 not proved, 0 unsupported
+eq_not_vacuous: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:49:46  proved                 requires of alloc_eq
+  ens_ptr.c:49:70  proved                 bounds read alloc_eq()@49:46
+  ens_ptr.c:49:77  proved                 bounds read alloc_eq()@49:46
+  ens_ptr.c:49:61  not proved (sat)       divisor
+      with $len(alloc_eq()@49:46) = 1
+eq_not_vacuous: 3 proved, 1 not proved, 0 unsupported
+eq_prune: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:53:22  proved                 requires of alloc_eq
+  ens_ptr.c:54:15  not proved (sat)       divisor
+      with $len(alloc_eq()@53:22) = 0, n = 1
+eq_prune: 1 proved, 1 not proved, 0 unsupported
+c_char: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ens_ptr.c:61:13  proved                 bounds read q
+c_char: 1 proved, 0 not proved, 0 unsupported
+c_char_past: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ens_ptr.c:66:13  not proved (sat)       bounds read q
+      with $len(q) = 4
+c_char_past: 0 proved, 1 not proved, 0 unsupported
+c_char15: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ens_ptr.c:71:13  not proved (sat)       bounds read q
+      with $len(q) = 3
+c_char15: 0 proved, 1 not proved, 0 unsupported
+c_void: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ens_ptr.c:76:13  proved                 bounds read q
+  ens_ptr.c:76:20  not proved (sat)       bounds read q
+      with $len(q) = 4
+c_void: 1 proved, 1 not proved, 0 unsupported
+c_short: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ens_ptr.c:81:13  proved                 bounds read q
+  ens_ptr.c:81:20  not proved (sat)       bounds read q
+      with $len(q) = 1
+c_short: 1 proved, 1 not proved, 0 unsupported
+c_up: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ens_ptr.c:86:13  proved                 bounds read q
+  ens_ptr.c:86:21  not proved (sat)       bounds read q
+      with $len(q) = 16
+c_up: 1 proved, 1 not proved, 0 unsupported
+c_off: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ens_ptr.c:91:13  proved                 bounds read q
+  ens_ptr.c:91:20  not proved (sat)       bounds read q
+      with $len(q) = 3
+c_off: 1 proved, 1 not proved, 0 unsupported
+c_inc: unsupported: $len of a pointer to a type of unknown size
+c_same: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ens_ptr.c:101:13  proved                 bounds read q
+c_same: 1 proved, 0 not proved, 0 unsupported
+own_len: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ens_ptr.c:108:1  proved                 ensures
+own_len: 1 proved, 0 not proved, 0 unsupported
+own_len_off: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ens_ptr.c:114:1  not proved (sat)       ensures
+      with $len(p) = 4
+own_len_off: 0 proved, 1 not proved, 0 unsupported
+own_cap: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ens_ptr.c:120:1  proved                 ensures
+own_cap: 1 proved, 0 not proved, 0 unsupported
+own_id: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ens_ptr.c:125:1  proved                 ensures
+own_id: 1 proved, 0 not proved, 0 unsupported
+own_id_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ens_ptr.c:130:1  not proved (sat)       ensures
+own_id_bad: 0 proved, 1 not proved, 0 unsupported
+own_nonnull: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ens_ptr.c:135:1  not proved (sat)       ensures
+      with $len(p) = 0
+own_nonnull: 0 proved, 1 not proved, 0 unsupported
+own_null: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ens_ptr.c:140:1  proved                 ensures
+own_null: 1 proved, 0 not proved, 0 unsupported
+ident: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ens_ptr.c:147:1  proved                 ensures
+ident: 1 proved, 0 not proved, 0 unsupported
+use_nonnull: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:150:67  proved                 divisor
+use_nonnull: 1 proved, 0 not proved, 0 unsupported
+use_ident: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:155:13  not proved (sat)       bounds read ident()@154:19
+      with $len(a) = 18446744073709551358, $len(ident()@154:19) = 0
+use_ident: 0 proved, 1 not proved, 0 unsupported
+consume: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  ens_ptr.c:160:13  proved                 bounds read q
+consume: 1 proved, 0 not proved, 0 unsupported
+pass_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:162:41  proved                 requires of alloc
+  ens_ptr.c:162:35  proved                 requires of consume
+pass_ok: 2 proved, 0 not proved, 0 unsupported
+pass_short: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or elens_ptr.c:150:67: warning: division by zero [-Wdiv-by-zero]
+  150 | int use_nonnull(void) { int *p = nonnull(); return p != 0 ? 1 : 1 / 0; }    /* the dead division is proved */
+      |                                                                   ^
+ement, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  ens_ptr.c:163:44  proved                 requires of alloc
+  ens_ptr.c:163:38  not proved (sat)       requires of consume
+      with $len(alloc()@163:44) = 3
+pass_short: 1 proved, 1 not proved, 0 unsupported
+exit 1

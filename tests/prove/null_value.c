@@ -36,7 +36,7 @@ int field_eq(struct N *n, int *a)
 /* the comparisons that stay refused (== and != between two pointers are built: tests/prove/array_member.c) */
 int ptr_rel(int *p, int *q) { return p < q; }
 int ptr_int(int *p) { return p == (int *)5; }
-/* a spec: ensures about NULL, and a pointer in an ensures */
+/* a spec: ensures about NULL of a returned pointer (ens_nonzero is not proved: p may be NULL) */
 int *ens_zero(int x)
 {
 #pragma cereal ensures return == 0

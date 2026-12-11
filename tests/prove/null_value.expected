@@ -26,7 +26,10 @@ ptr_int: unsupported: a constant of a non-integer type
 ens_zero: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   null_value.c:42:1  proved                 ensures
 ens_zero: 1 proved, 0 not proved, 0 unsupported
-ens_nonzero: unsupported: return of a pointer in an ensures
+ens_nonzero: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  null_value.c:47:1  not proved (sat)       ensures
+      with $len(p) = 0
+ens_nonzero: 0 proved, 1 not proved, 0 unsupported
 nn: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
 nn: 0 proved, 0 not proved, 0 unsupported
 nn_unknown: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows

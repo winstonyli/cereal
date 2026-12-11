@@ -742,8 +742,6 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
         return p;
     }
     case TO_RESULT:
-        if (x->ret.k == V_PTR)
-            return unsup(x, "return of a pointer in an ensures");
         if (!x->ret.t)             /* falling off the end of a non-void function: no value (C11 6.9.1p12) */
             return unsup(x, "an ensures naming return on a path that returns no value");
         return x->ret;
@@ -752,10 +750,24 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
         if (p.k != V_PTR)
             return unsup(x, "$len of something but a pointer parameter");
         {   /* what remains past the pointer's offset: len - off, or 0 at, past or before (a negative offset) the end */
-            PsT len = alen(x, s, p.al), z = ps_bvc(&x->ps, 64, 0);
-            if (is_const0(x, p.t))
-                return mkv(V_BV, len, 64, false);
-            return mkv(V_BV, ps_ite(&x->ps, andq(x, op2(x, PS_BVSLE, z, p.t), op2(x, PS_BVULE, p.t, len)), op2(x, PS_BVSUB, len, p.t), z), 64, false);
+            PsT len = alen(x, s, p.al), z = ps_bvc(&x->ps, 64, 0), r, rem;
+            TypeId pt = pointee(x->c, nd(L, kid(L, n, 0))->ty);
+            uint64_t e = x->al.data[p.al].elem_bytes, sz;
+            bool ok = true;
+            r = is_const0(x, p.t) ? len : ps_ite(&x->ps, andq(x, op2(x, PS_BVSLE, z, p.t), op2(x, PS_BVULE, p.t, len)), op2(x, PS_BVSUB, len, p.t), z);
+            /* The count is in the operand's static pointee size (void: bytes; docs/PROVE_STORED_LEN_PLAN.md, S2).  Where that is not the
+             * allocation's element size e, it is (elements * e + rem) / size: rem, the object's bytes past its last whole element, is an
+             * unknown under e, fresh at each mention (a goal must hold for every rem, a hypothesis admits the real one; one term per
+             * allocation would outlive the object a fresh store replaces). */
+            sz = tkind(x->c, pt) == TY_VOID ? 1 : (uint64_t)type_size(&x->c->tt, pt, &ok);
+            if (!ok || !sz || !e)
+                return unsup(x, "$len of a pointer to a type of unknown size");
+            if (sz == e)
+                return mkv(V_BV, r, 64, false);
+            rem = ps_fresh(&x->ps, PS_BV, 64);
+            push_hy(s, op2(x, PS_BVULT, rem, ps_bvc(&x->ps, 64, e)));
+            push_hy(s, op2(x, PS_BVULE, r, ps_bvc(&x->ps, 64, (UINT64_MAX - e) / e)));     /* an object is under 2^64 bytes, so the product does not wrap */
+            return mkv(V_BV, op2(x, PS_BVUDIV, op2(x, PS_BVADD, op2(x, PS_BVMUL, r, ps_bvc(&x->ps, 64, e)), rem), ps_bvc(&x->ps, 64, sz)), 64, false);
         }
     }
     case TO_SLICEEQ: return ev_slice(x, s, n);
