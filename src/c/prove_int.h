@@ -117,6 +117,9 @@ typedef struct Ctx {
 
 extern const char *const opn[TO_COUNT];
 
+#ifdef __GNUC__
+__attribute__((noreturn))       /* it leaves by longjmp: without this, a variable set past a refusing callee reads as maybe-uninitialised */
+#endif
 Val unsup(Ctx *x, const char *fmt, ...);
 void note(Ctx *x, const char *fmt, ...);
 void *xa(Ctx *x, size_t n);
