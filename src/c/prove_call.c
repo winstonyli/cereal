@@ -186,7 +186,7 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
         if (bp[j].k == V_PTR && x->al.data[bp[j].al].rec && !in_object(x, bp[j]))
             check(x, s, t->loc, fmt_a(x, "valid pointer for %s", name), op2(x, PS_BVULT, bp[j].t, alen(x, s, bp[j].al)));
     }
-    keep = xa(x, (x->fa.len ? x->fa.len : 1) * sizeof *keep);
+    keep = xa(x, (x->sl.len + x->fa.len + 1) * sizeof *keep);
     seq_live(x, n);
     if (usable && k->req.len) {
         seq_hide(x, s, n, keep);        /* the contract sees fresh arrays where a sibling may store before or after the body (prove_pois.c) */

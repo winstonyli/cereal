@@ -113,3 +113,52 @@ int join(struct S *s, char *a, int c)
     if (c) s->buf = a; else r++;
     return r + s->buf[0];
 }
+
+/* ---- a call beside a sibling that re-points a field its contract reads: the contract's read refuses (seq_hide), since the
+ * sibling's store may run before the call.  The integer case is `sib_int`: the contract sees a fresh array. ---- */
+int add2(int a, int b);
+int need9(struct S *s)
+{
+#pragma cereal requires $len(s->p) >= 9
+    return s->p[8];
+}
+int needn(struct S *s)
+{
+#pragma cereal requires s->n == 3
+    return 0;
+}
+int sib_post(struct S *s)       /* refused: `*s->p++` may run first */
+{
+#pragma cereal requires $len(s->p) >= 9
+    return add2(need9(s), *s->p++);
+}
+int sib_store(struct S *s, char *a)     /* refused */
+{
+#pragma cereal requires $len(s->p) >= 9 && $len(a) >= 1
+    return add2(need9(s), (s->p = a)[0]);
+}
+int sib_after(struct S *s, char *a)     /* refused: the same with the store on the left */
+{
+#pragma cereal requires $len(s->p) >= 9 && $len(a) >= 1
+    return add2((s->p = a)[0], need9(s));
+}
+int sib_fresh(struct S *s)      /* refused: a fresh store beside the call */
+{
+#pragma cereal requires $len(s->p) >= 9
+    return add2(need9(s), (s->p = mk())[0]);
+}
+int sib_other(struct S *s, char *a)     /* translates: the sibling stores another field */
+{
+#pragma cereal requires $len(s->p) >= 9 && $len(a) >= 1
+    return add2(need9(s), (s->buf = a)[0]);
+}
+int sib_seq(struct S *s, char *a)       /* translates: the comma sequences the call first */
+{
+#pragma cereal requires $len(s->p) >= 9 && $len(a) >= 1
+    return (need9(s), (s->p = a)[0]);
+}
+int sib_int(struct S *s)        /* not proved: the requires reads a field the sibling increments */
+{
+#pragma cereal requires s->n == 3
+    return add2(needn(s), (int)s->n++);
+}

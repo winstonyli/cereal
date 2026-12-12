@@ -287,7 +287,7 @@ static bool writes(Ctx *x, uint32_t lo, uint32_t hi, size_t c)
 
 /* Whether an indeterminately sequenced sibling of node n may write cell c (or run kill cell c).  Walks n's G-ancestors m; under
  * m's kid-parent p the other operands are the ranges either side of m's.  An initializer list's elements see each other's writes;
- * any other operation with two operands (taken as unsequenced: an extra mark only costs a proof) shows an operand its siblings'
+ * any other operation with two operands but a comma, which sequences them (taken as unsequenced: an extra mark only costs a proof) shows an operand its siblings'
  * calls' writes, and shows a call there everything its siblings write (its contract). */
 bool seq_sib(Ctx *x, uint32_t n, size_t c)
 {
@@ -302,7 +302,7 @@ bool seq_sib(Ctx *x, uint32_t n, size_t c)
             uint32_t lo1 = q->pre[p] + 1, hi1 = q->pre[m] - 1, lo2 = q->end[m] + 1, hi2 = q->end[p];
             const TNode *t = nd(x->L, p);
             if (t->op == TO_LOCAL ? writes(x, lo1, hi1, c) || writes(x, lo2, hi2, c)
-                : t->nkids > 1 && (call_writes(x, lo1, hi1, c) || call_writes(x, lo2, hi2, c) ||
+                : t->nkids > 1 && t->op != TO_COMMA && (call_writes(x, lo1, hi1, c) || call_writes(x, lo2, hi2, c) ||
                                    (call && (writes(x, lo1, hi1, c) || writes(x, lo2, hi2, c)))))
                 return true;
             visit(q, p, q->stk, &sp);
@@ -336,20 +336,22 @@ PsT seq_pois(Ctx *x, uint32_t n, int c, PsT cur)
     return (size_t)c < x->sl.len ? ps_fresh(&x->ps, PS_BV, x->sl.data[c].w) : ps_fresh(&x->ps, PS_ARR, x->fa.data[(size_t)c - x->sl.len].w);
 }
 
-/* Call n's contract sees a fresh array for each field array a sibling may write: the first call swaps them in, keeping the state's
- * in keep (zeroed, one per field array), and the second puts the state's back. */
+/* Call n's contract sees a fresh array for each field array a sibling may write, and a stale cell for each pointer cell one may
+ * (a read of it refuses, as cell_read does in code: the contract would name the object before or after the sibling's store).  The
+ * first call swaps them in, keeping the state's in keep (zeroed, one per slot and field array), and the second puts the state's back. */
 void seq_hide(Ctx *x, St *s, uint32_t n, PsT *keep)
 {
-    size_t i;
-    for (i = 0; i < x->fa.len; i++)
-        if (keep[i]) {
-            s->mem[i] = keep[i];
-            keep[i] = 0;
-        } else {
-            PsT f = seq_pois(x, n, (int)(x->sl.len + i), s->mem[i]);
-            if (f != s->mem[i]) {
-                keep[i] = s->mem[i];
-                s->mem[i] = f;
-            }
+    size_t c, ns = x->sl.len;
+    for (c = 0; c < ns + x->fa.len; c++) {
+        PsT *v = c < ns ? &s->loc[c] : &s->mem[c - ns], f;
+        if (c < ns && x->sl.data[c].kind != SK_CELL)
+            continue;
+        if (keep[c]) {
+            *v = keep[c];
+            keep[c] = 0;
+        } else if ((c >= ns || *v) && (f = seq_pois(x, n, (int)c, *v)) != *v) {
+            keep[c] = *v;
+            *v = c < ns ? 0 : f;
         }
+    }
 }

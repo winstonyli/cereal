@@ -53,4 +53,28 @@ addr_field: unsupported: the address of a pointer field
 copy: unsupported: a field that is not one of the pointer's integer arrays
 sib_init: unsupported: a pointer read after the function may have re-pointed it
 join: unsupported: a pointer read after the function may have re-pointed it
+need9: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  pp_store.c:123:16  proved                 bounds read s->p
+need9: 1 proved, 0 not proved, 0 unsupported
+needn: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+needn: 0 proved, 0 not proved, 0 unsupported
+sib_post: unsupported: a pointer read after the function may have re-pointed it
+sib_store: unsupported: a pointer read after the function may have re-pointed it
+sib_after: unsupported: a pointer read after the function may have re-pointed it
+sib_fresh: unsupported: a pointer read after the function may have re-pointed it
+sib_other: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  pp_store.c:153:22  proved                 valid pointer for need9
+  pp_store.c:153:22  proved                 requires of need9
+  pp_store.c:153:39  proved                 bounds read a
+sib_other: 3 proved, 0 not proved, 0 unsupported
+sib_seq: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  pp_store.c:158:18  proved                 valid pointer for need9
+  pp_store.c:158:18  proved                 requires of need9
+  pp_store.c:158:33  proved                 bounds read a
+sib_seq: 3 proved, 0 not proved, 0 unsupported
+sib_int: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  pp_store.c:163:22  proved                 valid pointer for needn
+  pp_store.c:163:22  not proved (sat)       requires of needn
+      with $len(s) = 18446744073709551615
+sib_int: 1 proved, 1 not proved, 0 unsupported
 exit 1
