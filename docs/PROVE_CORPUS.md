@@ -171,7 +171,9 @@ most that after it. No golden pins the rule: `{ if (k) goto L; { int *p = a; L: 
 not by HEAD (`~/g2r4/rv/d3/skip.c`).
 
 **Member-address options measured (c2, 2026-12-12; prototypes in WSL scratch, nothing built in the repo; `~/g2r4/rv/c2`)**.
-Columns: translated, reaching, fully proved, proved goals, against HEAD (1207, 1004, 349, 3299).
+Columns: translated, reaching, fully proved, proved goals, against v0.38.0 plus b5 (1207, 1004, 349, 3299; `out/t1r`). The fold
+landed 2026-12-12 (`tests/prove/addr_fold.c`): the corpus is now 1280 translated, 1074 reaching, 351 fully proved, 3527 of 5241
+goals (`out/g1`, byte-identical to the prototype's `out/c2f`).
 
 | Prototype | Delta | Lost | Goldens |
 |---|---|---|---|

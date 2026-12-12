@@ -51,7 +51,7 @@ static bool member_alone(Ctx *x, uint32_t fl)
     return !ok || !sz || leaves_over(x, type_record(tt, bty), 0, lo, lo + sz) == 1;
 }
 
-/* A field access `f1.f2...fn` ending at a DEREF or at a local object itself: that base node and the byte offset summed along the chain.  False, with the reason,
+/* A field access `f1.f2...fn` ending at a DEREF or at a local object itself: that base node and the byte offset summed along the chain (through `(&E)->f`, which is `E.f`).  False, with the reason,
  * for what the integer arrays of an allocation cannot hold: a bit-field, a volatile or atomic field (qual_why), a union, or a chain not
  * rooted at a dereference; or a member that shares its bytes with another. */
 bool field_chain(Ctx *x, uint32_t n, uint32_t *deref, uint32_t *off, const char **why)
@@ -78,6 +78,8 @@ bool field_chain(Ctx *x, uint32_t n, uint32_t *deref, uint32_t *off, const char 
         }
         o += (uint64_t)t->val;
         n = b;
+        if (nd(x->L, n)->op == TO_DEREF && nd(x->L, kid(x->L, n, 0))->op == TO_ADDR && nd(x->L, kid(x->L, kid(x->L, n, 0), 0))->op == TO_FIELD)
+            n = kid(x->L, kid(x->L, n, 0), 0);      /* `(&E)->f` is `E.f`: the chain goes on through the member whose address it takes (no cast lies between) */
     }
     if (nd(x->L, n)->op != TO_DEREF && obj_base(x, n) < 0) {
         *why = "a field of something but a dereferenced pointer parameter";
