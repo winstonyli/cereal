@@ -169,3 +169,21 @@ translated functions and 20 proved goals of 26 new ones (`out/d3sw_cereal-s1` ag
 (bind unless a label, `case` or `default` lies in the declaration's scope after it) is worth nothing before a switch lift and at
 most that after it. No golden pins the rule: `{ if (k) goto L; { int *p = a; L: return p[2]; } }` is proved by the prototype and
 not by HEAD (`~/g2r4/rv/d3/skip.c`).
+
+**Member-address options measured (c2, 2026-12-12; prototypes in WSL scratch, nothing built in the repo; `~/g2r4/rv/c2`)**.
+Columns: translated, reaching, fully proved, proved goals, against HEAD (1207, 1004, 349, 3299).
+
+| Prototype | Delta | Lost | Goldens |
+|---|---|---|---|
+| Fold: `deref(addr(E))` is `E` in `field_chain` (2 lines, `fold.diff`, `out/c2f`) | +73, +70, +2, +228 | none | 186 of 186 |
+| Window: a child allocation per member whose address is taken, no storage of its own, every (allocation, offset) key resolved to the parent; parent element 0 only; `opaque_arg` kept (`c2a/window.diff`, 132 added lines, `out/c2a_a`) | +85, +81, +6, +265 | none | 3 change by design (`addr_refuse`, `field_refuse`, `obj_refuse`) |
+| Window with `opaque_arg` deleted (`out/c2a_b`) | +71 translated | 12 functions: 6 pass `&p[i].m`, 6 the address of a union, opaque or flexible member | 7 change, 2 regress (`addr_arg` elem, `call_cast_struct` flexible_field) |
+
+A second agent reran every figure and found no false proof in 301 new probes (the author's 75 found one in the author's own first
+version: two windows over nested members passed the argument alias check). The 1207 functions HEAD translates keep byte-identical
+goal lists under the window. Census of the 3809 address-of-member sites (1333 definitions): 2374 are call arguments (the existing
+`opaque_arg` path), 753 the fold shape, 439 array decay, 107 a local initialiser, 9 a return; 107 sites index the base with a
+symbol, none with a non-zero constant, none is a union member or bit-field. Beyond the fold a window can free at most 40
+definitions and an offset carried in the value at most 54 (not prototyped); freed functions most often stop next at "a field that is
+not one of the pointer's integer arrays" (66: a struct stored by value, `vec_push`). Reports: session scratch only; the diffs,
+probes and tables are under `~/g2r4/rv/c2/{c2a,c2v,c2c,c2s,c2k}`.
