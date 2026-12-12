@@ -161,3 +161,11 @@ never retried), a `void *` parameter used through a cast to a struct pointer (ab
 by-value struct parameters (14). All five leave about 128 of the 914. A rewrite of the `vec_*` calls to value form translated 66
 of 353 member-address-only definitions; 202 moved to the next refusal (63 of them "a field that is not one of the pointer's
 integer arrays", a struct stored by value into an element).
+
+**`nobind` per declaration (d3, 2026-12-12; upper bound by prototype, reverted)**: a tree with `nobind` never set (every
+initialised pointer local bound, unsound) leaves every corpus count at HEAD unchanged (`~/g2r4/out/d3u` against `out/t1r`; nine
+refusal texts differ) and passes all 186 goldens. Over the switch-emulated sources of the b2 survey (`~/g2r4/rv/b2/base3`) it adds 2
+translated functions and 20 proved goals of 26 new ones (`out/d3sw_cereal-s1` against `out/d3sw_d3t`). So a per-declaration rule
+(bind unless a label, `case` or `default` lies in the declaration's scope after it) is worth nothing before a switch lift and at
+most that after it. No golden pins the rule: `{ if (k) goto L; { int *p = a; L: return p[2]; } }` is proved by the prototype and
+not by HEAD (`~/g2r4/rv/d3/skip.c`).
