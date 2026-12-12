@@ -1,0 +1,12 @@
+skip: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  nobind_skip.c:11:17  not proved (sat)       bounds read a
+      with $len(a) = 4, k = -1
+skip: 0 proved, 1 not proved, 0 unsupported
+skip_off: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  nobind_skip.c:23:17  not proved (sat)       bounds read a
+      with $len(a) = 4, k = -1
+skip_off: 0 proved, 1 not proved, 0 unsupported
+bound: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  nobind_skip.c:34:13  proved                 bounds read a
+bound: 1 proved, 0 not proved, 0 unsupported
+exit 1
