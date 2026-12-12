@@ -124,3 +124,7 @@ Translated 1070 -> 1166, reaching a goal 880 -> 966, fully proved 337 -> 346, no
 ## After reading back a stored call result (read-back plan, 2026-12-11)
 
 Translated 1166 -> 1170, reaching a goal 966 -> 969, proved goals 3177 -> 3186, nothing lost (204 files). Figures, base and scripts: `docs/PROVE_READBACK_PLAN.md`, "Built".
+
+## After postfix increments of fields and elements, and `(&v)->f = call()` (t1, 2026-12-11)
+
+Translated 1170 -> 1207, reaching a goal 969 -> 1004, fully proved 346 -> 349, proved goals 3186 -> 3299 of 4844, nothing lost (204 files; run `2026-12-11-t1-corpus`, base `~/g2r4/out/t1`, new `~/g2r4/out/t1q`). The postfix rule alone gives +35 / +33 / +3 / +104; the holder spelling +2 / +2 / 0 / +9. Why the survey's 18 functions were refused: `PARKED.md`, the row on re-binding a pointer field.

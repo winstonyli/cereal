@@ -47,7 +47,8 @@ inv: unsupported: a pointer read after the function may have re-pointed it
 callee_req: unsupported: a pointer read after the function may have re-pointed it
 int_alloc: unsupported: a pointer stored where the function has no pointer cell
 view: unsupported: a field that is not one of the pointer's integer arrays
-post_inc: unsupported: a post-increment of something but a local
+post_inc: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+post_inc: 0 proved, 0 not proved, 0 unsupported
 addr_field: unsupported: the address of a pointer field
 copy: unsupported: a field that is not one of the pointer's integer arrays
 sib_init: unsupported: a pointer read after the function may have re-pointed it

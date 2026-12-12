@@ -51,8 +51,6 @@ static PsT ival(Ctx *x, Val v)
 
 static PsT ext64(Ctx *x, Val v) { return v.w == 64 ? v.t : ps_resize(&x->ps, v.t, 64, v.sgn); }
 
-static PsT kid_at(Cfg *L, uint32_t n, uint32_t j) { return kid(L, n, j); }
-
 PsT zero64(Ctx *x) { return ps_bvc(&x->ps, 64, 0); }
 
 static void widen2(Ctx *x, Val *a, Val *b)
@@ -618,26 +616,20 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
         return p;
     }
     case TO_STORE: return ev_store(x, s, n);
-    case TO_POST: {
-        const TNode *st = nd(L, kid(L, n, 0)), *lv;
-        int i;
-        if (st->op != TO_STORE || (lv = nd(L, kid_at(L, kid(L, n, 0), 0)))->op != TO_SYM || (i = slot_of(x, lv->sym, false)) < 0) {
-            int pi;
-            if (st->op == TO_STORE && lv->op == TO_SYM && (pi = pslot_of(x, lv->sym, false)) >= 0) {      /* a pointer entry: the old value, then the store */
-                Val old = ptr_entry(x, s, pi);
-                logacc(x, s, pi, 0, false);
-                old.t = seq_pois(x, n, pi, old.t);
-                ev(x, s, kid(L, n, 0));
-                return old;
-            }
-            return unsup(x, "a post-increment of something but a local");
+    case TO_POST: {                 /* the value before the store it wraps: the load the store's value starts from (tast.c incdec
+                                     * builds it from the store's own target), then the store */
+        uint32_t st = kid(L, n, 0), v = TN;
+        Val old;
+        if (nd(L, st)->op == TO_STORE) {
+            for (v = kid(L, st, 1); nd(L, v)->op == TO_CAST; v = kid(L, v, 0)) {}
+            if (nd(L, v)->nkids)
+                for (v = kid(L, v, 0); nd(L, v)->op == TO_CAST; v = kid(L, v, 0)) {}
         }
-        {
-            Val old = mkv(V_BV, seq_pois(x, n, i, s->loc[i]), x->sl.data[i].w, x->sl.data[i].sgn);
-            logacc(x, s, i, 0, false);
-            ev(x, s, kid(L, n, 0));
-            return old;
-        }
+        if (v == TN || nd(L, v)->op != TO_LOAD)
+            return unsup(x, "a post-increment whose old value is not a load");
+        old = ev(x, s, v);
+        ev(x, s, st);
+        return old;
     }
     case TO_CAST: {
         Val a;

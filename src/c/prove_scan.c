@@ -519,8 +519,9 @@ int store_cell(Ctx *x, uint32_t tg)
  * allocation nothing else in the function names?  That path allocation, else -1.  Read off the tree and the scan's tables, so the
  * scan, the evaluator and the loop-head rule agree on every node.  (a) the target is a pointer field with a path allocation; (b) the
  * value is a call, under casts.
- * (c) the holder is named at offset 0 by construction: a local object, or a dereference of a loaded parameter, bound alias or pointer
- * field (a pointer sum, a pointer entry, a register or a call may be at another element, where there is no path allocation).
+ * (c) the holder is named at offset 0 by construction: a local object or a dereference of its address, or a dereference of a loaded
+ * parameter, bound alias or pointer field (a pointer sum, a pointer entry, a register or a call may be at another element, where
+ * there is no path allocation).
  * (d) nothing else names the path allocation: no child of it, no bound alias, no pointer entry.  A pointer to it held across the
  * store would name the old object in the code and the new one here. */
 int fresh_store(Ctx *x, uint32_t st)
@@ -541,11 +542,16 @@ int fresh_store(Ctx *x, uint32_t st)
         return -1;
     if (nd(x->L, d)->op == TO_DEREF) {
         uint32_t pn = kid(x->L, d, 0), q;
-        if (nd(x->L, pn)->op != TO_LOAD)
-            return -1;
-        q = kid(x->L, pn, 0);
-        if (nd(x->L, q)->op == TO_SYM ? pslot_of(x, nd(x->L, q)->sym, false) >= 0 : nd(x->L, q)->op != TO_FIELD)
-            return -1;
+        if (nd(x->L, pn)->op == TO_ADDR) {
+            if (obj_base(x, pn) < 0)
+                return -1;
+        } else {
+            if (nd(x->L, pn)->op != TO_LOAD)
+                return -1;
+            q = kid(x->L, pn, 0);
+            if (nd(x->L, q)->op == TO_SYM ? pslot_of(x, nd(x->L, q)->sym, false) >= 0 : nd(x->L, q)->op != TO_FIELD)
+                return -1;
+        }
     }
     h = chain_alloc(x, d);
     if (h < 0 || !x->al.data[h].rec || (P = path_find(x, h, off)) < 0)

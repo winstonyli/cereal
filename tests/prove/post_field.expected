@@ -1,0 +1,53 @@
+grow: unsupported: an ensures naming return on a path that returns no value
+old_value: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  post_field.c:15:1  proved                 ensures
+old_value: 1 proved, 0 not proved, 0 unsupported
+dec: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  post_field.c:21:1  proved                 ensures
+dec: 1 proved, 0 not proved, 0 unsupported
+wraps: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  post_field.c:27:1  proved                 ensures
+wraps: 1 proved, 0 not proved, 0 unsupported
+pre: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  post_field.c:33:1  proved                 ensures
+pre: 1 proved, 0 not proved, 0 unsupported
+unused: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  post_field.c:39:1  proved                 ensures
+unused: 1 proved, 0 not proved, 0 unsupported
+overflow: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+overflow: 0 proved, 0 not proved, 0 unsupported
+elem: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  post_field.c:47:13  proved                 bounds read a
+  post_field.c:47:13  proved                 bounds write a
+elem: 2 proved, 0 not proved, 0 unsupported
+elem_bare: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  post_field.c:49:41  not proved (sat)       bounds read a
+      with $len(a) = 0, i = 0
+  post_field.c:49:41  proved                 bounds write a
+elem_bare: 1 proved, 1 not proved, 0 unsupported
+twice: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  post_field.c:50:40  not proved (sat)       unsequenced access
+      with $len(p) = 18446744073709551615
+twice: 0 proved, 1 not proved, 0 unsupported
+local: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+local: 0 proved, 0 not proved, 0 unsupported
+index_bump: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  post_field.c:55:6  proved                 bounds write b
+index_bump: 1 proved, 0 not proved, 0 unsupported
+push: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  post_field.c:62:12  not proved (sat)       bounds write v->data
+      with $len(v) = 18446744073709551615, $len(v->data) = 9223372036854775808, $len(grow()@61:68) = 13
+push: 0 proved, 1 not proved, 0 unsupported
+push_local: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  post_field.c:69:15  not proved (sat)       bounds write v->data
+      with $len(v->data) = 1, $len(grow()@68:83) = 0
+push_local: 0 proved, 1 not proved, 0 unsupported
+local_at: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  post_field.c:77:15  proved                 bounds write v->data
+local_at: 1 proved, 0 not proved, 0 unsupported
+local_short: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  post_field.c:84:15  not proved (sat)       bounds write v->data
+      with $len(grow()@83:22) = 4
+local_short: 0 proved, 1 not proved, 0 unsupported
+local_ptr: unsupported: a pointer field through an integer pointer
+exit 1
