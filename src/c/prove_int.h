@@ -182,6 +182,7 @@ enum { EF_CALL = 1, EF_STORE = 2, EF_MEM = 4 };
 unsigned effects(Ctx *x, uint32_t n);   /* the EF_ bits of a subtree: a call, a store, a load through a pointer */
 /* prove_seq.c */
 bool seqon(Ctx *x);
+bool seq_unseen(Ctx *x, uint32_t n);
 int logacc(Ctx *x, St *s, int cell, PsT idx, bool w);
 void seq_check(Ctx *x, St *s, SrcLoc loc, const uint32_t *lo, const uint32_t *hi, unsigned nops, int own);
 void seq_settle(Ctx *x, uint32_t lo);

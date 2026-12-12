@@ -434,7 +434,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
     uint32_t lo[2], hi[2];          /* the operands' accesses: the value's, then the target address's (6.5.16p3: unsequenced) */
     Val v, p;
     uint32_t d = lv, off = 0;
-    bool cell;
+    bool cell, dead = t->op != TO_REG && seq_unseen(x, n);      /* a noreturn call runs first: the goals are owed, the state stays (a register is the lowering's, and is always written) */
     int pi, k = -1;
     lo[0] = ACCN(x);
     v = ev(x, s, kid(x->L, n, 1));
@@ -446,10 +446,12 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
             return unsup(x, "a pointer assigned a non-pointer (NULL or an integer)");
         if (v.al != x->sl.data[pi].al)
             return unsup(x, "a pointer that is assigned two allocations");
-        s->loc[pi] = v.t;
+        if (!dead)
+            s->loc[pi] = v.t;
         if (t->op == TO_SYM) {          /* a lowering register is not logged */
             seq_check(x, s, loc, lo, hi, 2, logacc(x, s, pi, 0, true));
-            s->loc[pi] = seq_pois(x, n, pi, v.t);       /* a sibling may store after it (prove_pois.c) */
+            if (!dead)
+                s->loc[pi] = seq_pois(x, n, pi, v.t);       /* a sibling may store after it (prove_pois.c) */
         }
         return v;
     }
@@ -470,7 +472,8 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
         if (v.w != x->sl.data[i].w)
             return unsup(x, "a store of another width");
         seq_check(x, s, loc, lo, hi, 2, logacc(x, s, i, 0, true));
-        s->loc[i] = seq_pois(x, n, i, v.t);
+        if (!dead)
+            s->loc[i] = seq_pois(x, n, i, v.t);
         return v;
     }
     if (t->op != TO_DEREF && t->op != TO_FIELD)
@@ -510,17 +513,21 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
             if (!is_const0(x, p.t))                 /* fresh_store's (c) names element 0; anything else would be a store this model cannot place */
                 return unsup(x, "a call result stored into a field of an indexed element");
             /* the new object's length is the call result's where the two count in one element size (docs/PROVE_STORED_LEN_PLAN.md, S3), else unknown */
-            s->loc[len_slot(x, pi)] = v.k == V_PTR && x->al.data[v.al].elem_bytes == x->al.data[pi].elem_bytes ? alen(x, s, v.al) : ps_fresh(&x->ps, PS_BV, 64);
-            s->loc[k] = ps_fresh(&x->ps, PS_BV, 64);
+            if (!dead) {
+                s->loc[len_slot(x, pi)] = v.k == V_PTR && x->al.data[v.al].elem_bytes == x->al.data[pi].elem_bytes ? alen(x, s, v.al) : ps_fresh(&x->ps, PS_BV, 64);
+                s->loc[k] = ps_fresh(&x->ps, PS_BV, 64);
+            }
             v = mkv(V_PTR, zero64(x), 64, false);       /* the store's value is the field's allocation, so the refusals for an argument beside a field of it see it */
             v.al = pi;
             return v;
         }
-        s->loc[k] = 0;
+        if (!dead)
+            s->loc[k] = 0;
         return v;
     }
     seq_check(x, s, loc, lo, hi, 2, logacc(x, s, k, p.t, true));
-    s->mem[k - (int)x->sl.len] = seq_pois(x, n, k, ps_store(&x->ps, s->mem[k - (int)x->sl.len], p.t, v.t));
+    if (!dead)
+        s->mem[k - (int)x->sl.len] = seq_pois(x, n, k, ps_store(&x->ps, s->mem[k - (int)x->sl.len], p.t, v.t));
     return v;
 }
 

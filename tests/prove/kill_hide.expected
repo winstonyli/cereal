@@ -1,0 +1,104 @@
+need9: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  kill_hide.c:12:16  proved                 bounds read s->p
+need9: 1 proved, 0 not proved, 0 unsupported
+needn: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+needn: 0 proved, 0 not proved, 0 unsupported
+dead_p: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  kill_hide.c:25:22  proved                 valid pointer for need9
+  kill_hide.c:25:22  proved                 requires of need9
+  kill_hide.c:25:50  proved                 bounds read a
+dead_p: 3 proved, 0 not proved, 0 unsupported
+dead_n: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:31:22  proved                 valid pointer for needn
+  kill_hide.c:31:22  proved                 requires of needn
+dead_n: 2 proved, 0 not proved, 0 unsupported
+exit_n: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:38:22  proved                 valid pointer for needn
+  kill_hide.c:38:22  proved                 requires of needn
+exit_n: 2 proved, 0 not proved, 0 unsupported
+dead_call: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:45:22  proved                 valid pointer for needn
+  kill_hide.c:45:22  proved                 requires of needn
+  kill_hide.c:45:48  proved                 valid pointer for get
+dead_call: 3 proved, 0 not proved, 0 unsupported
+deep_kill: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:52:22  proved                 valid pointer for needn
+  kill_hide.c:52:22  proved                 requires of needn
+deep_kill: 2 proved, 0 not proved, 0 unsupported
+kill_value: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:59:22  proved                 valid pointer for needn
+  kill_hide.c:59:22  proved                 requires of needn
+kill_value: 2 proved, 0 not proved, 0 unsupported
+dead_read: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:66:13  proved                 bounds read b
+  kill_hide.c:66:38  proved                 valid pointer for get
+dead_read: 2 proved, 0 not proved, 0 unsupported
+after_store: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:73:22  proved                 valid pointer for needn
+  kill_hide.c:73:22  not proved (sat)       requires of needn
+      with $len(s) = 18446744073709551615
+after_store: 1 proved, 1 not proved, 0 unsupported
+after_store_p: unsupported: a pointer read after the function may have re-pointed it
+beside: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:87:22  proved                 valid pointer for needn
+  kill_hide.c:87:22  not proved (sat)       requires of needn
+      with $len(s) = 18446744073709551615
+beside: 1 proved, 1 not proved, 0 unsupported
+plus: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:94:22  proved                 valid pointer for needn
+  kill_hide.c:94:22  not proved (sat)       requires of needn
+      with $len(s) = 18446744073709551615
+plus: 1 proved, 1 not proved, 0 unsupported
+half: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:101:22  proved                 valid pointer for needn
+  kill_hide.c:101:22  not proved (sat)       requires of needn
+      with $len(s) = 18446744073709551615
+half: 1 proved, 1 not proved, 0 unsupported
+returns: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:108:22  proved                 valid pointer for needn
+  kill_hide.c:108:22  not proved (sat)       requires of needn
+      with $len(s) = 18446744073709551615
+returns: 1 proved, 1 not proved, 0 unsupported
+kill_right: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:115:22  proved                 valid pointer for needn
+  kill_hide.c:115:22  not proved (sat)       requires of needn
+      with $len(s) = 18446744073709551615
+kill_right: 1 proved, 1 not proved, 0 unsupported
+dead_first: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:122:53  proved                 valid pointer for needn
+  kill_hide.c:122:53  not proved (sat)       requires of needn
+      with $len(s) = 18446744073709551615
+dead_first: 1 proved, 1 not proved, 0 unsupported
+still_owed: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:129:22  proved                 valid pointer for needn
+  kill_hide.c:129:22  proved                 requires of needn
+  kill_hide.c:129:47  not proved (sat)       bounds read b
+      with $len(s) = 18446744073709551615, $len(b) = 0
+still_owed: 2 proved, 1 not proved, 0 unsupported
+init_slot: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:136:45  not proved (sat)       divisor
+      with x = 0
+init_slot: 0 proved, 1 not proved, 0 unsupported
+init_field: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:142:53  not proved (sat)       divisor
+      with $len(s) = 18446744073709551615
+init_field: 0 proved, 1 not proved, 0 unsupported
+init_own: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:148:53  not proved (sat)       divisor
+      with $len(s) = 18446744073709551615
+init_own: 0 proved, 1 not proved, 0 unsupported
+init_bounds: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:155:50  not proved (sat)       bounds read b
+      with $len(b) = 17293822569102704639, $len(s) = 18446744073709551615
+init_bounds: 0 proved, 1 not proved, 0 unsupported
+both: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:162:22  proved                 valid pointer for needn
+  kill_hide.c:162:22  not proved (sat)       requires of needn
+      with $len(s) = 18446744073709551615
+both: 1 proved, 1 not proved, 0 unsupported
+first100: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  kill_hide.c:167:55  proved                 valid pointer for needn
+  kill_hide.c:167:55  not proved (sat)       requires of needn
+      with $len(s) = 18446744073709551615
+first100: 1 proved, 1 not proved, 0 unsupported
+exit 1

@@ -16,11 +16,12 @@ typedef struct Roots { uint32_t *rs, *rr; uint32_t nreg; } Roots;
  * ranges tile the rest of its own.  A G-path from k down to w is kid steps joined by load-to-root steps, so w is in k's G-subtree
  * iff one of w's positions (w, and every load among w's G-ancestors) lies in k's range.  Key k lists the positions of the writers
  * it names, sorted: a cell c < nc its stores (a noreturn call's kill cell: that call), then every call, then every store whose
- * cell is unknown (it may write any slot or field array). */
+ * cell is unknown (it may write any slot or field array).  A write that never takes effect names no key (unseen). */
 struct Pq {
     uint32_t *par, *pre, *end;      /* live kid-parent (TN: a root of the forest), pre-order number, last number under it */
     uint32_t *ls, *ll;              /* the live loads of register r: ll[ls[r] .. ls[r + 1]) */
     uint32_t *ks, *kp;              /* key k's positions: kp[ks[k] .. ks[k + 1]) */
+    uint32_t *kn, nkn;              /* the noreturn calls' own pre-order numbers, sorted */
     uint32_t *stamp, *stk, ep;      /* walk scratch: a node is seen in this walk when stamp equals ep */
     size_t nc;                      /* keys nc (calls) and nc + 1 (unknown stores) follow the cells */
 };
@@ -89,16 +90,49 @@ static int cmpu(const void *a, const void *b)
     return u < v ? -1 : u > v;
 }
 
+/* Whether sorted v[0 .. n) has an element in [lo, hi]. */
+static bool in_range(const uint32_t *v, uint32_t n, uint32_t lo, uint32_t hi)
+{
+    uint32_t a = 0, b = n;
+    if (lo > hi)
+        return false;
+    while (a < b) {
+        uint32_t m = a + (b - a) / 2;
+        if (v[m] < lo)
+            a = m + 1;
+        else
+            b = m;
+    }
+    return a < n && v[a] <= hi;
+}
+
+/* Whether a noreturn call is sequenced before writer w's effect (a store, a call's body): in w's own kid tree (operands come
+ * first), or in an earlier operand of a comma above w.  It runs whenever they do (no kid tree skips an operand: && || ?: are
+ * lowered to branches in other trees) and the path ends at it, so w never takes effect: it names no key, and the walk leaves the
+ * state alone (seq_unseen), since a sibling walked later may really run before the noreturn call. */
+static bool unseen(Ctx *x, uint32_t w)
+{
+    const struct Pq *q = x->pq;
+    uint32_t m, p;
+    if (in_range(q->kn, q->nkn, q->pre[w] + 1, q->end[w]))
+        return true;
+    for (m = w; (p = q->par[m]) != TN; m = p)
+        if (nd(x->L, p)->op == TO_COMMA && in_range(q->kn, q->nkn, q->pre[p] + 1, q->pre[m] - 1))
+            return true;
+    return false;
+}
+
 /* The writer keys of node n into keys (at most 2); returns their count. */
 static int writer_keys(Ctx *x, uint32_t n, size_t nc, uint32_t *keys)
 {
     const TNode *t = nd(x->L, n);
     int k = 0;
     if (t->op == TO_CALL) {
-        keys[k++] = (uint32_t)nc;
-        if (x->kcell[n])
+        if (x->kcell[n])            /* its kill alone: what it writes, nobody is left to read */
             keys[k++] = x->kcell[n] - 1;
-    } else if (t->op == TO_STORE) {
+        else if (!unseen(x, n))
+            keys[k++] = (uint32_t)nc;
+    } else if (t->op == TO_STORE && !unseen(x, n)) {
         int c = store_cell(x, x->L->e->kids.data[t->kid0]);
         if (c < 0)
             keys[k++] = (uint32_t)nc + 1;
@@ -157,6 +191,11 @@ static void pq_build(Ctx *x, const uint32_t *ord, size_t no, size_t nc)
             }
         }
     }
+    q->kn = xa(x, nn * sizeof *q->kn);
+    for (p = 0; p < no; p++)
+        if (x->kcell[ord[p]])
+            q->kn[q->nkn++] = q->pre[ord[p]];
+    qsort(q->kn, q->nkn, sizeof *q->kn, cmpu);
     q->ls = xa(x, (x->L->nreg + 1) * sizeof *q->ls);       /* the live loads per register */
     for (p = 0; p < no; p++)
         if ((r = loads_reg(x, ord[p])) && r <= x->L->nreg)
@@ -255,21 +294,12 @@ void seq_mark(Ctx *x)
 /* Whether key k has a position in [lo, hi]. */
 static bool any(const struct Pq *q, size_t k, uint32_t lo, uint32_t hi)
 {
-    uint32_t a = q->ks[k], b = q->ks[k + 1];
-    if (lo > hi)
-        return false;
-    while (a < b) {
-        uint32_t m = a + (b - a) / 2;
-        if (q->kp[m] < lo)
-            a = m + 1;
-        else
-            b = m;
-    }
-    return a < q->ks[k + 1] && q->kp[a] <= hi;
+    return in_range(q->kp + q->ks[k], q->ks[k + 1] - q->ks[k], lo, hi);
 }
 
 /* Whether a call in pre-order range [lo, hi] may write cell c: any field array (the state havocs them all after one, prove_call.c:
- * the callee may reach any allocation, not only through its arguments), and its own kill.  Never a slot. */
+ * the callee may reach any allocation, not only through its arguments), and its own kill.  Never a slot.  A noreturn call and a
+ * call that never runs (unseen) write nothing a sibling sees. */
 static bool call_writes(Ctx *x, uint32_t lo, uint32_t hi, size_t c)
 {
     const struct Pq *q = x->pq;
@@ -310,6 +340,12 @@ bool seq_sib(Ctx *x, uint32_t n, size_t c)
         up_loads(x, q, m, q->stk, &sp);
     }
     return false;
+}
+
+/* Whether store n never takes effect (unseen): ev_store then owes its goals and changes no state. */
+bool seq_unseen(Ctx *x, uint32_t n)
+{
+    return x->pq && seqon(x) && x->live[n] && unseen(x, n);
 }
 
 /* Whether a call under node n may write cell c (or run kill cell c). */
