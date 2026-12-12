@@ -128,3 +128,36 @@ Translated 1166 -> 1170, reaching a goal 966 -> 969, proved goals 3177 -> 3186, 
 ## After postfix increments of fields and elements, and `(&v)->f = call()` (t1, 2026-12-11)
 
 Translated 1170 -> 1207, reaching a goal 969 -> 1004, fully proved 346 -> 349, proved goals 3186 -> 3299 of 4844, nothing lost (204 files; run `2026-12-11-t1-corpus`, base `~/g2r4/out/t1`, new `~/g2r4/out/t1r`, the tree with the sibling-store fix, same figures). The postfix rule alone gives +35 / +33 / +3 / +104; the holder spelling +2 / +2 / 0 / +9. Why the survey's 18 functions were refused: `PARKED.md`, the row on re-binding a pointer field.
+
+## Refusal surveys at v0.38.0 (b1 b2 b3, 2026-12-11; read-only, no code; corpus `~/g2r4/out/t1r`)
+
+Each survey was recomputed by a second agent; the figures below are the corrected ones. Report lines count a header function once per
+includer: the 204 reports hold 6126 prover refusal lines for 2653 refused definitions (3879 definitions in all). Scripts and probes:
+`~/g2r4/rv/b1`, `b2`, `b3` (each with a `verify` folder).
+
+**"the intrin operation"**: 940 lines, 9 definitions. Six are the `src/thread.h` atomics (156 includers each); the others are
+`simd_ctz`, `bidi_lit` (`__builtin_expect`) and `h_calloc` (`__builtin_mul_overflow`). 16 more definitions hold an intrinsic behind an
+earlier refusal. Treating an intrinsic as a call with no contract would translate 7 of the 9 (783 lines) with no goal owed;
+`atomic_load_ptr` then stops at "a call with a pointer result" and `h_calloc` at a variadic call and `&n`. The refusal is the
+default case of `ev` (`prove_vc.c`). Candidate, not built: an intrinsic is a call whose callee is its `BI_ROWS` row (name,
+noreturn bit, optional contract), with `expect` an identity. An atomic read must be fresh per read (`diag.c` loads one
+location twice in a loop).
+
+**"a switch, computed goto or open block"**: 365 lines, 135 definitions, every one a `TK_SWTCH` terminator (no computed goto and
+no open block in the corpus); 4 header functions give 234 of the lines. Raised by `succs` in `prove_run.c`, the only prover file
+that reads a terminator. An emulation that rewrote each switch as a chain of branches translates 66 of the 135 (290 of the 365
+lines); the other 69 stop at reasons that are not control flow (variadic calls 20, struct-copy initialisers 10, two-allocation
+pointers 9). Real fallthrough is in 3 definitions, a switch in a loop in 24, no declaration is skipped by a case label. Candidate,
+not built: a terminator is a value plus guarded edges (`v == c_i`, the default the conjunction of the negations), with `succs`
+returning a variable number of edges; every edge must push a guard (`merge` refuses a join with nothing between the paths).
+`nobind` stays in force for a body with case labels, and costs proofs in loops (a pointer local read under an invariant goes
+unproved once the function has a label).
+
+**"a field of a pointer that is not a parameter plus an index"**: 914 definitions carry it (476 as the first reason, 285 as the
+only one). Largest cause: the address of an inline struct member used as a base, `(&p->vec)->len` (458 definitions, 377 of them
+`vec_*` macro bodies); folding `deref(addr(E))` to `E` frees about 288, a view offset on bindings about 337. Then: a
+pointer-field load through a pointer local that the scan has not yet resolved (two-phase order, about 171, and `make_path` is
+never retried), a `void *` parameter used through a cast to a struct pointer (about 119), globals and static tables (about 63),
+by-value struct parameters (14). All five leave about 128 of the 914. A rewrite of the `vec_*` calls to value form translated 66
+of 353 member-address-only definitions; 202 moved to the next refusal (63 of them "a field that is not one of the pointer's
+integer arrays", a struct stored by value into an element).

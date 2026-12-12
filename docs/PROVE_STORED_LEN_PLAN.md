@@ -50,7 +50,7 @@ No new module, slot kind, table, field or dispatcher branch.
 
 ## Prototype (2026-12-11)
 
-`docs/probes/pointee/n2n3/n2proto.patch` on ebde8d5 (S1, S2, S3). Its S3 also tests `v.k == V_PTR`, `v.al >= 0`, `parent == PAR_LOCAL` and `is_const0(v.t)`; all four follow from F1(b) (the value is a call under casts) because a pointer call result is always its call node's allocation at offset 0 (`prove_call.c`, `r.al = ral`) and a pointer cast returns it unchanged. A build with the size test alone gave identical goldens and probes (round 2, `v_s3cut`); build that form; binary at WSL `~/g2r4/n2/cereal`; probes `n2t.c`, `vp.c` beside the patch, reviewers' under `~/g2r4/rv/storedlen_*`.
+`docs/probes/pointee/n2n3/n2proto.patch` on ebde8d5 (S1, S2, S3). Its S3 also tests `v.k == V_PTR`, `v.al >= 0`, `parent == PAR_LOCAL` and `is_const0(v.t)`; all four follow from F1(b) (the value is a call under casts) because a pointer call result is always its call node's allocation at offset 0 (`prove_call.c`, `r.al = ral`) and a pointer cast returns it unchanged. A build with the size test alone gave identical goldens and probes (round 2, `v_s3cut`); build that form; binary at WSL `~/g2r4/n2/cereal`; probes `n2t.c`, `vp.c` beside the patch, the reviewers' own probes were deleted 2026-12-11.
 
 - Proved: `local`, `direct`, `grow`, `lazy`, `viavoid`. Not proved: `over`, `viavoid_over`, `useV_over`, `two`, and `loopfill` without an invariant on the length (F4).
 - Round 1's 20 false proofs (`ge_long10`, `eq_long10v`, `prune`, `w1`, `wrap`, `cast5b`, `sp3`, `sp4`, `sp6`, `sp8`, `h3` to `h5`, ...) all read not proved. The cast hole is wider than `char`: the built binary proves `q[2]` from `$len((short *)q) >= 3` on `int *q`; the prototype does not.
