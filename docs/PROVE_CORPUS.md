@@ -189,3 +189,26 @@ symbol, none with a non-zero constant, none is a union member or bit-field. Beyo
 definitions and an offset carried in the value at most 54 (not prototyped); freed functions most often stop next at "a field that is
 not one of the pointer's integer arrays" (66: a struct stored by value, `vec_push`). Reports: session scratch only; the diffs,
 probes and tables are under `~/g2r4/rv/c2/{c2a,c2v,c2c,c2s,c2k}`.
+
+**"a field that is not one of the pointer's integer arrays" (g3 survey, 2026-12-12; read-only, prototypes in WSL scratch
+`~/g2r4/rv/e1/g3s`, recomputed in `g3v`; corpus `out/g1`)**: 100 definitions (99 names) are refused with it, 98 as the only
+reason. 96 are a struct stored by value (a whole-record `store` whose value is a `load` of a struct: no field node, so
+`scan_fields` makes no array and `farr_of` finds none): the value is a local struct in 63, `*q` or `q[i]` in 13, `p->member =
+*q` in 6, a call result or compound literal in 6; 46 of the records hold a pointer member. The other 4 are a floating-field load
+and a load of a pointer element. The same construct is refused under four other texts where an integer at offset 0 is read
+elsewhere ("a struct copy", "a struct or array by value", "a dereference or view of a struct allocation", an initialiser
+element: 58 first reasons).
+
+| Prototype (not built in the repo) | Delta: translated, reaching, fully proved, proved goals | Frees of the 100 | Goldens of 188 |
+|---|---|---|---|
+| P1 leaf-wise copy, integer-only records (276 lines, `g3s1.diff`) | +27, +27, +2, +134 | 23 | 181 (7 change by design) |
+| P2 = P1 plus a pointer member as a stale cell (350 lines) | +34, +34, +2, +138 | 29 | 180 |
+| P3 = P2 with the copied values fresh | identical to P2 | | |
+
+Nothing is lost in any of them, and no function translated at HEAD changes its goal list. The copy reads every source leaf before
+it writes any, so `a[i] = a[j]` is exact. The recomputation found one false proof in P1 and P2: the copy checked `volatile` and
+`_Atomic` on the target and on each leaf, not on the source lvalue (`*d = *v; *e = *v; d->x == e->x` proved); three lines fix it
+(`~/g2r4/g3v1`). After that, 179 probes and 6000 random programs checked against gcc gave no false proof. P3 equal to P2 says no
+corpus verdict rests on a copied value; only user postconditions do. Freed functions stop next at "a call with a pointer result"
+(19), a compound-literal or call-result source (8), and by-value parameters, which need an allocation for the value. Candidate
+for pointer members beyond the stale cell, not built: a cell holds which path allocation its pointer names, so a copy carries it.
