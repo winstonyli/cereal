@@ -1,5 +1,5 @@
 ---
-status: draft
+status: active
 ---
 
 # `--prove`: the address of an inline member is a pointer value (windows)
@@ -29,9 +29,9 @@ Columns: translated, reaching, fully proved, proved goals, goals.
 
 No function HEAD translates is lost, and no function's proved-goal count falls except `acc_kind` at T2: its two goals ("valid
 pointer for strcmp" on element 0 of a struct parameter, which is assumed) are no longer owed, so it leaves the reaching and
-fully-proved counts. About 1760 probe functions over four review rounds found two false proofs: the prototype's call check
-(W7) and a negative `int` index under `requires i < $len(p)`, compared unsigned, which `p[i]` proves at HEAD too (T3 parks
-it). Rejected cut: no value-only window for an array (3 functions HEAD translates are lost: `aset_written`, `aset_opt_args`,
+fully-proved counts. About 1760 probe functions over four review rounds found one false proof, the prototype's call check
+(W7). (A probe the reviewers flagged, `p[i]` proved under `requires i < $len(p)` for an `int i`, is true in C: a negative `i`
+converts to a value no object's length reaches, so the `requires` excludes it; checked 2026-12-12.) Rejected cut: no value-only window for an array (3 functions HEAD translates are lost: `aset_written`, `aset_opt_args`,
 `state_pick`).
 
 ## Rules
@@ -120,7 +120,7 @@ row, and the self-prove rows in `tests/run.sh` are updated where they move (`src
   arithmetic), "A callee with a contract given an interior address" to its contract-declared-after-the-call clause, and "Local
   objects beyond L1", "Array members `--prove` still refuses", "Struct fields `--prove` does not model", "A pointer field
   wrapped in a struct passed to a call" to what is left (an array member at a parent element other than 0, arrays of arrays,
-  `&p->m - p`, a member address in a callee's contract, a first-member upcast and the address of a pointer member stay); add a row for the negative index under `requires i < $len(p)`.
+  `&p->m - p`, a member address in a callee's contract, a first-member upcast and the address of a pointer member stay).
   `docs/PROVE_ADDR_PLAN.md`, `docs/PROVE_ARRAY_MEMBER_PLAN.md`: one line each naming this plan as what superseded their rule.
   The Rules section moves to `docs/PROVE_OBLIGATIONS_DESIGN.md` and the Measured section to `docs/PROVE_CORPUS.md`; this plan
   keeps links. `docs/ROADMAP.md`: the milestone. Mutation sample, each mutant failing a golden: `known_elem` without
