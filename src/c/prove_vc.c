@@ -133,7 +133,7 @@ static Val ev_slice(Ctx *x, St *s, uint32_t n)
             v[j] = bv(x, v[j]);
     if (x->al.data[v[0].al].rec || x->al.data[v[3].al].rec)
         return unsup(x, "a slice of a struct allocation");
-    if (x->al.data[v[0].al].win || x->al.data[v[3].al].win)
+    if ((x->al.data[v[0].al].win && x->al.data[v[0].al].win != WIN_ARR) || (x->al.data[v[3].al].win && x->al.data[v[3].al].win != WIN_ARR))
         return unsup(x, "a slice of the address of a member");
     FA = &x->fa.data[farr_of(x, v[0].al, 0)];
     FB = &x->fa.data[farr_of(x, v[3].al, 0)];
@@ -256,8 +256,8 @@ static Val ev_cmp(Ctx *x, int pun, Val a, Val b)
 }
 
 /* The pointer the field chain fld ends at a dereference of (d is that dereference, off the chain's byte offset): a V_PTR to an
- * allocation whose element type is d's.  The front half of a field access, shared with an interior address passed to a call. */
-Val field_base(Ctx *x, St *s, uint32_t fld, uint32_t *d, uint32_t *off)
+ * allocation whose element type is d's.  The front half of a field access. */
+static Val field_base(Ctx *x, St *s, uint32_t fld, uint32_t *d, uint32_t *off)
 {
     const char *why;
     Val p;
@@ -578,8 +578,6 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
     const TNode *t = nd(L, n);
     unsigned w;
     bool sg;
-    TypeId wrec = 0;
-    uint32_t wbytes = 0;
     switch (t->op) {
     case TO_CALL: return prove_call(x, s, n);
     case TO_COMMA:                  /* sequenced: the left operand's goals, calls and stores, then the right's value (a comma with control flow is lowered by tcfg) */
@@ -601,30 +599,36 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
                 return unsup(x, "the address of a pointer element");
             return p.k == V_PTR ? p : unsup(x, "the %s operation", opn[t->op]);
         }
-        if (a < 0 && nd(L, kid(L, n, 0))->op == TO_FIELD && (tkind(x->c, nd(L, kid(L, n, 0))->ty) == TY_ARRAY || win_shape(x, nd(L, kid(L, n, 0))->ty, &wrec, &wbytes))) {      /* a decayed array member: its child allocation; the address of a struct or integer member: its window */
+        if (a < 0 && nd(L, kid(L, n, 0))->op == TO_FIELD) {      /* a decayed array member: its array window (a value only at another element); else the window over the member's bytes (any type but a pointer) */
             uint32_t d, off;
             const char *why;
+            TypeId mty = type_canon(&x->c->tt, nd(L, kid(L, n, 0))->ty);
             int ch;
-            bool arr = tkind(x->c, nd(L, kid(L, n, 0))->ty) == TY_ARRAY;
             Val r;
+            if (is_ptr(x->c, mty))
+                return unsup(x, "the address of a pointer field");
             if (!field_chain(x, kid(L, n, 0), &d, &off, &why))
                 return unsup(x, "%s", why);
             p = chain_base(x, s, d);
             if (p.k != V_PTR)
                 return unsup(x, "a dereference of a non-pointer");
-            if (arr && !is_const0(x, p.t))
-                return unsup(x, "an array member of an indexed element");
-            if (!arr && !ptr_compatible(x, p.al, nd(L, d)->ty, NULL))
+            if (!ptr_compatible(x, p.al, nd(L, d)->ty, NULL))
                 return unsup(x, "an access of another element type");
-            ch = arr ? path_at(x, p.al, off) : win_find(x, p.al, off, wrec, wbytes);
-            if (ch < 0)
-                return unsup(x, "the addr operation (no member allocation)");
+            ch = tkind(x->c, mty) == TY_ARRAY ? win_find(x, p.al, off, mty, true) : -1;
+            if (ch >= 0 && !is_const0(x, p.t))      /* the array window is element 0's: at another element the address is a value only */
+                ch = -2;
+            if (ch < 0) {
+                int wi = win_find(x, p.al, off, mty, false);
+                if (wi < 0)
+                    return unsup(x, ch == -2 ? "an array member of an indexed element" : "the addr operation (no member allocation)");
+                ch = wi;
+            }
             if (!known_elem(x, p)) {          /* the address of an element's member: the element is owed where it is formed (a window carries the parent's index) */
                 if (x->inspec)
                     return unsup(x, "an array member of a pointer field in a spec");
                 check(x, s, nd(L, n)->loc, fmt_a(x, "valid pointer for %s", x->al.data[bnd(x, p.al)].name), op2(x, PS_BVULT, p.t, alen(x, s, p.al)));
             }
-            r = mkv(V_PTR, arr ? zero64(x) : p.t, 64, false);      /* a window carries its parent's element index */
+            r = mkv(V_PTR, x->al.data[ch].win == WIN_ARR ? zero64(x) : p.t, 64, false);      /* a member window carries its parent's element index, an array window its array index */
             r.al = ch;
             return r;
         }
@@ -748,14 +752,15 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
         i = bv(x, i);
         if (p.k != V_PTR)
             return unsup(x, "pointer arithmetic on a non-parameter");
-        if ((uint64_t)t->val != x->al.data[p.al].elem_bytes)
-            return unsup(x, "pointer arithmetic with another element size");
-        if (x->al.data[p.al].win == WIN_MEM) {      /* q + 1 is not the next element's member: only a step known to be 0 stays */
+        if (x->al.data[p.al].win && x->al.data[p.al].win != WIN_ARR) {      /* q + 1 is not the next element's member: only a step known to be 0 stays, and that is q itself */
             int64_t lo, hi;
             if (!ps_range(&x->ps, i.t, &lo, &hi) || lo != 0 || hi != 0)
                 return unsup(x, "pointer arithmetic on the address of a member");
+            return p;
         }
-        p.t =op2(x, PS_BVADD, p.t, ext64(x, i));
+        if ((uint64_t)t->val != x->al.data[p.al].elem_bytes)
+            return unsup(x, "pointer arithmetic with another element size");
+        p.t = op2(x, PS_BVADD, p.t, ext64(x, i));
         return p;
     }
     case TO_RESULT:
@@ -770,10 +775,10 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
             PsT len = alen(x, s, p.al), z = ps_bvc(&x->ps, 64, 0), r, rem;
             TypeId pt = pointee(x->c, nd(L, kid(L, n, 0))->ty);
             uint64_t e = x->al.data[p.al].elem_bytes, sz;
-            bool ok = true;
-            if (x->al.data[p.al].win == WIN_MEM)        /* the one member object: its pointer's index is its parent's element, not an offset in it */
+            bool ok = true, one = x->al.data[p.al].win && x->al.data[p.al].win != WIN_ARR;
+            if (one)        /* the one member object: its pointer's index is its parent's element, not an offset in it */
                 len = ps_bvc(&x->ps, 64, 1);
-            r = x->al.data[p.al].win == WIN_MEM || is_const0(x, p.t) ? len : ps_ite(&x->ps, andq(x, op2(x, PS_BVSLE, z, p.t), op2(x, PS_BVULE, p.t, len)), op2(x, PS_BVSUB, len, p.t), z);
+            r = one || is_const0(x, p.t) ? len : ps_ite(&x->ps, andq(x, op2(x, PS_BVSLE, z, p.t), op2(x, PS_BVULE, p.t, len)), op2(x, PS_BVSUB, len, p.t), z);
             /* The count is in the operand's static pointee size (void: bytes; docs/PROVE_STORED_LEN_PLAN.md, S2).  Where that is not the
              * allocation's element size e, it is (elements * e + rem) / size: rem, the object's bytes past its last whole element, is an
              * unknown under e, fresh at each mention (a goal must hold for every rem, a hypothesis admits the real one; one term per

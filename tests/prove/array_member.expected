@@ -30,7 +30,7 @@ addr_elem_oob: assuming pointer parameters are distinct allocations, struct-poin
   array_member.c:22:74  not proved (sat)       bounds read an array member
       with $len(x) = 18446744073709551615, i = 8
 addr_elem_oob: 0 proved, 1 not proved, 0 unsupported
-struct_elems: unsupported: an array member of an indexed element
+struct_elems: unsupported: an access through the address of a member the model does not hold
 self_ptr: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
   array_member.c:31:35  not proved (sat)       bounds read a
       with $len(a) = 64, $len(ch) = 18446744073709551615
@@ -57,20 +57,60 @@ two_params: 1 proved, 1 not proved, 0 unsupported
 lit_cmp: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
 lit_cmp: 0 proved, 0 not proved, 0 unsupported
 ptr_rel: unsupported: a pointer comparison
-flexible: unsupported: the addr operation (no member allocation)
+flexible: unsupported: pointer arithmetic on the address of a member
 ptr_elems: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
   array_member.c:67:57  proved                 bounds read an array member
   array_member.c:67:49  not proved (sat)       bounds read a pointer element
       with $len(p) = 18446744073709551615, $len(a pointer element) = 0, i = 0
 ptr_elems: 1 proved, 1 not proved, 0 unsupported
-indexed_elem: unsupported: an array member of an indexed element
+indexed_elem: unsupported: pointer arithmetic on the address of a member
 via_field: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
   array_member.c:69:56  not proved (sat)       valid pointer for t->nx
       with $len(t) = 18446744073709551615, $len(t->nx) = 0
   array_member.c:69:57  proved                 bounds read an array member
 via_field: 1 proved, 1 not proved, 0 unsupported
-cast_small: unsupported: the addr operation (no member allocation)
-cast_local: unsupported: the addr operation (no member allocation)
+cast_small: unsupported: an access of another element type
+cast_local: unsupported: an access of another element type
 cast_content: unsupported: a pointer that is not a parameter plus an index
 anon_union: unsupported: a member that shares its bytes with another member
+am_elem: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  array_member.c:101:1  proved                 ensures
+am_elem: 1 proved, 0 not proved, 0 unsupported
+am_elem_rev: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  array_member.c:109:1  proved                 ensures
+am_elem_rev: 1 proved, 0 not proved, 0 unsupported
+am_elem_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  array_member.c:118:1  not proved (sat)       ensures
+      with $len(x) = 18446744073692774398
+am_elem_bad: 0 proved, 1 not proved, 0 unsupported
+am_arrwin_int: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  array_member.c:126:1  proved                 ensures
+am_arrwin_int: 1 proved, 0 not proved, 0 unsupported
+am_inwin: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  array_member.c:135:1  proved                 ensures
+am_inwin: 1 proved, 0 not proved, 0 unsupported
+am_inwin_i: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  array_member.c:145:11  proved                 bounds write an array member
+  array_member.c:146:20  proved                 bounds read an array member
+  array_member.c:143:1  proved                 ensures
+am_inwin_i: 3 proved, 0 not proved, 0 unsupported
+am_inwin_oob: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  array_member.c:153:11  not proved (sat)       bounds write an array member
+      with $len(p) = 1, i = 4
+am_inwin_oob: 0 proved, 1 not proved, 0 unsupported
+am_inwin_other: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  array_member.c:160:1  proved                 ensures
+am_inwin_other: 1 proved, 0 not proved, 0 unsupported
+am_ptrs_loop: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  array_member.c:172:1  proved                 invariant holds on entry
+  array_member.c:173:25  proved                 bounds read an array member
+  array_member.c:172:1  proved                 invariant preserved
+am_ptrs_loop: 3 proved, 0 not proved, 0 unsupported
+am_ptrs_loop_deref: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  array_member.c:184:1  proved                 invariant holds on entry
+  array_member.c:185:22  proved                 bounds read an array member
+  array_member.c:185:14  not proved (sat)       bounds read a pointer element
+      with $len(p) = 1, $len(a pointer element) = 0, n = 3
+  array_member.c:184:1  proved                 invariant preserved
+am_ptrs_loop_deref: 3 proved, 1 not proved, 0 unsupported
 exit 1

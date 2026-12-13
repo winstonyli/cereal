@@ -51,7 +51,7 @@ static bool member_alone(Ctx *x, uint32_t fl)
     return !ok || !sz || leaves_over(x, type_record(tt, bty), 0, lo, lo + sz) == 1;
 }
 
-/* A field access `f1.f2...fn` ending at a DEREF or at a local object itself: that base node and the byte offset summed along the chain (through `(&E)->f`, which is `E.f`).  False, with the reason,
+/* A field access `f1.f2...fn` ending at a DEREF or at a local object itself: that base node and the byte offset summed along the chain.  False, with the reason,
  * for what the integer arrays of an allocation cannot hold: a bit-field, a volatile or atomic field (qual_why), a union, or a chain not
  * rooted at a dereference; or a member that shares its bytes with another. */
 bool field_chain(Ctx *x, uint32_t n, uint32_t *deref, uint32_t *off, const char **why)
@@ -78,8 +78,6 @@ bool field_chain(Ctx *x, uint32_t n, uint32_t *deref, uint32_t *off, const char 
         }
         o += (uint64_t)t->val;
         n = b;
-        if (nd(x->L, n)->op == TO_DEREF && nd(x->L, kid(x->L, n, 0))->op == TO_ADDR && nd(x->L, kid(x->L, kid(x->L, n, 0), 0))->op == TO_FIELD)
-            n = kid(x->L, kid(x->L, n, 0), 0);      /* `(&E)->f` is `E.f`: the chain goes on through the member whose address it takes (no cast lies between) */
     }
     if (nd(x->L, n)->op != TO_DEREF && obj_base(x, n) < 0) {
         *why = "a field of something but a dereferenced pointer parameter";
@@ -136,7 +134,7 @@ static uint64_t obj_shape(Ctx *x, TypeId ty, TypeId *elem, bool member)
 }
 
 /* Can the address of an inline member of type ty be a window: a complete non-union record, or an integer?  Its record (0 for an integer) and size. */
-bool win_shape(Ctx *x, TypeId ty, TypeId *rec, uint32_t *bytes)
+static bool win_shape(Ctx *x, TypeId ty, TypeId *rec, uint32_t *bytes)
 {
     TypeId et;
     bool ok;
@@ -359,36 +357,52 @@ static void resolve_ptrs(Ctx *x, const U32Vec *unbound, const U32Vec *pregs)
         }
 }
 
-/* The address-of node n of a member (the operand is a field chain): the allocation that address names, made once.  An array member decays to a
- * child allocation of its own (element 0 of the parent only); the address of a struct or integer member is a window over its bytes of the
- * home allocation, which owns no storage (its contents are the parent's integer arrays) and is indexed by the parent's element index.  True when it made one. */
+/* The address-of node n of a member of any type but a pointer (the operand is a field chain): the allocation that address names, made once.  The
+ * address is a window over the member's bytes of the home allocation, which owns no storage (its contents are the parent's integer arrays) and is
+ * indexed by the parent's element index.  A decayed array member the model holds also gets an array window (N elements indexed by the array index,
+ * element 0 of the parent only); a member of anything but an integer or a record the model holds (a union, a packed record, a float, a flexible
+ * array member) is a value only (win_opq).  True when it made one. */
 static bool make_addr(Ctx *x, uint32_t n)
 {
-    uint32_t fl = kid(x->L, n, 0), d2, off2, wb;
+    uint32_t fl = kid(x->L, n, 0), d2, off2, wb = 0;
     const char *why2;
-    TypeId et, wr;
-    uint64_t ne;
+    TypeId mty = nd(x->L, fl)->ty, cty = type_canon(&x->c->tt, mty), et, wr = 0;
+    uint64_t ne = 0;
     unsigned w;
-    bool sg;
+    bool sg, ok = false, mem = false, arr = tkind(x->c, mty) == TY_ARRAY;
     int par;
     size_t before = x->al.len;
-    if (!field_chain(x, fl, &d2, &off2, &why2) || (par = chain_alloc(x, d2)) < 0 || x->al.data[par].rec != rec_of(x, nd(x->L, d2)->ty) || !x->al.data[par].rec)
+    if (is_ptr(x->c, mty) || !field_chain(x, fl, &d2, &off2, &why2) || (par = chain_alloc(x, d2)) < 0 || x->al.data[par].rec != rec_of(x, nd(x->L, d2)->ty) || !x->al.data[par].rec)
         return false;
-    if (tkind(x->c, nd(x->L, fl)->ty) == TY_ARRAY) {
-        if (path_at(x, par, off2) < 0 && (ne = obj_shape(x, nd(x->L, fl)->ty, &et, true)) > 0) {
-            home(x, &par, &off2);
-            make_alloc(x, SYM_NONE, et, par, off2, ne, "an array member");
-        }
-    } else if (win_shape(x, nd(x->L, fl)->ty, &wr, &wb)) {
-        if (win_find(x, par, off2, wr, wb) < 0) {
+    if (arr && (ne = obj_shape(x, mty, &et, true)) > 0) {
+        if (win_find(x, par, off2, cty, true) < 0) {
             Alloc a;
             memset(&a, 0, sizeof a);
-            a.parent = par; a.poff = off2; a.nelem = 1; a.rec = wr; a.elem_bytes = wb; a.win = WIN_MEM;
-            snprintf(a.name, sizeof a.name, "a member window");
+            a.sym = SYM_NONE; a.parent = par; a.poff = off2; a.nelem = ne; a.mty = cty; a.win = WIN_ARR;
+            a.rec = rec_of(x, et);
+            a.elem_bytes = (uint32_t)type_size(&x->c->tt, et, &ok);
+            snprintf(a.name, sizeof a.name, "an array member");
+            x->assume |= a.rec ? 64 | 2 : 64;
             vec_push(&x->al, a);
-            if (!wr && int_ty(x, nd(x->L, fl)->ty, &w, &sg))        /* an integer member: the parent keeps its one integer array (scan_fields makes the same one for a field access) */
+            if (!a.rec && int_ty(x, et, &w, &sg))      /* an integer array: the parent's one integer array at its offset */
                 fa_ensure(x, par, off2, w, sg);
         }
+        if (at_zero(x, fl))
+            return x->al.len != before;     /* at another element it is a value only (below) */
+    } else {
+        mem = !arr && win_shape(x, mty, &wr, &wb);
+    }
+    wb = (uint32_t)type_size(&x->c->tt, mty, &ok);
+    if (!ok)
+        wb = 0;
+    if (win_find(x, par, off2, cty, false) < 0) {
+        Alloc a;
+        memset(&a, 0, sizeof a);
+        a.sym = SYM_NONE; a.parent = par; a.poff = off2; a.nelem = 1; a.rec = mem ? wr : 0; a.mty = cty; a.elem_bytes = wb; a.win = WIN_MEM;
+        snprintf(a.name, sizeof a.name, mem ? "a member window" : "an opaque member");
+        vec_push(&x->al, a);
+        if (mem && !wr && int_ty(x, mty, &w, &sg))        /* an integer member: the parent keeps its one integer array (scan_fields makes the same one for a field access) */
+            fa_ensure(x, par, off2, w, sg);
     }
     return x->al.len != before;
 }

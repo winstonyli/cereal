@@ -36,10 +36,12 @@ enum { SK_INT, SK_REG, SK_PTR, SK_PREG, SK_CELL, SK_LEN };
 typedef struct Slot { uint32_t sym; uint8_t w, kind; bool sgn, param; int al; uint32_t off; } Slot;
 /* An allocation: what a pointer parameter points to, with its length in elements ($len of a pointer of another pointee size scales it: prove_vc.c, TO_LEN).  Its contents are one or more FArr: an integer array per
  * integer field (one, at offset 0, for an integer pointer). */
-typedef struct Alloc { uint32_t sym; uint32_t elem_bytes; TypeId rec; PsT len0; uint64_t nelem; int parent; uint32_t poff; uint8_t win; char name[48]; } Alloc;   /* rec: the canonical record type of a struct pointer, else 0; nelem: the constant length of a local object (> 0), else 0 (len0 is a free variable); len0: the length at entry, read only through alen; parent: PAR_PARAM for a parameter, PAR_LOCAL for the object a call returns (keyed by its call node in poff, no sym), PAR_OBJ for a local struct or array (sym) or a string literal (node in poff), else the allocation whose pointer field at byte offset poff this is (for a window, the allocation whose inline member at poff it is); win: WIN_MEM for a window; name: for a witness */
+typedef struct Alloc { uint32_t sym; uint32_t elem_bytes; TypeId rec, mty; PsT len0; uint64_t nelem; int parent; uint32_t poff; uint8_t win; char name[48]; } Alloc;   /* rec: the canonical record type of a struct pointer, else 0; nelem: the constant length of a local object (> 0), else 0 (len0 is a free variable); len0: the length at entry, read only through alen; parent: PAR_PARAM for a parameter, PAR_LOCAL for the object a call returns (keyed by its call node in poff, no sym), PAR_OBJ for a local struct or array (sym) or a string literal (node in poff), else the allocation whose pointer field at byte offset poff this is (for a window, the allocation whose inline member at poff it is); mty: for a window, the member's canonical type; win: WIN_MEM or WIN_ARR for a window; name: for a witness */
 enum { PAR_PARAM = -1, PAR_LOCAL = -2, PAR_OBJ = -3 };
-/* Alloc.win: a window owns no storage (WIN_MEM: the address of one inline member, indexed by its parent's element index; its contents are the home allocation's integer arrays and path allocations). */
-enum { WIN_NONE, WIN_MEM };
+/* Alloc.win: a window owns no storage; its contents are the home allocation's integer arrays and path allocations.  WIN_MEM: the address of one inline member,
+ * indexed by its parent's element index (one of an integer or a record the model holds, else a value only: win_opq).  WIN_ARR: a decayed array member of the
+ * parent's element 0, nelem elements indexed by the array index. */
+enum { WIN_NONE, WIN_MEM, WIN_ARR };
 /* A pointer local bound once to an allocation (an alias of a parameter, a path, a call's result or another alias): it holds that allocation at offset 0 and has no state. */
 typedef struct LBind { uint32_t sym; int al; } LBind;
 /* One integer array of an allocation: the field at byte offset off of each element (its width and sign), the state a store changes. */
@@ -153,8 +155,8 @@ int path_find(Ctx *x, int parent, uint32_t poff);
 int path_at(Ctx *x, int parent, uint32_t poff);   /* home, then path_find */
 void home(Ctx *x, int *al, uint32_t *off);
 int bnd(Ctx *x, int al);   /* the allocation whose length bounds an index into al (al, past member windows) */
-int win_find(Ctx *x, int parent, uint32_t poff, TypeId rec, uint32_t bytes);
-bool win_shape(Ctx *x, TypeId ty, TypeId *rec, uint32_t *bytes);
+int win_find(Ctx *x, int parent, uint32_t poff, TypeId mty, bool arr);
+bool win_opq(Ctx *x, int al);   /* a value-only window: the address of a member the model holds neither as a record nor as an integer */
 int cell_find(Ctx *x, int al, uint32_t off);
 int len_slot(Ctx *x, int al);
 PsT alen(Ctx *x, const struct St *s, int al);
@@ -183,7 +185,6 @@ void check(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g);   /* a goal owe
 void check_at(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g, bool opord);   /* check; opord: g orders the operands' accesses */
 bool in_object(Ctx *x, Val p);
 bool known_elem(Ctx *x, Val p);
-Val field_base(Ctx *x, St *s, uint32_t fld, uint32_t *d, uint32_t *off);
 Val prove_call(Ctx *x, St *s, uint32_t n);   /* prove_call.c */
 bool call_noret(Ctx *x, const TNode *t);   /* prove_call.c */
 enum { EF_CALL = 1, EF_STORE = 2, EF_MEM = 4 };

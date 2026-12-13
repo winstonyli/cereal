@@ -1,5 +1,5 @@
-/* `(&E)->f` is `E.f`: a dereference of the address of a member reads the member itself, so it shares the member's array, path
- * allocation and bounds goal with the direct access (docs/PROVE_CORPUS.md, "Member-address options measured"). */
+/* `(&E)->f` reads through the window of E's member, so it shares the member's array and path allocation with the direct access; the element
+ * is owed where the address is formed (docs/PROVE_WINDOW_PLAN.md; docs/PROVE_CORPUS.md, "Member-address options measured"). */
 struct V { int len; int cap; int *data; };
 struct O { int id; struct V v; };
 
@@ -31,7 +31,7 @@ int other(struct O *p)
     return p->v.len;
 }
 
-/* not proved: the element's bounds goal is still owed */
+/* not proved: the element is owed where the address is formed */
 int idx(struct O *p, int i)
 {
     return (&p[i].v)->len;

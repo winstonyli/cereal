@@ -3,12 +3,15 @@ returned: 0 proved, 0 not proved, 0 unsupported
 compared: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
 compared: 0 proved, 0 not proved, 0 unsupported
 stored: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
-  addr_refuse.c:11:54  proved                 valid pointer for use_m
+  addr_refuse.c:12:54  proved                 valid pointer for use_m
 stored: 1 proved, 0 not proved, 0 unsupported
 as_int: unsupported: a comparison or pointer used as a value
 negated: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
 negated: 0 proved, 0 not proved, 0 unsupported
 nested: unsupported: a pointer assigned a non-pointer (NULL or an integer)
 pointer_field: unsupported: the address of a pointer field
-to_contract: unsupported: an interior address given to a callee with a contract
+to_contract: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  addr_refuse.c:17:45  proved                 valid pointer for has_contract
+  addr_refuse.c:17:45  proved                 requires of has_contract
+to_contract: 2 proved, 0 not proved, 0 unsupported
 exit 1

@@ -1,5 +1,6 @@
-/* An interior address as a direct call argument (`&p->m`, `&p[i].m`, `&local.f`, a decayed array field) is opaque to a contract-free callee:
- * the callee may write through it (every field array is havoced), and the call owes b1 on the base pointer as if it were passed. */
+/* An interior address as a call argument (`&p->m`, `&p[i].m`, `&local.f`, a decayed array field) is an ordinary pointer argument, a window on the
+ * member (docs/PROVE_WINDOW_PLAN.md): a contract-free callee may write through it (every field array is havoced), and the call owes b1 on the
+ * parent's element for a record pointee (an integer array member owes nothing). */
 struct M { int a; int b; };
 struct E { struct M m; int w[4]; struct E *nx; };
 void use(int *q);

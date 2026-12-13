@@ -1,97 +1,137 @@
 a_bound: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
-  addr_window.c:29:1  proved                 ensures
+  addr_window.c:44:1  proved                 ensures
 a_bound: 1 proved, 0 not proved, 0 unsupported
 a_rev: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
-  addr_window.c:38:1  proved                 ensures
+  addr_window.c:53:1  proved                 ensures
 a_rev: 1 proved, 0 not proved, 0 unsupported
 a_int: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
-  addr_window.c:47:1  proved                 ensures
+  addr_window.c:62:1  proved                 ensures
 a_int: 1 proved, 0 not proved, 0 unsupported
 a_nest: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
-  addr_window.c:56:1  proved                 ensures
+  addr_window.c:71:1  proved                 ensures
 a_nest: 1 proved, 0 not proved, 0 unsupported
 a_nest_ptr: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
-  addr_window.c:68:19  proved                 valid pointer for p
-  addr_window.c:69:19  proved                 valid pointer for p
-  addr_window.c:70:8  proved                 bounds write p
-  addr_window.c:71:13  proved                 bounds read p
-  addr_window.c:67:1  proved                 ensures
+  addr_window.c:83:19  proved                 valid pointer for p
+  addr_window.c:84:19  proved                 valid pointer for p
+  addr_window.c:85:8  proved                 bounds write p
+  addr_window.c:86:13  proved                 bounds read p
+  addr_window.c:82:1  proved                 ensures
 a_nest_ptr: 5 proved, 0 not proved, 0 unsupported
 a_local: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
-  addr_window.c:77:1  proved                 ensures
+  addr_window.c:92:1  proved                 ensures
 a_local: 1 proved, 0 not proved, 0 unsupported
 a_two: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
-  addr_window.c:87:1  proved                 ensures
+  addr_window.c:102:1  proved                 ensures
 a_two: 1 proved, 0 not proved, 0 unsupported
 b_read: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
-  addr_window.c:99:18  not proved (sat)       bounds read p+8
+  addr_window.c:114:18  not proved (sat)       bounds read p+8
       with $len(p) = 18446744073692774398, $len(p+8) = 0
 b_read: 0 proved, 1 not proved, 0 unsupported
 c_repoint: unsupported: a pointer read after the function may have re-pointed it
 c_repoint_rev: unsupported: a pointer read after the function may have re-pointed it
 d_agree: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
-  addr_window.c:125:19  proved                 valid pointer for p
-  addr_window.c:126:8  proved                 bounds write p
-  addr_window.c:127:13  proved                 bounds read p
-  addr_window.c:124:1  proved                 ensures
+  addr_window.c:140:19  proved                 valid pointer for p
+  addr_window.c:141:8  proved                 bounds write p
+  addr_window.c:142:13  proved                 bounds read p
+  addr_window.c:139:1  proved                 ensures
 d_agree: 4 proved, 0 not proved, 0 unsupported
 d_other: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
-  addr_window.c:135:19  proved                 valid pointer for p
-  addr_window.c:136:8  proved                 bounds write p
-  addr_window.c:137:13  proved                 bounds read p
-  addr_window.c:134:1  not proved (sat)       ensures
+  addr_window.c:150:19  proved                 valid pointer for p
+  addr_window.c:151:8  proved                 bounds write p
+  addr_window.c:152:13  proved                 bounds read p
+  addr_window.c:149:1  not proved (sat)       ensures
       with $len(p) = 4611686018427387907, i = 2, j = 0
 d_other: 3 proved, 1 not proved, 0 unsupported
 d_unb: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
-  addr_window.c:143:19  not proved (sat)       valid pointer for p
+  addr_window.c:158:19  not proved (sat)       valid pointer for p
       with $len(p) = 4294967295, i = 4294967295
-  addr_window.c:144:8  proved                 bounds write p
-  addr_window.c:145:15  proved                 bounds read p
+  addr_window.c:159:8  proved                 bounds write p
+  addr_window.c:160:15  proved                 bounds read p
 d_unb: 2 proved, 1 not proved, 0 unsupported
 d_plus1: unsupported: pointer arithmetic on the address of a member
 d_idx1: unsupported: pointer arithmetic on the address of a member
 d_slice: unsupported: a slice of the address of a member
 d_len1: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
-  addr_window.c:181:19  proved                 valid pointer for p
-  addr_window.c:182:9  proved                 valid pointer for req1
-  addr_window.c:182:9  proved                 requires of req1
+  addr_window.c:196:19  proved                 valid pointer for p
+  addr_window.c:197:9  proved                 valid pointer for req1
+  addr_window.c:197:9  proved                 requires of req1
 d_len1: 3 proved, 0 not proved, 0 unsupported
 d_len2: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
-  addr_window.c:189:19  proved                 valid pointer for p
-  addr_window.c:190:9  proved                 valid pointer for req2
-  addr_window.c:190:9  not proved (sat)       requires of req2
+  addr_window.c:204:19  proved                 valid pointer for p
+  addr_window.c:205:9  proved                 valid pointer for req2
+  addr_window.c:205:9  not proved (sat)       requires of req2
       with $len(p) = 18446744071562067967, i = 2147483646
 d_len2: 2 proved, 1 not proved, 0 unsupported
 e_loop: unsupported: a pointer local whose initializer is not its allocation; a pointer local or register read in a loop before its reassignment, over an allocation a loop makes anew
 e_unseq: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
-  addr_window.c:212:23  not proved (sat)       unsequenced access
+  addr_window.c:227:23  not proved (sat)       unsequenced access
       with $len(p) = 18446744073692774398
 e_unseq: 0 proved, 1 not proved, 0 unsupported
 e_noret: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
-  addr_window.c:219:1  proved                 ensures
+  addr_window.c:234:1  proved                 ensures
 e_noret: 1 proved, 0 not proved, 0 unsupported
 e_noret_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
-  addr_window.c:233:1  not proved (sat)       ensures
+  addr_window.c:248:1  not proved (sat)       ensures
       with $len(p) = 2, c = 0
 e_noret_bad: 0 proved, 1 not proved, 0 unsupported
 e_unk: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
-  addr_window.c:246:19  not proved (sat)       valid pointer for pp->e
+  addr_window.c:261:19  not proved (sat)       valid pointer for pp->e
       with $len(pp) = 18446744073692774398, $len(pp->e) = 0
-  addr_window.c:247:15  proved                 bounds read pp->e
+  addr_window.c:262:15  proved                 bounds read pp->e
 e_unk: 1 proved, 1 not proved, 0 unsupported
 e_unk_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
-  addr_window.c:254:19  proved                 valid pointer for pp->e
-  addr_window.c:255:15  proved                 bounds read pp->e
+  addr_window.c:269:19  proved                 valid pointer for pp->e
+  addr_window.c:270:15  proved                 bounds read pp->e
 e_unk_ok: 2 proved, 0 not proved, 0 unsupported
 f_home: unsupported: a pointer argument beside a pointer field of it
 f_nested: unsupported: a pointer argument beside a pointer field of it
 f_ptr: unsupported: a pointer argument beside a pointer field of it
 f_same: unsupported: aliased pointer arguments
 f_disj: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
-  addr_window.c:299:8  proved                 valid pointer for two
-  addr_window.c:299:8  proved                 requires of two
+  addr_window.c:314:8  proved                 valid pointer for two
+  addr_window.c:314:8  proved                 requires of two
 f_disj: 2 proved, 0 not proved, 0 unsupported
 f_disj_int: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
-  addr_window.c:308:9  proved                 requires of twoI
-f_disj_int: 1 proved, 0 not proved, 0 unsupported
+  addr_window.c:323:9  proved                 valid pointer for twoI
+  addr_window.c:323:9  proved                 requires of twoI
+f_disj_int: 2 proved, 0 not proved, 0 unsupported
+g_union_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  addr_window.c:332:10  proved                 valid pointer for unreq
+  addr_window.c:332:10  proved                 requires of unreq
+g_union_ok: 2 proved, 0 not proved, 0 unsupported
+g_float_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  addr_window.c:339:11  proved                 valid pointer for fltreq
+  addr_window.c:339:11  proved                 requires of fltreq
+g_float_ok: 2 proved, 0 not proved, 0 unsupported
+g_float_local: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  addr_window.c:347:11  proved                 valid pointer for fltreq
+  addr_window.c:347:11  proved                 requires of fltreq
+g_float_local: 2 proved, 0 not proved, 0 unsupported
+g_union_void: unsupported: an argument of another element type
+g_float_void: unsupported: an argument of another element type
+g_float_read: unsupported: an access through the address of a member the model does not hold
+g_union_read: unsupported: a union member
+g_union_write: unsupported: a union member
+g_packed_copy: unsupported: an access through the address of a member the model does not hold
+h_home: unsupported: a pointer argument beside a pointer field of it
+h_nested: unsupported: a pointer argument beside a pointer field of it
+h_ptr: unsupported: a pointer argument beside a pointer field of it
+h_same: unsupported: aliased pointer arguments
+h_disj: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  addr_window.c:434:8  proved                 valid pointer for two
+  addr_window.c:434:8  proved                 requires of two
+h_disj: 2 proved, 0 not proved, 0 unsupported
+h_disj_int: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  addr_window.c:440:9  proved                 valid pointer for twoI
+  addr_window.c:440:9  proved                 requires of twoI
+h_disj_int: 2 proved, 0 not proved, 0 unsupported
+h_idx: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  addr_window.c:446:7  not proved (sat)       valid pointer for gM
+      with $len(p) = 18446744073709551615, j = 4
+  addr_window.c:446:7  proved                 requires of gM
+h_idx: 1 proved, 1 not proved, 0 unsupported
+h_idx_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  addr_window.c:453:7  proved                 valid pointer for gM
+  addr_window.c:453:7  proved                 requires of gM
+h_idx_ok: 2 proved, 0 not proved, 0 unsupported
 exit 1

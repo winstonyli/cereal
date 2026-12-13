@@ -8,6 +8,13 @@ struct R2 { struct M m; struct M m2; };
 struct Q { int *ptr; int x; };
 struct RQ { int k; struct Q q; struct Q q2; };
 struct PP { struct N *e; };
+union U2 { int i; int *p; };
+struct HU { int k; union U2 u; int z; };
+struct FL { float f; double d; };
+struct HF { int k; struct FL f; };
+struct PK { char c; int i; } __attribute__((packed));
+struct WPK { int k; struct PK pk; struct PK pk2; };
+struct RECS { int n; struct M recs[4]; };
 struct N *mk(void);
 void die(void) __attribute__((noreturn));
 #pragma cereal requires $len(v) == 1
@@ -22,6 +29,14 @@ void twoQ(struct Q *a, int *b);
 void twoI(int *a, int *b);
 #pragma cereal requires $len(a) == 1 && $len(b) == 1
 void twoNM(struct N *a, struct M *b);
+#pragma cereal requires $len(u) >= 1
+void unreq(union U2 *u);
+#pragma cereal requires $len(d) >= 1
+void fltreq(double *d);
+#pragma cereal requires $len(a) == 1
+void one(void *a);
+#pragma cereal requires $len(v) >= 1
+void gM(struct M *v);
 
 /* (a) proved: a store through the window is read through the parent */
 int a_bound(struct N *p)
@@ -306,4 +321,134 @@ void f_disj_int(struct M *p)
     int *a = &p->a;
     int *b = &p->b;
     twoI(a, b);
+}
+
+/* (g) a member the model holds neither as a record nor as an integer (a union, a float) is a window with a value and no contents: it is given to a
+ * callee that takes its type and compared, and any access through it is refused (the home may hold a leaf at that offset) */
+/* proved: a union member's address given to a callee that takes the union */
+void g_union_ok(struct HU *p)
+{
+#pragma cereal requires $len(p) >= 1
+    unreq(&p->u);
+}
+
+/* proved: a float member's address given to a callee that takes a double */
+void g_float_ok(struct HF *p)
+{
+#pragma cereal requires $len(p) >= 1
+    fltreq(&p->f.d);
+}
+
+/* proved: the same through a bound local */
+void g_float_local(struct HF *p)
+{
+#pragma cereal requires $len(p) >= 1
+    double *d = &p->f.d;
+    fltreq(d);
+}
+
+/* refused: a callee that takes void * is no match for the member's type */
+void g_union_void(struct HU *p)
+{
+#pragma cereal requires $len(p) >= 1
+    one(&p->u);
+}
+
+/* refused: the same for a float member */
+void g_float_void(struct HF *p)
+{
+#pragma cereal requires $len(p) >= 1
+    one(&p->f.d);
+}
+
+/* refused: a read through a value-only window */
+double g_float_read(struct HF *p)
+{
+#pragma cereal requires $len(p) >= 1
+    double *d = &p->f.d;
+    return *d;
+}
+
+/* refused: a read and a write through a union member's window */
+int g_union_read(struct HU *p)
+{
+#pragma cereal requires $len(p) >= 1
+    union U2 *u = &p->u;
+    return u->i;
+}
+
+int g_union_write(struct HU *p)
+{
+#pragma cereal requires $len(p) >= 1
+    union U2 *u = &p->u;
+    u->i = 3;
+    return p->k;
+}
+
+/* refused: `*q = *s` copies packed members whose leaves the function also reads and writes directly */
+int g_packed_copy(struct WPK *p)
+{
+#pragma cereal requires $len(p) >= 1
+#pragma cereal ensures return == 1
+    struct PK *q = &p->pk;
+    struct PK *s = &p->pk2;
+    p->pk.i = 1;
+    p->pk2.i = 2;
+    *q = *s;
+    return p->pk.i;
+}
+
+/* (h) the (f) pairs written in the argument, a member address being an ordinary pointer argument */
+/* refused: a window and its home */
+void h_home(struct N *p)
+{
+#pragma cereal requires $len(p) >= 1
+    twoNM(p, &p->m);
+}
+
+/* refused: a window and a window inside it */
+void h_nested(struct NN *p)
+{
+#pragma cereal requires $len(p) >= 1
+    twoNM(&p->n, &p->n.m);
+}
+
+/* refused: a window beside a pointer field under it */
+void h_ptr(struct RQ *p)
+{
+#pragma cereal requires $len(p) >= 1 && $len(p->q.ptr) >= 1
+    twoQ(&p->q, p->q.ptr);
+}
+
+/* refused: two windows over one member */
+void h_same(struct M *p)
+{
+#pragma cereal requires $len(p) >= 1
+    twoI(&p->a, &p->a);
+}
+
+/* proved: two disjoint members */
+void h_disj(struct R2 *p)
+{
+#pragma cereal requires $len(p) >= 1
+    two(&p->m, &p->m2);
+}
+
+void h_disj_int(struct M *p)
+{
+#pragma cereal requires $len(p) >= 1
+    twoI(&p->a, &p->b);
+}
+
+/* not proved: the callee wants one struct at the pointer's index, which an unbounded j does not reach */
+void h_idx(struct RECS *p, unsigned j)
+{
+    gM(p->recs + j);
+}
+
+/* proved: with j below the array's length */
+void h_idx_ok(struct RECS *p, unsigned j)
+{
+#pragma cereal requires $len(p) >= 1 && j < 4
+    gM(p->recs + j);
 }

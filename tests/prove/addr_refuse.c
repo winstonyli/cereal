@@ -1,4 +1,5 @@
-/* An interior address anywhere but a direct call argument keeps "the addr operation"; two refusals are specific to the call. */
+/* The address of a member is a window wherever it appears, a call argument included; what stays refused is the address of a pointer field and a
+ * pointer used as an integer or as a `?:` arm beside a null. */
 struct M { int a; };
 struct E { struct M m; struct E *next; };
 void use_m(struct M *q);

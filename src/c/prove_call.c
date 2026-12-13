@@ -39,17 +39,6 @@ static TypeId rec_of(Ctx *x, TypeId ty)
     return type_is_record(&x->c->tt, ty) ? type_record(&x->c->tt, ty)->ty : 0;
 }
 
-/* Is call argument arg, after pointer casts, the address of a field (`&p->m`, `&p[i].m`, a decayed array field)?  fld is that field. */
-static bool opaque_arg(Ctx *x, uint32_t arg, uint32_t *fld)
-{
-    while (nd(x->L, arg)->op == TO_CAST && is_ptr(x->c, nd(x->L, arg)->ty) && is_ptr(x->c, nd(x->L, kid(x->L, arg, 0))->ty))
-        arg = kid(x->L, arg, 0);
-    if (nd(x->L, arg)->op != TO_ADDR || nd(x->L, kid(x->L, arg, 0))->op != TO_FIELD)
-        return false;
-    *fld = kid(x->L, arg, 0);
-    return true;
-}
-
 /* An ensures conjunct over the arguments alone that they violate makes the path after the call vacuous (a later read proves silently), so it is owed like a requires; a top-level && is split so a conjunct beside a `return` one is still owed. */
 static void ens_goals(Ctx *x, St *s, SrcLoc loc, const char *name, const Contract *k, uint32_t n, const Val *a)
 {
@@ -94,11 +83,10 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
     const TNode *t = nd(x->L, n);
     const Contract *k;
     uint32_t na = t->nkids, j;
-    Val *a, *bp, r;
-    TypeId *orec;
+    Val *a, r;
     PsT *keep;
     uint32_t *lo, *hi, a0 = ACCN(x);
-    bool vd, usable, noret, sg = false, opaque = false;
+    bool vd, usable, noret, sg = false;
     int ral;
     unsigned w = 0;
     size_t i;
@@ -119,29 +107,14 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
     if (returns_twice(name))
         return unsup(x, "a call of a function that returns twice (%s)", name);
     a = xa(x, (na ? na : 1) * sizeof *a);
-    bp = xa(x, (na ? na : 1) * sizeof *bp);
-    orec = xa(x, (na ? na : 1) * sizeof *orec);
     lo = xa(x, (na ? na : 1) * sizeof *lo);
     hi = xa(x, (na ? na : 1) * sizeof *hi);
     for (j = 0; j < na; j++) {
-        uint32_t fld, d, off;
         lo[j] = ACCN(x);
-        if (opaque_arg(x, kid(x->L, n, j), &fld)) {       /* an interior address: only its base pointer is a value (b1 below) */
-            if (is_ptr(x->c, nd(x->L, fld)->ty))
-                return unsup(x, "the address of a pointer field");
-            bp[j] = field_base(x, s, fld, &d, &off);
-            hi[j] = ACCN(x);
-            orec[j] = rec_of(x, nd(x->L, fld)->ty);
-            a[j] = mkv(V_VOID, 0, 0, false);
-            opaque = true;
-            continue;
-        }
         a[j] = ev(x, s, kid(x->L, n, j));
         hi[j] = ACCN(x);
         if (a[j].k != V_PTR)
             a[j] = bv(x, a[j]);
-        bp[j] = a[j];
-        orec[j] = a[j].k == V_PTR ? x->al.data[a[j].al].rec : 0;
     }
     seq_check(x, s, t->loc, lo, hi, na, -1);       /* the arguments are unsequenced, and all before the body (6.5.2.2p10) */
     seq_settle(x, a0);
@@ -150,8 +123,6 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
     if (k && (k->unlowerable || k->call_unusable))
         return unsup(x, "a call of a function whose contract does not lower");
     usable = k && (k->req.len || k->ens.len);
-    if (usable && opaque)
-        return unsup(x, "an interior address given to a callee with a contract");
     x->assume |= 4 | 16;
     if (!k)
         x->assume |= 32;
@@ -163,7 +134,7 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
             if (a[j].k != V_PTR)
                 continue;
             for (i = 0; i < j; i++)
-                if (a[i].k == V_PTR && a[i].al == a[j].al)
+                if (a[i].k == V_PTR && a[i].al == a[j].al)      /* the same allocation, a window and its home, or two windows over common bytes */
                     return unsup(x, "aliased pointer arguments");
             for (i = 0; i < na; i++)
                 if (i != j && a[i].k == V_PTR && path_under(x, a[j].al, a[i].al))
@@ -173,18 +144,22 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
         }
     }
     for (j = 0; j < na; j++) {                  /* b1: a struct-pointer parameter points to at least one element; the callee's own proof assumes it */
-        if (bp[j].k == V_PTR) {             /* a struct (or array) pointee must be the object's own: the callee assumes one such element (a pointee array: its whole length) */
+        if (a[j].k == V_PTR) {             /* a struct (or array) pointee must be the object's own: the callee assumes one such element (a pointee array: its whole length) */
             TypeId pt = pointee(x->c, nd(x->L, kid(x->L, n, j))->ty);
-            if (tkind(x->c, pt) == TY_ARRAY || (rec_of(x, pt) != 0 && rec_of(x, pt) != orec[j]))
+            const Alloc *al = &x->al.data[a[j].al];
+            if (tkind(x->c, pt) == TY_ARRAY || (rec_of(x, pt) != 0 && rec_of(x, pt) != (al->win ? rec_of(x, al->mty) : al->rec)))
                 return unsup(x, "an argument of another struct type");
         }
-        if (bp[j].k == V_BV && is_ptr(x->c, nd(x->L, kid(x->L, n, j))->ty)) {      /* a NULL: the callee assumes one element of a struct or array pointee */
+        if (a[j].k == V_BV && is_ptr(x->c, nd(x->L, kid(x->L, n, j))->ty)) {      /* a NULL: the callee assumes one element of a struct or array pointee */
             TypeId pt = pointee(x->c, nd(x->L, kid(x->L, n, j))->ty);
             if (tkind(x->c, pt) == TY_ARRAY || rec_of(x, pt) != 0)
                 return unsup(x, "a NULL given to a struct pointer");
         }
-        if (bp[j].k == V_PTR && x->al.data[bp[j].al].rec && !in_object(x, bp[j]))
-            check(x, s, t->loc, fmt_a(x, "valid pointer for %s", name), op2(x, PS_BVULT, bp[j].t, alen(x, s, bp[j].al)));
+        if (a[j].k == V_PTR && (x->al.data[a[j].al].rec || (x->al.data[a[j].al].win && x->al.data[a[j].al].win != WIN_ARR))) {      /* a window: the callee assumes the member object, so the parent element is owed (b1) */
+            Val e = a[j];
+            if (!in_object(x, e))
+                check(x, s, t->loc, fmt_a(x, "valid pointer for %s", name), op2(x, PS_BVULT, e.t, alen(x, s, e.al)));
+        }
     }
     keep = xa(x, (x->sl.len + x->fa.len + 1) * sizeof *keep);
     seq_live(x, n);

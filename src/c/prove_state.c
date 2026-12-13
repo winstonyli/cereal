@@ -101,6 +101,8 @@ bool ptr_compatible(Ctx *x, int al, TypeId ty, bool *sgn)
     unsigned w;
     bool sg;
     const Alloc *a = &x->al.data[al];
+    if (win_opq(x, al))                  /* a pointer value of the member's own type, nothing to read */
+        return type_canon(&x->c->tt, ty) == a->mty;
     if (type_is_record(&x->c->tt, ty))      /* a struct access matches a struct allocation of the same record */
         return a->rec && a->rec == type_record(&x->c->tt, ty)->ty;
     if (a->rec)
@@ -125,6 +127,8 @@ void home(Ctx *x, int *al, uint32_t *off)
 int farr_of(Ctx *x, int al, uint32_t off)
 {
     size_t i;
+    if (al >= 0 && win_opq(x, al))
+        unsup(x, "an access through the address of a member the model does not hold");
     home(x, &al, &off);
     for (i = 0; i < x->fa.len; i++)
         if (x->fa.data[i].al == al && x->fa.data[i].off == off)
@@ -279,13 +283,13 @@ int path_at(Ctx *x, int parent, uint32_t poff)
     return path_find(x, parent, poff);
 }
 
-/* The window over the inline member of the given record type (0: an integer, of the given bytes) at byte offset poff of allocation parent; -1 when there is none. */
-int win_find(Ctx *x, int parent, uint32_t poff, TypeId rec, uint32_t bytes)
+/* The window (an array member's with arr, else a member's) over the member of type mty at byte offset poff of the element of allocation parent; -1 when there is none. */
+int win_find(Ctx *x, int parent, uint32_t poff, TypeId mty, bool arr)
 {
     size_t i;
     for (i = 0; i < x->al.len; i++) {
         const Alloc *a = &x->al.data[i];
-        if (a->win && a->parent == parent && a->poff == poff && a->rec == rec && a->elem_bytes == bytes)
+        if (a->win && (a->win == WIN_ARR) == arr && a->parent == parent && a->poff == poff && a->mty == mty)
             return (int)i;
     }
     return -1;
@@ -343,7 +347,7 @@ bool path_under(Ctx *x, int al, int anc)
         uint32_t wlo = 0, whi;
         int wh = anc;
         home(x, &wh, &wlo);
-        whi = w->elem_bytes ? wlo + w->elem_bytes : UINT32_MAX;
+        whi = w->elem_bytes ? wlo + w->elem_bytes * (w->win == WIN_ARR ? (uint32_t)w->nelem : 1) : UINT32_MAX;
         for (a = al; a >= 0; a = x->al.data[a].parent) {
             const Alloc *c = &x->al.data[a];
             int ch = a;
@@ -371,10 +375,13 @@ bool path_under(Ctx *x, int al, int anc)
 bool ptr_elems(Ctx *x, int al)
 {
     size_t i;
-    if (x->al.data[al].rec || x->al.data[al].win)
+    int h = al;
+    uint32_t o = 0;
+    if (x->al.data[al].rec || x->al.data[al].win == WIN_MEM)
         return false;
+    home(x, &h, &o);        /* an array window's integer array is its home's, at its offset */
     for (i = 0; i < x->fa.len; i++)
-        if (x->fa.data[i].al == al)
+        if (x->fa.data[i].al == h && x->fa.data[i].off == o)
             return false;
     return true;
 }
@@ -424,19 +431,14 @@ int ptr_root(Ctx *x, uint32_t n)
     switch (t->op) {
     case TO_PTRADD: case TO_CAST: case TO_DEREF: return ptr_root(x, kid(x->L, n, 0));
     case TO_ADDR:
-        if (nd(x->L, kid(x->L, n, 0))->op == TO_FIELD) {      /* a decayed array member: its child allocation; the address of a struct or integer member: its window */
-            uint32_t d2, off2, wb;
-            TypeId wr;
-            if (tkind(x->c, nd(x->L, kid(x->L, n, 0))->ty) == TY_ARRAY) {
-                if (field_chain(x, kid(x->L, n, 0), &d2, &off2, &why) && (parent = chain_alloc(x, d2)) >= 0)
-                    return path_at(x, parent, off2);
-                return -1;
+        if (nd(x->L, kid(x->L, n, 0))->op == TO_FIELD) {      /* a decayed array member: its array window; else the window over the member's bytes */
+            uint32_t d2, off2;
+            TypeId mty = type_canon(&x->c->tt, nd(x->L, kid(x->L, n, 0))->ty);
+            if (field_chain(x, kid(x->L, n, 0), &d2, &off2, &why) && (parent = chain_alloc(x, d2)) >= 0) {
+                a = tkind(x->c, mty) == TY_ARRAY ? win_find(x, parent, off2, mty, true) : -1;
+                return a >= 0 ? a : win_find(x, parent, off2, mty, false);
             }
-            if (win_shape(x, nd(x->L, kid(x->L, n, 0))->ty, &wr, &wb)) {
-                if (field_chain(x, kid(x->L, n, 0), &d2, &off2, &why) && (parent = chain_alloc(x, d2)) >= 0)
-                    return win_find(x, parent, off2, wr, wb);
-                return -1;
-            }
+            return -1;
         }
         if (nd(x->L, kid(x->L, n, 0))->op == TO_DEREF)       /* &*e is e (so &p[k] names p's allocation) */
             return ptr_root(x, kid(x->L, kid(x->L, n, 0), 0));
@@ -610,4 +612,13 @@ St *merge(Ctx *x, St *list)
         r->loc[k] = val;
     }
     return r;
+}
+
+/* A value-only window: the address of a member the model holds neither as a record nor as an integer. */
+bool win_opq(Ctx *x, int al)
+{
+    const Alloc *a = &x->al.data[al];
+    unsigned w;
+    bool sg;
+    return a->win == WIN_MEM && !a->rec && !int_ty(x, a->mty, &w, &sg);
 }

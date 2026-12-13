@@ -90,3 +90,99 @@ int anon_union(struct Sa *p, int *b)
     p->a[0] = 100;
     return b[p->i];
 }
+
+/* an array member is a window on its parent's element 0, indexed by the array index, its integer leaves the parent's own: an element agrees with
+ * the integer window over the same bytes, and an array inside a member window is the window's */
+struct Aw { int pre; int arr[4]; int post; };
+struct Bw { int z; struct Aw a; int k; };
+int am_elem(struct W *x)
+{
+#pragma cereal requires $len(x) >= 1
+#pragma cereal ensures return == 5
+    int *q = &x->tab[2];
+    *q = 5;
+    return x->tab[2];
+}
+int am_elem_rev(struct W *x)
+{
+#pragma cereal requires $len(x) >= 1
+#pragma cereal ensures return == 5
+    int *q = &x->tab[2];
+    x->tab[2] = 5;
+    return *q;
+}
+/* not proved: another element */
+int am_elem_bad(struct W *x)
+{
+#pragma cereal requires $len(x) >= 1
+#pragma cereal ensures return == 5
+    int *q = &x->tab[2];
+    *q = 5;
+    return x->tab[3];
+}
+int am_arrwin_int(struct W *x)
+{
+#pragma cereal requires $len(x) >= 1
+#pragma cereal ensures return == 6
+    int *q = x->tab;
+    int *r = &x->tab[1];
+    q[1] = 6;
+    return *r;
+}
+int am_inwin(struct Bw *p)
+{
+#pragma cereal requires $len(p) >= 1
+#pragma cereal ensures return == 3
+    struct Aw *w = &p->a;
+    w->arr[1] = 3;
+    return p->a.arr[1];
+}
+int am_inwin_i(struct Bw *p, unsigned i)
+{
+#pragma cereal requires $len(p) >= 1 && i < 4
+#pragma cereal ensures return == 3
+    struct Aw *w = &p->a;
+    w->arr[i] = 3;
+    return p->a.arr[i];
+}
+/* not proved: the index is not below the array's length */
+int am_inwin_oob(struct Bw *p, unsigned i)
+{
+#pragma cereal requires $len(p) >= 1
+    struct Aw *w = &p->a;
+    w->arr[i] = 3;
+    return 0;
+}
+/* not proved: the store at element 2 is not the read at element 1 */
+int am_inwin_other(struct Bw *p)
+{
+#pragma cereal requires $len(p) >= 1
+#pragma cereal ensures return == 3
+    struct Aw *w = &p->a;
+    w->arr[1] = 3;
+    p->a.arr[2] = 4;
+    return w->arr[1];
+}
+/* an array of pointers keeps its elements' path allocations, one per load site */
+int am_ptrs_loop(struct P *p, unsigned n)
+{
+#pragma cereal requires $len(p) >= 1 && n <= 4
+    int s = 0;
+    for (unsigned i = 0; i < n; i++) {
+#pragma cereal invariant i <= n
+        int *q = p->ptrs[i];
+        if (q) s += 1;
+    }
+    return s;
+}
+/* not proved: an element's length is unknown */
+int am_ptrs_loop_deref(struct P *p, unsigned n)
+{
+#pragma cereal requires $len(p) >= 1 && n <= 4
+    int s = 0;
+    for (unsigned i = 0; i < n; i++) {
+#pragma cereal invariant i <= n
+        s += *p->ptrs[i];
+    }
+    return s;
+}
