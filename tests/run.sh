@@ -1283,12 +1283,13 @@ j_size() {
     done
 }
 # creator check: an integer array (FArr) is made only in fa_ensure, which homes a window's lookups, and a pointer cell (kind = SK_CELL) only in
-# scan_cells, so every creator sees a window's parent (docs/PROVE_WINDOW_PLAN.md, W1); judged by the enclosing function (the last line in column 0 that opens one)
+# scan_cells, so every creator sees a window's parent (docs/PROVE_OBLIGATIONS_DESIGN.md section 12, W1); judged by the enclosing function (the last line in column 0 that opens one)
 j_creators() {
-    if awk '/^[a-z].*\(.*\)$/ { f = $0 }
-            /vec_push\(&x->fa[,)]/ && f !~ /fa_ensure\(/ { print FILENAME ":" FNR ": an FArr made in " f; bad = 1 }
-            /kind = SK_CELL/ && f !~ /scan_cells\(/ { print FILENAME ":" FNR ": a cell made in " f; bad = 1 }
-            END { exit bad }' "$ROOT"/src/c/prove_*.c; then ok; else bad "creator check: see above"; fi
+    if awk 'FNR == 1 { f = "" }
+            /^[A-Za-z_].*\)$/ { f = $0 }
+            /vec_push\(&?\(?[A-Za-z_]+->fa[,) ]/ && f !~ /fa_ensure\(/ { print FILENAME ":" FNR ": an FArr made in " f; bad = 1 }
+            /kind *= *(\([a-z0-9_ ]+\))? *SK_CELL/ && f !~ /scan_cells\(/ { print FILENAME ":" FNR ": a cell made in " f; bad = 1 }
+            END { exit bad }' "$ROOT"/src/c/prove_*.c "$ROOT"/src/c/prove_int.h; then ok; else bad "creator check: see above"; fi
 }
 # 24. presence conditions (S1c fold): the hidden CEREAL_PCDUMP hook against
 # tests/pc/NAME.pc; NAME.flags adds flags (host macros, a system directory),

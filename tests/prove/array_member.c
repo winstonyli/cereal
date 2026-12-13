@@ -153,7 +153,7 @@ int am_inwin_oob(struct Bw *p, unsigned i)
     w->arr[i] = 3;
     return 0;
 }
-/* not proved: the store at element 2 is not the read at element 1 */
+/* proved: the store at element 2 leaves element 1 */
 int am_inwin_other(struct Bw *p)
 {
 #pragma cereal requires $len(p) >= 1

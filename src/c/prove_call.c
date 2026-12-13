@@ -134,7 +134,7 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
             if (a[j].k != V_PTR)
                 continue;
             for (i = 0; i < j; i++)
-                if (a[i].k == V_PTR && a[i].al == a[j].al)      /* the same allocation, a window and its home, or two windows over common bytes */
+                if (a[i].k == V_PTR && a[i].al == a[j].al)
                     return unsup(x, "aliased pointer arguments");
             for (i = 0; i < na; i++)
                 if (i != j && a[i].k == V_PTR && path_under(x, a[j].al, a[i].al))
@@ -155,7 +155,7 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
             if (tkind(x->c, pt) == TY_ARRAY || rec_of(x, pt) != 0)
                 return unsup(x, "a NULL given to a struct pointer");
         }
-        if (a[j].k == V_PTR && (x->al.data[a[j].al].rec || (x->al.data[a[j].al].win && x->al.data[a[j].al].win != WIN_ARR))) {      /* a window: the callee assumes the member object, so the parent element is owed (b1) */
+        if (a[j].k == V_PTR && (x->al.data[a[j].al].rec || x->al.data[a[j].al].win == WIN_MEM)) {      /* a window: the callee assumes the member object, so the parent element is owed (b1) */
             Val e = a[j];
             if (!in_object(x, e))
                 check(x, s, t->loc, fmt_a(x, "valid pointer for %s", name), op2(x, PS_BVULT, e.t, alen(x, s, e.al)));

@@ -209,7 +209,7 @@ void d_len2(struct R2 *p, unsigned i)
 int e_loop(int n)
 {
     int s = 0;
-    struct M *w = 0;
+    struct M *w;
     for (int k = 0; k < n; k++) {
         struct N *c = mk();
         if (k > 0)
@@ -451,4 +451,13 @@ void h_idx_ok(struct RECS *p, unsigned j)
 {
 #pragma cereal requires $len(p) >= 1 && j < 4
     gM(p->recs + j);
+}
+
+#pragma cereal requires $len(a) == 1 && $len(b) == 1
+void twoMI(struct M *a, int *b);
+/* refused: a struct window beside the window of its first integer member, which starts at the same byte */
+void h_first_int(struct N *p)
+{
+#pragma cereal requires $len(p) >= 1
+    twoMI(&p->m, &p->m.a);
 }

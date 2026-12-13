@@ -133,7 +133,7 @@ static Val ev_slice(Ctx *x, St *s, uint32_t n)
             v[j] = bv(x, v[j]);
     if (x->al.data[v[0].al].rec || x->al.data[v[3].al].rec)
         return unsup(x, "a slice of a struct allocation");
-    if ((x->al.data[v[0].al].win && x->al.data[v[0].al].win != WIN_ARR) || (x->al.data[v[3].al].win && x->al.data[v[3].al].win != WIN_ARR))
+    if (x->al.data[v[0].al].win == WIN_MEM || x->al.data[v[3].al].win == WIN_MEM)
         return unsup(x, "a slice of the address of a member");
     FA = &x->fa.data[farr_of(x, v[0].al, 0)];
     FB = &x->fa.data[farr_of(x, v[3].al, 0)];
@@ -752,7 +752,7 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
         i = bv(x, i);
         if (p.k != V_PTR)
             return unsup(x, "pointer arithmetic on a non-parameter");
-        if (x->al.data[p.al].win && x->al.data[p.al].win != WIN_ARR) {      /* q + 1 is not the next element's member: only a step known to be 0 stays, and that is q itself */
+        if (x->al.data[p.al].win == WIN_MEM) {      /* q + 1 is not the next element's member: only a step known to be 0 stays, and that is q itself */
             int64_t lo, hi;
             if (!ps_range(&x->ps, i.t, &lo, &hi) || lo != 0 || hi != 0)
                 return unsup(x, "pointer arithmetic on the address of a member");
@@ -775,7 +775,7 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
             PsT len = alen(x, s, p.al), z = ps_bvc(&x->ps, 64, 0), r, rem;
             TypeId pt = pointee(x->c, nd(L, kid(L, n, 0))->ty);
             uint64_t e = x->al.data[p.al].elem_bytes, sz;
-            bool ok = true, one = x->al.data[p.al].win && x->al.data[p.al].win != WIN_ARR;
+            bool ok = true, one = x->al.data[p.al].win == WIN_MEM;
             if (one)        /* the one member object: its pointer's index is its parent's element, not an offset in it */
                 len = ps_bvc(&x->ps, 64, 1);
             r = one || is_const0(x, p.t) ? len : ps_ite(&x->ps, andq(x, op2(x, PS_BVSLE, z, p.t), op2(x, PS_BVULE, p.t, len)), op2(x, PS_BVSUB, len, p.t), z);
