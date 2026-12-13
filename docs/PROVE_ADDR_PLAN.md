@@ -4,6 +4,8 @@ status: done
 
 # `--prove`: the address of a place reached through a pointer
 
+Superseded in part by `docs/PROVE_WINDOW_PLAN.md` (2026-12-12): the opaque call argument (`opaque_arg`) and its refusals are gone; the address of a member is a window, an ordinary pointer value.
+
 Goal: stop refusing `&lvalue` when the lvalue is reached through a pointer and the address is only given to a call (`f(&p->m)`) or is a plain element address (`&p->data[i]`). "The addr operation" is the first stop of 215 corpus functions; 141 of them reach it through a dereference (the other 74 are `&scalar` out-parameters 30, string-literal decay 38 and aliases 5, not addressed here). Builds on `docs/PROVE_LOCAL_OBJECTS_PLAN.md` (done).
 
 ## Evidence (2026-11-27, `~/surv5`, `~/surv6`; 465 functions stopped first by "the addr operation" or "the pointer local")

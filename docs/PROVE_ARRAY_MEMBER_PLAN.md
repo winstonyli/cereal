@@ -4,6 +4,8 @@ status: done
 
 # `--prove`: inline array members as child allocations
 
+Superseded in part by `docs/PROVE_WINDOW_PLAN.md` (2026-12-12): an array member is an array window over its parent's arrays, no longer a child allocation with arrays of its own.
+
 Goal: stop refusing "the addr operation" on an inline array member of a struct (`t->w[a & 3]`, `t->w` as a value, `&t->w[i]`, `ch->p != ch->buf`) and a pointer comparison between two pointers.
 
 ## Evidence (survey and two scratch prototypes, 2026-11-30, WSL `~/cp/cr_arr`, `cr_pro`, `cr_pro2`; a Sonnet agent's figures, the final build re-run by the author)

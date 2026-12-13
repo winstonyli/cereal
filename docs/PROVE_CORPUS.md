@@ -212,3 +212,24 @@ it writes any, so `a[i] = a[j]` is exact. The recomputation found one false proo
 corpus verdict rests on a copied value; only user postconditions do. Freed functions stop next at "a call with a pointer result"
 (19), a compound-literal or call-result source (8), and by-value parameters, which need an allocation for the value. Candidate
 for pointer members beyond the stale cell, not built: a cell holds which path allocation its pointer names, so a copy carries it.
+
+**Windows (built 2026-12-12, `docs/PROVE_WINDOW_PLAN.md`; e1 of the member-address options above)**
+
+Prototype: WSL tree `~/g2r4/e1p`, cumulative diffs `~/g2r4/rv/e1/e1p/stage0..4.diff` against HEAD 19cc01e. The design as reviewed,
+with every cut applied, is the tree `~/g2r4/planrev3_build_fin` (+297/-103 lines in `src/`).
+Columns: translated, reaching, fully proved, proved goals, goals.
+
+| Tree | Corpus | Goldens of 188 |
+|---|---|---|
+| HEAD (`out/g1`) | 1280, 1074, 351, 3527, 5241 | 188 |
+| Member windows (commit 3920b49; equals `stage1.diff`) | 1302, 1096, 356, 3652, 5426 | 184 |
+| Every member, calls, the fold deleted (commit fdeeb02; equals `planrev3_build_fin`) | 1302, 1095, 355, 3711, 5486 | 180 |
+
+No function HEAD translates is lost, and no function's proved-goal count falls except `acc_kind` at the second commit: its two goals ("valid
+pointer for strcmp" on element 0 of a struct parameter, which is assumed) are no longer owed, so it leaves the reaching and
+fully-proved counts. About 1760 probe functions over four review rounds found one false proof, the prototype's call check
+(W7, section 12 of `docs/PROVE_OBLIGATIONS_DESIGN.md`). (A probe the reviewers flagged, `p[i]` proved under `requires i < $len(p)` for an `int i`, is true in C: a negative `i`
+converts to a value no object's length reaches, so the `requires` excludes it; checked 2026-12-12.) Rejected cut: no value-only window for an array (3 functions HEAD translates are lost: `aset_written`, `aset_opt_args`,
+`state_pick`).
+
+As built the repo's reports are byte-identical to those trees' (`out/i1t1` against `out/e1p_s1`, `out/i1t2` against `out/h1wc`); the goldens are 189 of 189 with the 8 changed files regenerated and `addr_window.c` new.

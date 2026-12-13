@@ -147,3 +147,42 @@ My calls (change on a word): distinctness of pointer parameters is an assumption
 - Round 1 (2026-11-15, two Sonnet reviewers: soundness against the code, and a shape search for fewer concepts). Caught and fixed: `TO_INTRIN` is not free-form (verifier and dump index `cintrin.h` rows); the claim that `TO_SPEC` is dropped before eval and cgx86 was stale (they skip it by case); a comparison's `ty` is its result type, so signedness comes from the kids; "exact 64-bit spec arithmetic" was false for unsigned narrow types; slice bounds had no polarity rule and spec loads no uniform meaning (bounds are now conjuncts, loads are out of scope); the scope rules contradicted each other (`p - q`, pointer locals, assigned parameters); report gaps (unsupported function exit status, per-position goal dedup, the path cap counted per `br`); `ps_to_int`'s 64-bit-only reading makes the Int tier unreachable for narrower types (stated as a limit, parked); the solver ladder risk (stated, with the check that decides it). Adopted from the shape search: element-typed arrays (deletes byte extract, multi-byte loads, `sizeof` factor and the `2^40` fact), static allocation on pointer values (no tag), native widths (no normalisation rule), one `TO_SLICEEQ` instead of a `$slice` type, loop records in `tcfg` (as decision e), one "not proved" status with a reason. Not adopted: backward weakest-precondition (needs a spike on `copy` and `fillnz` first; recorded here, not parked), folding the lowering slice into the generator slice (a different file and golden that `--verify-cfg` can fail alone).
 - Round 2 (one Sonnet reviewer). Caught and fixed: a checked access is now assumed in bounds afterwards (without it `copy_nodstlen`'s expected set was wrong); spec arithmetic exactness (`*` and chains out; `+ -` on at most 32 bits, three deep); slice bound widths (extended from their own signedness) and a mutant test; slices over different element types unsupported; `!=` as `B && !E` (was vacuously true out of range); the tests now state their types (`size_t i, n` where bounds must prove); pointer-valued `return p` accepted; head hypotheses keep path facts the loop does not assign; uninitialised locals are fresh variables; the invariant is read from a head-start snapshot; the report wording for signed overflow. Nothing material found on `&&`/`||` guards, `ensures` at several `ret`s, or the eval/cgx86 skip of `TO_SPEC`.
 - Round 3: not run. The round 2 fixes are local edits; a third review is the user's call, or happens after their answers to section 9 change the shape.
+
+## 12. Windows: the address of an inline member (built 2026-12-12, `docs/PROVE_WINDOW_PLAN.md`)
+
+- **W1 A window owns no integer array and no pointer cell.** A window is an `Alloc` with `win` set (member or array), `parent`
+  (an allocation or another window), `poff` (bytes from the parent's element) and `mty` (the member's canonical type).
+  `home(al, off)` walks to the allocation that holds the arrays, summing offsets. Every lookup keyed (allocation, offset) goes
+  through it (`farr_of`, `fa_find`, `cell_find`, `path_key`, `ptr_elems`, and `path_at` = `home` then `path_find`, for
+  `fresh_store` and `path_load`), and so do the two creators: `fa_ensure(al, off, w, sgn)`, the only place an array is made
+  (`make_alloc` calls it too), and `scan_cells`. `path_find` itself ignores windows (a window and the path allocation of a
+  pointer field at its first byte share a key) and does not home (W3, an array of
+  pointers). `win_find` keys on the window's own parent. A missed `home` in a lookup finds nothing, which refuses, except in
+  `cell_find`: there "no cell" reads a re-pointed field as unchanged (a false proof, T1 case c).
+- **W2 One constructor.** `make_addr` (in the scan) makes the window for an address-of node whose operand is a field chain, once
+  per (parent, offset, type, array or not), and runs again after `resolve_ptrs` until nothing new appears (an address through a
+  pointer entry, `&n->m` with `n = &p[i].n`, names its base only then: `index_token`, `pop_context`).
+- **W3 What a window allows follows from its type.**
+    - *member*, of a record the model holds or an integer: read and written through.
+    - *member*, of anything else (a union, a packed, volatile, atomic or incomplete record, a float, a flexible array member,
+      an array whose chain is not `at_zero`): value-only. It is passed and compared (and bound, unless it is an array); any
+      access refuses, at `farr_of`, because the home may hold a leaf at that offset (`*q = *s` on a packed member, probe
+      `F_k01`, `planrev1/sound/q8.c`). Derived from `rec` and `mty` (`win_opq`), not stored.
+    - *array* (an array the model holds, chain `at_zero`): N elements indexed by the array index; integer leaves are the home's
+      arrays at its offset. An array of pointers keeps what it has at HEAD: its elements' path allocations, one per load site,
+      have the array window as parent.
+- **W4 The index is the parent's.** A member window pointer is (window, t), t the parent's element index; `bnd(al)` names the
+  allocation whose length bounds t (an array window bounds its own index). The element is owed where the address is evaluated
+  ("valid pointer for <parent>") and at each access, unless known: a constant index inside a local object, or element 0 of a
+  struct-pointer parameter (`known_elem`).
+- **W5 A member is one object.** `$len` of a member window pointer is 1; pointer arithmetic on it refuses unless the step is the
+  constant 0; a slice of it refuses.
+- **W6 `at_zero`**: a field chain rooted at element 0 by construction. A scan predicate: `fresh_store`'s rule (c), the choice
+  of array window or value-only in `make_addr`, and one more condition for `bind_local` to bind a member address as an alias
+  (else it is an entry).
+- **W7 Calls.** A member address is an ordinary pointer argument. A member window and a record pointee owe the pointer's index
+  against `bnd` (`g(p->recs + j)` with `struct S recs[4]` is not proved for an unbounded `j`, as at HEAD); an
+  integer array window owes nothing. A value-only window matches a parameter of its member type (`ptr_compatible`).
+- **W8 Overlap.** For a callee with a contract, two arguments refuse when they are the same allocation (as now) or when one
+  lies under the other's bytes: `path_under` gains a window clause over the home's byte range, tested both ways as now, which
+  covers a window beside its home, two windows that meet, and a window beside a pointer field under it.
