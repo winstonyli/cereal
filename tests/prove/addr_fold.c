@@ -64,7 +64,7 @@ int local(void)
     return s.v.len;
 }
 
-/* refused: only a field of the address folds, not an index or a plain dereference of it */
+/* proved: the address of a member is a window, so an index of it works as it does of any pointer (docs/PROVE_WINDOW_PLAN.md) */
 int twice(struct O *p)
 {
 #pragma cereal ensures return == 9
@@ -72,7 +72,7 @@ int twice(struct O *p)
     return p->v.cap;
 }
 
-/* refused: the address kept in a local is still no pointer value */
+/* the address kept in a local is a window too: no goal is owed for the first element of a parameter */
 int kept(struct O *p)
 {
     struct V *q = &p->v;

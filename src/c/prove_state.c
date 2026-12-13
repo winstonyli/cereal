@@ -112,10 +112,20 @@ bool ptr_compatible(Ctx *x, int al, TypeId ty, bool *sgn)
     return true;
 }
 
+/* A window owns no storage: a lookup keyed (allocation, byte offset) goes to the allocation it lies in, at the summed offset. */
+void home(Ctx *x, int *al, uint32_t *off)
+{
+    while (*al >= 0 && x->al.data[*al].win) {
+        *off += x->al.data[*al].poff;
+        *al = x->al.data[*al].parent;
+    }
+}
+
 /* The integer array of allocation al at byte offset off (every pointer parameter has one at 0 for now). */
 int farr_of(Ctx *x, int al, uint32_t off)
 {
     size_t i;
+    home(x, &al, &off);
     for (i = 0; i < x->fa.len; i++)
         if (x->fa.data[i].al == al && x->fa.data[i].off == off)
             return (int)i;
@@ -257,8 +267,27 @@ int path_find(Ctx *x, int parent, uint32_t poff)
 {
     size_t i;
     for (i = 0; i < x->al.len; i++)
-        if (x->al.data[i].parent == parent && x->al.data[i].poff == poff && parent >= 0)
+        if (x->al.data[i].parent == parent && x->al.data[i].poff == poff && parent >= 0 && !x->al.data[i].win)
             return (int)i;
+    return -1;
+}
+
+/* The path allocation of the pointer field at byte offset poff of allocation parent, through its windows. */
+int path_at(Ctx *x, int parent, uint32_t poff)
+{
+    home(x, &parent, &poff);
+    return path_find(x, parent, poff);
+}
+
+/* The window over the inline member of the given record type (0: an integer, of the given bytes) at byte offset poff of allocation parent; -1 when there is none. */
+int win_find(Ctx *x, int parent, uint32_t poff, TypeId rec, uint32_t bytes)
+{
+    size_t i;
+    for (i = 0; i < x->al.len; i++) {
+        const Alloc *a = &x->al.data[i];
+        if (a->win && a->parent == parent && a->poff == poff && a->rec == rec && a->elem_bytes == bytes)
+            return (int)i;
+    }
     return -1;
 }
 
@@ -266,6 +295,7 @@ int path_find(Ctx *x, int parent, uint32_t poff)
 int cell_find(Ctx *x, int al, uint32_t off)
 {
     size_t i;
+    home(x, &al, &off);
     for (i = 0; al >= 0 && i < x->sl.len; i++)
         if (x->sl.data[i].kind == SK_CELL && x->sl.data[i].al == al && x->sl.data[i].off == off)
             return (int)i;
@@ -282,20 +312,57 @@ int len_slot(Ctx *x, int al)
     return -1;
 }
 
+/* The allocation whose length bounds an index into al: a member window is indexed by its parent's element index. */
+int bnd(Ctx *x, int al)
+{
+    while (al >= 0 && x->al.data[al].win == WIN_MEM)
+        al = x->al.data[al].parent;
+    return al;
+}
+
 /* The length of allocation al in state s: every reader's one way in (docs/PROVE_READBACK_PLAN.md, F2).  Its slot's term when a fresh
  * store may re-make it, else the entry length. */
 PsT alen(Ctx *x, const St *s, int al)
 {
-    int i = len_slot(x, al);
+    int i;
+    al = bnd(x, al);
+    i = len_slot(x, al);
     return i >= 0 ? s->loc[i] : x->al.data[al].len0;
 }
 
-/* Is anc a proper ancestor of path allocation al? */
+/* Is anc a proper ancestor of path allocation al, or a window whose bytes al lies in (a window beside its home, two windows that meet, a
+ * window beside a pointer field under it)? */
 bool path_under(Ctx *x, int al, int anc)
 {
-    for (al = x->al.data[al].parent; al >= 0; al = x->al.data[al].parent)
-        if (al == anc)
+    const Alloc *w = &x->al.data[anc];
+    int a;
+    for (a = x->al.data[al].parent; a >= 0; a = x->al.data[a].parent)
+        if (a == anc)
             return true;
+    if (w->win) {
+        uint32_t wlo = 0, whi;
+        int wh = anc;
+        home(x, &wh, &wlo);
+        whi = w->elem_bytes ? wlo + w->elem_bytes : UINT32_MAX;
+        for (a = al; a >= 0; a = x->al.data[a].parent) {
+            const Alloc *c = &x->al.data[a];
+            int ch = a;
+            uint32_t co = 0;
+            if (a == anc)
+                continue;
+            if (c->win) {
+                home(x, &ch, &co);
+            } else if (c->parent >= 0) {
+                ch = c->parent;
+                co = c->poff;
+                home(x, &ch, &co);
+            } else {
+                continue;
+            }
+            if (ch == wh && co >= wlo && co < whi)
+                return true;
+        }
+    }
     return false;
 }
 
@@ -304,7 +371,7 @@ bool path_under(Ctx *x, int al, int anc)
 bool ptr_elems(Ctx *x, int al)
 {
     size_t i;
-    if (x->al.data[al].rec)
+    if (x->al.data[al].rec || x->al.data[al].win)
         return false;
     for (i = 0; i < x->fa.len; i++)
         if (x->fa.data[i].al == al)
@@ -343,6 +410,7 @@ bool path_key(Ctx *x, uint32_t fld, int *parent, uint32_t *poff, const char **wh
         *why = x->al.data[*parent].rec ? "a pointer field through a pointer of another struct type" : "a pointer field through an integer pointer";
         return false;
     }
+    home(x, parent, poff);
     return true;
 }
 
@@ -356,11 +424,19 @@ int ptr_root(Ctx *x, uint32_t n)
     switch (t->op) {
     case TO_PTRADD: case TO_CAST: case TO_DEREF: return ptr_root(x, kid(x->L, n, 0));
     case TO_ADDR:
-        if (nd(x->L, kid(x->L, n, 0))->op == TO_FIELD && tkind(x->c, nd(x->L, kid(x->L, n, 0))->ty) == TY_ARRAY) {      /* a decayed array member: its child allocation */
-            uint32_t d2, off2;
-            if (field_chain(x, kid(x->L, n, 0), &d2, &off2, &why) && (parent = chain_alloc(x, d2)) >= 0)
-                return path_find(x, parent, off2);
-            return -1;
+        if (nd(x->L, kid(x->L, n, 0))->op == TO_FIELD) {      /* a decayed array member: its child allocation; the address of a struct or integer member: its window */
+            uint32_t d2, off2, wb;
+            TypeId wr;
+            if (tkind(x->c, nd(x->L, kid(x->L, n, 0))->ty) == TY_ARRAY) {
+                if (field_chain(x, kid(x->L, n, 0), &d2, &off2, &why) && (parent = chain_alloc(x, d2)) >= 0)
+                    return path_at(x, parent, off2);
+                return -1;
+            }
+            if (win_shape(x, nd(x->L, kid(x->L, n, 0))->ty, &wr, &wb)) {
+                if (field_chain(x, kid(x->L, n, 0), &d2, &off2, &why) && (parent = chain_alloc(x, d2)) >= 0)
+                    return win_find(x, parent, off2, wr, wb);
+                return -1;
+            }
         }
         if (nd(x->L, kid(x->L, n, 0))->op == TO_DEREF)       /* &*e is e (so &p[k] names p's allocation) */
             return ptr_root(x, kid(x->L, kid(x->L, n, 0), 0));

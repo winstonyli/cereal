@@ -1256,7 +1256,8 @@ EOF
     # "not proved"; a gain fails too until the row is updated, so the not-proved counts can only shrink. Known unproved:
     # hash.h's 1 is m61_mul's ensures (k1 in PARKED.md); check_int.h's 50 are counterexamples in header helpers without a
     # requires (34 bounds reads, 10 callee validity; 2026-12-07; its proved were 0 at the plan's base 5abf6cf; 34 since csymidx.h's cindex_ev_len, 2026-12-08;
-    # 50 since ident_by_id, srcmgr_file and diag_mark_last translate, two bounds goals each, docs/PROVE_POINTEE_C1_PLAN.md, 2026-12-10)
+    # 50 since ident_by_id, srcmgr_file and diag_mark_last translate, two bounds goals each, docs/PROVE_POINTEE_C1_PLAN.md, 2026-12-10;
+    # 37 and 55 since a member's address is a window and its goals are counted, docs/PROVE_WINDOW_PLAN.md, 2026-12-12)
     while read -r f wp wn; do
         "$CEREAL" check --target=x86_64-linux-gnu --prove -Isrc "$f" >"$TMP/prove.out" 2>&1 </dev/null
         np=$(grep -c '^  .*not proved' "$TMP/prove.out")
@@ -1266,7 +1267,7 @@ EOF
     done <<'EOF'
 src/hash.h 19 1
 src/c/prove_fuzz.c 18 0
-src/c/check_int.h 34 50
+src/c/check_int.h 37 55
 EOF
 fi
 }
@@ -1280,6 +1281,14 @@ j_size() {
     for f in "$ROOT"/src/c/prove_*.c; do
         if [ "$(wc -l <"$f")" -le 1000 ]; then ok; else bad "size guard: ${f##*/} exceeds 1000 lines"; fi
     done
+}
+# creator check: an integer array (FArr) is made only in fa_ensure, which homes a window's lookups, and a pointer cell (kind = SK_CELL) only in
+# scan_cells, so every creator sees a window's parent (docs/PROVE_WINDOW_PLAN.md, W1); judged by the enclosing function (the last line in column 0 that opens one)
+j_creators() {
+    if awk '/^[a-z].*\(.*\)$/ { f = $0 }
+            /vec_push\(&x->fa[,)]/ && f !~ /fa_ensure\(/ { print FILENAME ":" FNR ": an FArr made in " f; bad = 1 }
+            /kind = SK_CELL/ && f !~ /scan_cells\(/ { print FILENAME ":" FNR ": a cell made in " f; bad = 1 }
+            END { exit bad }' "$ROOT"/src/c/prove_*.c; then ok; else bad "creator check: see above"; fi
 }
 # 24. presence conditions (S1c fold): the hidden CEREAL_PCDUMP hook against
 # tests/pc/NAME.pc; NAME.flags adds flags (host macros, a system directory),
@@ -1391,6 +1400,7 @@ row bom j_bom
 row pc j_pc
 row posix j_posix
 row size j_size
+row creators j_creators
 wait
 k=1
 while [ "$k" -le "$nrow" ]; do [ -f "$JD/shown$k" ] || cat "$JD/o$k"; k=$((k + 1)); done

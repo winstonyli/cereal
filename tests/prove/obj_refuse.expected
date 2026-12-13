@@ -9,7 +9,8 @@ obj_refuse.c:66:12: warning: function returns address of local variable [-Wretur
       |            ^
 copy: unsupported: a struct or array by value
 ret_struct: unsupported: a struct or array by value
-addr_field: unsupported: the pointer local p
+addr_field: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+addr_field: 0 proved, 0 not proved, 0 unsupported
 addr_elem: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
 addr_elem: 0 proved, 0 not proved, 0 unsupported
 two_d: unsupported: the object a of a type outside the subset
@@ -17,7 +18,7 @@ union_local: unsupported: the object u of a type outside the subset; a union mem
 volatile_local: unsupported: the object a of a type outside the subset
 by_value: unsupported: the object s of a type outside the subset; a field of something but a dereferenced pointer parameter
 zero_len: unsupported: the object a of a type outside the subset
-ret_addr: unsupported: the addr operation
+ret_addr: unsupported: the address of a local
 ret_addr2: unsupported: the address of a local
 ret_array: unsupported: the address of a local
 ret_alias: unsupported: the address of a local

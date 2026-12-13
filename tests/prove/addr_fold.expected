@@ -27,6 +27,10 @@ path_bare: 0 proved, 1 not proved, 0 unsupported
 local: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   addr_fold.c:61:1  proved                 ensures
 local: 1 proved, 0 not proved, 0 unsupported
-twice: unsupported: a pointer that is not a parameter plus an index
-kept: unsupported: the pointer local q; a field of a pointer that is not a parameter plus an index
+twice: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  addr_fold.c:71:20  proved                 bounds write p
+  addr_fold.c:70:1  proved                 ensures
+twice: 2 proved, 0 not proved, 0 unsupported
+kept: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+kept: 0 proved, 0 not proved, 0 unsupported
 exit 1

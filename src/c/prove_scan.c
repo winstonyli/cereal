@@ -135,6 +135,32 @@ static uint64_t obj_shape(Ctx *x, TypeId ty, TypeId *elem, bool member)
     return int_ty(x, *elem, &w, &sg) || (member && is_ptr(x->c, *elem)) ? n : 0;
 }
 
+/* Can the address of an inline member of type ty be a window: a complete non-union record, or an integer?  Its record (0 for an integer) and size. */
+bool win_shape(Ctx *x, TypeId ty, TypeId *rec, uint32_t *bytes)
+{
+    TypeId et;
+    bool ok;
+    if (!ty || tkind(x->c, ty) == TY_ARRAY || is_ptr(x->c, ty) || obj_shape(x, ty, &et, false) != 1)
+        return false;
+    *rec = rec_of(x, et);
+    *bytes = (uint32_t)type_size(&x->c->tt, et, &ok);
+    return ok;
+}
+
+/* The integer array of the leaf at byte offset off of allocation al, made once: the only place one is made.  A window owns none, so it is the home's. */
+static void fa_ensure(Ctx *x, int al, uint32_t off, unsigned w, bool sgn)
+{
+    size_t k;
+    FArr f;
+    home(x, &al, &off);
+    for (k = 0; k < x->fa.len; k++)
+        if (x->fa.data[k].al == al && x->fa.data[k].off == off)
+            return;
+    memset(&f, 0, sizeof f);
+    f.al = al; f.off = off; f.w = (uint8_t)w; f.sgn = sgn;
+    vec_push(&x->fa, f);
+}
+
 /* An allocation for a pointer to pt: sym names a parameter (parent PAR_PARAM) or a local object of nelem elements of type pt (PAR_OBJ);
  * a call's pointer result (PAR_LOCAL) has no sym and its call node in poff, a string literal (PAR_OBJ, no sym) its node; else it is
  * the array a pointer field of allocation parent holds at byte offset poff.  A pointee of pointer type is an allocation of pointer
@@ -144,11 +170,9 @@ static uint64_t obj_shape(Ctx *x, TypeId ty, TypeId *elem, bool member)
 static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t poff, uint64_t nelem, const char *nm)
 {
     Alloc a;
-    FArr f;
     unsigned w;
     bool sg;
     memset(&a, 0, sizeof a);
-    memset(&f, 0, sizeof f);
     a.sym = sym; a.parent = parent; a.poff = poff; a.nelem = nelem;
     snprintf(a.name, sizeof a.name, "%s", nm);
     if (parent != PAR_PARAM && parent != PAR_OBJ)
@@ -178,9 +202,8 @@ static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t pof
         return;
     }
     a.elem_bytes = w / 8u;
-    f.al = (int)x->al.len; f.w = (uint8_t)w; f.sgn = sg;
     vec_push(&x->al, a);
-    vec_push(&x->fa, f);
+    fa_ensure(x, (int)x->al.len - 1, 0, w, sg);
 }
 
 /* The allocation for the pointer field the load ld reads (made once per parent allocation and offset; kids come before their parents,
@@ -221,6 +244,7 @@ static void make_path(Ctx *x, uint32_t ld)
  * register, binds nothing: resolve_ptrs makes it an offset entry, and one that finds no allocation is noted "the pointer local p" and
  * refused after the scan.  The first declaration of a symbol
  * wins (lowering leaves dead clones in the node array), and a later one is the same local. */
+static bool at_zero(Ctx *x, uint32_t fl);
 static void bind_local(Ctx *x, uint32_t n, const U32Vec *stored)
 {
     const TNode *t = nd(x->L, n);
@@ -243,6 +267,8 @@ static void bind_local(Ctx *x, uint32_t n, const U32Vec *stored)
                 return;
     }
     if (nd(x->L, i)->op == TO_ADDR && nd(x->L, kid(x->L, i, 0))->op == TO_DEREF)       /* &p[k] has an offset: an entry */
+        return;
+    if (nd(x->L, i)->op == TO_ADDR && nd(x->L, kid(x->L, i, 0))->op == TO_FIELD && !at_zero(x, kid(x->L, i, 0)))      /* &p[k].m is a window at its parent's index k: an entry */
         return;
     if ((nd(x->L, i)->op == TO_LOAD || nd(x->L, i)->op == TO_ADDR || nd(x->L, i)->op == TO_CALL) && (a = ptr_root(x, i)) >= 0) {
         LBind b;
@@ -333,6 +359,40 @@ static void resolve_ptrs(Ctx *x, const U32Vec *unbound, const U32Vec *pregs)
         }
 }
 
+/* The address-of node n of a member (the operand is a field chain): the allocation that address names, made once.  An array member decays to a
+ * child allocation of its own (element 0 of the parent only); the address of a struct or integer member is a window over its bytes of the
+ * home allocation, which owns no storage (its contents are the parent's integer arrays) and is indexed by the parent's element index.  True when it made one. */
+static bool make_addr(Ctx *x, uint32_t n)
+{
+    uint32_t fl = kid(x->L, n, 0), d2, off2, wb;
+    const char *why2;
+    TypeId et, wr;
+    uint64_t ne;
+    unsigned w;
+    bool sg;
+    int par;
+    size_t before = x->al.len;
+    if (!field_chain(x, fl, &d2, &off2, &why2) || (par = chain_alloc(x, d2)) < 0 || x->al.data[par].rec != rec_of(x, nd(x->L, d2)->ty) || !x->al.data[par].rec)
+        return false;
+    if (tkind(x->c, nd(x->L, fl)->ty) == TY_ARRAY) {
+        if (path_at(x, par, off2) < 0 && (ne = obj_shape(x, nd(x->L, fl)->ty, &et, true)) > 0) {
+            home(x, &par, &off2);
+            make_alloc(x, SYM_NONE, et, par, off2, ne, "an array member");
+        }
+    } else if (win_shape(x, nd(x->L, fl)->ty, &wr, &wb)) {
+        if (win_find(x, par, off2, wr, wb) < 0) {
+            Alloc a;
+            memset(&a, 0, sizeof a);
+            a.parent = par; a.poff = off2; a.nelem = 1; a.rec = wr; a.elem_bytes = wb; a.win = WIN_MEM;
+            snprintf(a.name, sizeof a.name, "a member window");
+            vec_push(&x->al, a);
+            if (!wr && int_ty(x, nd(x->L, fl)->ty, &w, &sg))        /* an integer member: the parent keeps its one integer array (scan_fields makes the same one for a field access) */
+                fa_ensure(x, par, off2, w, sg);
+        }
+    }
+    return x->al.len != before;
+}
+
 /* The parameters and locals the nodes of x->L name (a retained spec's, when x->pool is set: its parameters are this function's). */
 static void scan_nodes(Ctx *x, const U32Vec *decl)
 {
@@ -359,13 +419,8 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
         bool sg;
         uint64_t ne;
         TypeId et;
-        if (t->op == TO_ADDR && !x->pool && nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_FIELD && tkind(c, nd(x->L, kid(x->L, (uint32_t)i, 0))->ty) == TY_ARRAY) {
-            uint32_t fl = kid(x->L, (uint32_t)i, 0), d2, off2;
-            const char *why2;
-            int par;
-            if (field_chain(x, fl, &d2, &off2, &why2) && (par = chain_alloc(x, d2)) >= 0 && x->al.data[par].rec == rec_of(x, nd(x->L, d2)->ty) && path_find(x, par, off2) < 0 &&
-                (ne = obj_shape(x, nd(x->L, fl)->ty, &et, true)) > 0)
-                make_alloc(x, SYM_NONE, et, par, off2, ne, "an array member");
+        if (t->op == TO_ADDR && !x->pool && nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_FIELD) {
+            make_addr(x, (uint32_t)i);
             continue;
         }
         if (t->op == TO_LOAD && is_ptr(c, t->ty) && (nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_FIELD || nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_DEREF)) {
@@ -436,6 +491,15 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
         }
     }
     resolve_ptrs(x, &unbound, &pregs);
+    for (;;) {          /* an address through a pointer entry (`&n->m`, n = &p[i].n) names its base only once resolve_ptrs has: make what that made possible */
+        bool more = false;
+        for (i = 0; !x->pool && i < e->nodes.len; i++)
+            if (e->nodes.data[i].op == TO_ADDR && nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_FIELD)
+                more |= make_addr(x, (uint32_t)i);
+        if (!more)
+            break;
+        resolve_ptrs(x, &unbound, &pregs);
+    }
     for (j = 0; j < unbound.len; j++)
         if (alloc_of_sym(x, unbound.data[j]) < 0)
             note(x, "the pointer local %s", cident(c, csym(c, unbound.data[j])->name));
@@ -457,7 +521,6 @@ static void scan_fields(Ctx *x)
         unsigned w;
         bool sg;
         int al;
-        size_t k;
         if (t->op != TO_FIELD || !int_ty(x, t->ty, &w, &sg))
             continue;
         if (!field_chain(x, (uint32_t)i, &d, &off, &why)) {
@@ -474,15 +537,7 @@ static void scan_fields(Ctx *x)
             note(x, "a field through a pointer of another struct type");
             continue;
         }
-        for (k = 0; k < x->fa.len; k++)
-            if (x->fa.data[k].al == al && x->fa.data[k].off == off)
-                break;
-        if (k == x->fa.len) {
-            FArr f;
-            memset(&f, 0, sizeof f);
-            f.al = al; f.off = off; f.w = (uint8_t)w; f.sgn = sg;
-            vec_push(&x->fa, f);
-        }
+        fa_ensure(x, al, off, w, sg);
     }
 }
 
@@ -492,6 +547,7 @@ static void mark(Ctx *x, size_t i) { x->cell[i].stored = true; }
 static int fa_find(Ctx *x, int al, uint32_t off)
 {
     size_t i;
+    home(x, &al, &off);
     for (i = 0; al >= 0 && i < x->fa.len; i++)
         if (x->fa.data[i].al == al && x->fa.data[i].off == off)
             return (int)(x->sl.len + i);
@@ -515,6 +571,26 @@ int store_cell(Ctx *x, uint32_t tg)
         return is_ptr(x->c, t->ty) ? cell_find(x, chain_alloc(x, d), off) : fa_find(x, chain_alloc(x, d), off);
     default: return -1;
     }
+}
+
+/* Is the field chain fl rooted at element 0 by construction: a local object or a dereference of its address, or a dereference of a loaded
+ * parameter, bound alias or pointer field, or of the address of a member chain that is (a pointer sum, a pointer entry, a register or a call
+ * may be at another element)? */
+static bool at_zero(Ctx *x, uint32_t fl)
+{
+    uint32_t d, off, pn;
+    const char *why;
+    if (!field_chain(x, fl, &d, &off, &why))
+        return false;
+    if (nd(x->L, d)->op != TO_DEREF)
+        return obj_base(x, d) >= 0;
+    pn = kid(x->L, d, 0);
+    if (nd(x->L, pn)->op == TO_ADDR)
+        return obj_base(x, pn) >= 0 || (nd(x->L, kid(x->L, pn, 0))->op == TO_FIELD && at_zero(x, kid(x->L, pn, 0)));
+    if (nd(x->L, pn)->op != TO_LOAD)
+        return false;
+    pn = kid(x->L, pn, 0);
+    return nd(x->L, pn)->op == TO_SYM ? pslot_of(x, nd(x->L, pn)->sym, false) < 0 : nd(x->L, pn)->op == TO_FIELD;
 }
 
 /* Is store node st a fresh store (docs/PROVE_READBACK_PLAN.md, F1): a call's result put straight into a pointer field whose path
@@ -542,21 +618,10 @@ int fresh_store(Ctx *x, uint32_t st)
         vn = kid(x->L, vn, 0);
     if (nd(x->L, vn)->op != TO_CALL || !field_chain(x, tg, &d, &off, &why))
         return -1;
-    if (nd(x->L, d)->op == TO_DEREF) {
-        uint32_t pn = kid(x->L, d, 0), q;
-        if (nd(x->L, pn)->op == TO_ADDR) {
-            if (obj_base(x, pn) < 0)
-                return -1;
-        } else {
-            if (nd(x->L, pn)->op != TO_LOAD)
-                return -1;
-            q = kid(x->L, pn, 0);
-            if (nd(x->L, q)->op == TO_SYM ? pslot_of(x, nd(x->L, q)->sym, false) >= 0 : nd(x->L, q)->op != TO_FIELD)
-                return -1;
-        }
-    }
+    if (!at_zero(x, tg))
+        return -1;
     h = chain_alloc(x, d);
-    if (h < 0 || !x->al.data[h].rec || (P = path_find(x, h, off)) < 0)
+    if (h < 0 || !x->al.data[h].rec || (P = path_at(x, h, off)) < 0)
         return -1;
     for (i = 0; i < x->al.len; i++)
         if (x->al.data[i].parent == P)
@@ -600,6 +665,7 @@ static void scan_cells(Ctx *x)
         }
         if (al < 0)
             unsup(x, "a pointer stored through a pointer that is not a parameter plus an index");
+        home(x, &al, &off);
         for (a = al; a >= 0; a = x->al.data[a].parent)
             if (x->al.data[a].parent >= 0 && ptr_elems(x, x->al.data[a].parent))
                 unsup(x, "a pointer stored into an object that a pointer element holds");
