@@ -12,190 +12,203 @@ Follows the g3 survey (`docs/PROVE_CORPUS.md`, "g3") and the window plan (`docs/
 destination holds the source's value afterwards. Today the first three are refused "a field that is not one of
 the pointer's integer arrays" and the last "a call, store or read through a pointer in an initializer element
 that is not an integer"; a struct stored by value is the first refusal of 96 of the 100 definitions in the g3
-survey.
+survey. Before that, lowering stops leaving nodes that never run (T1), a fix of HEAD on its own.
 
-## Measured (2026-12-12, prototypes on HEAD in WSL scratch `~/g2r4`; nothing built in the repo)
+## Decided (2026-12-13)
 
-Corpus tuples are (translated, reaching, fully proved, proved goals, goals) of 3777 functions (`g4an`); no tree
-loses a function HEAD translates.
+- **Mechanism: the split before the prover** (l1). The prove consumer first rewrites each record store
+  statement into one store per leaf; the prover gains no rule. Lost to it: the in-prover copy (`sc2`: it
+  restates the scalar store's rules, review found three of them missing, one a proved function with an
+  unsequenced access) and the pointer-store rule (parked by T4: 11 more functions, 1346 against 1335, 7 of
+  them the ones `sc2` translates and the split does not; its prototype refuses `(d->p = s->p) != 0`, which
+  HEAD translates).
+- **Dead nodes: lowering overwrites them** (m1). Every node no placed block reaches becomes a no-op at the end
+  of lowering, so no consumer sees one and the prover's `live` set is deleted. Lost to it: scans that skip
+  non-live nodes (same verdicts, keeps the set and nine filtered loops) and overwriting only the split's own
+  store (leaves lowering's dead clones).
+- **Open** (Decide groups o and p in the hand-over of 2026-12-14): a call result as the source (T3; T1, T2 and
+  T4 do not depend on it), and whether T1 may widen banner entry 7 (Measured).
 
-| Tree | Corpus | Code |
+## Measured (2026-12-12 to 14, prototypes in WSL scratch `~/g2r4`; nothing built in the repo)
+
+Corpus tuples are (translated, reaching, fully proved, proved goals, goals) of 3777 functions (`g4an`). No row
+loses a function, or changes a goal list, of the row above it. Diffs, generators and probe files are kept in
+`%LOCALAPPDATA%\claude-runs\cereal\2026-12-13-struct-copy-protos` (below "evidence"; diffs in `diffs/`);
+trees under `~/g2r4/rv/e1/n`.
+
+| Tree | Corpus | New code |
 |---|---|---|
-| HEAD (`out/i1t3`) | 1302, 1095, 355, 3711, 5486 | |
-| in the prover (`sc2`; cut variant `rv/e1/screv/cut1/t6`) | 1338, 1130, 356, 3888, 5801 | +348 -10 in five prover files (cut: +261 -12) |
-| i1 the split (`rv/e1/screv3/fin/fa`, `fa.diff`) | 1331, 1123, 356, 3875, 5769 | `prove_split.c` 258 lines; `tcfg.c` +32 -31, `tcfg_int.h` +8; no prover line |
-| i1 and j1 (`fin/fb`, `fb.diff`) | 1335, 1127, 356, 3892, 5801 | fa and +23 -12 over `prove_scan.c`, `prove_run.c`, `prove_int.h`, `prove_pois.c` |
+| HEAD | 1302, 1095, 355, 3711, 5486 | |
+| T1 overwrite (`ovw/h3`, `h3_vs_head.diff`) | 1306, 1099, 355, 3728, 5518 | +68 -43 in eight files |
+| T2 the split (`comb/c1`, `c1_vs_h3.diff`) | 1335, 1127, 356, 3892, 5801 | `prove_split.c`, 258 lines |
+| T3 call result (`comb/c2`, `c2_vs_c1.diff`) | 1362, 1154, 375, 4191, 6123 | `prove_split.c` +116 -2 |
 
-- Where both translate (1331), `fb` and `sc2` have the same goals, 5 functions in another order; on
-  integer-only records `fa` translates the 1330 of `sc1` and one more.
-- `sc2` translates 7 functions `fb` does not (`do_undef`, `record`, `add_read`, `call_row`, `search_free`,
-  `fixset_add`, `take_job`: each stops at a pointer leaf, where the scalar `d->p = s->p` stops in HEAD); `fb`
-  translates 4 `sc2` does not (`call_pure`, `declared_of`, `fkids`, `by_pos`, from j1). Of the 100 surveyed
-  definitions, `fb` translates 24 and `sc2` 29.
-- j1 alone: those 4 functions, the goldens `pp_store` and `unseq_reg`, and 44 refusal texts change; the generic
-  "not one of the pointer's integer arrays" falls from 41 functions to 11; no goal list changes.
-- Soundness of `fb`: no false proof in 72 seeded runs of 150 generated bodies with 3 claims each, 32,400 claims
-  against gcc (member-indexed addresses, nested records, seven pointer layouts; 6,113 proved, of which 203 with
-  a pointer member), in about 30,000 more from a second reviewer's generators, or in about 550 hand probes (the
-  last two as the round-3 reviewers reported them; round 4 did not rerun them). The first spike did prove a
-  false claim (`a[a[0].i] = *s`); S3 is its fix, and the mutant without it gave false proofs on both seeds
-  tried (25 and 7, round 3's report), but fails no golden unless the test pins the state (T1).
-- `fb`'s verdict lines are identical under `--prove` alone and with each of `--dump-cfg`, `--verify-cfg`,
-  `--dump-asm` on 249 files (the exception, `call_void_cond.c`, segfaults in HEAD under all three). Its suite:
-  2735 passed, 8 failed, the 8 being the goldens this plan regenerates.
-
-## Decide
-
-**Decide (mechanism)**
-
-Searched: removed the copy concept from the prover (i1: it survived and is recommended); removed i1's register
-temporaries (free: S2) and its leaf cap; removed its flag gate by running it as the first step of the prove
-consumer, the last row of the consumer table (inside `lower` the verdict depended on `--dump-cfg`, and the code
-generator and interpreter need the record store whole); removed the type walk in favour of "the arrays in the
-byte range" (fails: a pointer member nothing names must still go stale); a record-valued SMT array per
-allocation (not built: sequence and poison keys are per (allocation, offset)); rebinding the destination's
-pointer cell (needs a pointer value that depends on state: parked with "a pointer that is assigned two
-allocations").
-
-- i1 **Split before the prover** (recommended; novel: derived from the fact that HEAD already proves `d->a = s->a` and stale-marks `d->p = s->p`; no surveyed prover desugars a copy at this layer): the prove consumer first rewrites each record store statement into one store per leaf.
-    - Pro: the prover gains no rule: poison keys, dead stores, stored marks, loop-head staleness, width clashes and windows are the scalar store's; Con: a copy inside an expression stays refused (splitting it would add sequence points and hide an unsequenced conflict); 7 functions `sc2` translates stay refused.
-- i2 **Leaf-wise copy in the prover**: a record store evaluated as read all leaves, write all leaves, with its own scan pass and stale rule.
-    - Pro: those 7 functions; Con: it restates the scalar store's rules, and review found two of them missing from the first draft and one that no golden caught (mutant trees `screv/snd/m1t`, `screv/cut1/t5`, `t2`).
-
-**Decide (nodes the split leaves behind; only under i1)**
-
-The split appends nodes and replaces statements in the blocks; the old record store stays in the node table
-(the interpreter keeps its statement lists by node id). The prover's scans walk every node, placed or not, so
-a dead node can refuse a function or name the wrong cause. This is a decision because j1 changes verdicts of
-functions that contain no copy (Measured).
-
-Searched: overwriting the dead nodes (breaks `--prove --eval-sweep`); a skip set handed over by the split (j2's
-verdicts with j1's texts and an interface of its own; not built).
-
-- j1 **Scans use the walk's `live` set** (recommended; novel, from the observation that the sequence walk already computes which nodes are placed): `live` is marked at the head of `analyse` instead of in `seq_mark`; nine scan loops (eight in `prove_scan.c`, one in `inherit`) skip a node that is not live (`live_node`, true for a spec pool, which has no blocks); the label, case and declaration pre-pass of `scan_syms` stays over all nodes.
-    - Pro: one rule for every dead node, also the clones lowering itself leaves; 30 functions get the right refusal text; Con: HEAD verdicts change for 4 corpus functions (refused to translated), `pp_store` (refused to translated) and `unseq_reg` (two functions from unsupported to a not-proved bounds goal on a callee without a contract).
-- j2 **Leave the scans**: only the split lands.
-    - Pro: no HEAD verdict changes; Con: a copy of a record whose first member is a pointer is refused under the generic text.
-
-## Deeper survey of the two decisions (2026-12-13; five researchers, four skeptics; trees under `~/g2r4/rv/e1/dec`)
-
-Not yet folded into the Decide groups, Rules or Tasks above; where it contradicts them, this section is right.
-
-- **The 7 functions are a gap of the scalar pointer store, not of the split.** HEAD refuses the same shapes
-  written by hand (`dec/ptrleaf/p/q2.c`). A rule "a store to a pointer cell whose value is a load of a pointer
-  field or element takes it without loading it" (`dec/ptrleaf/gen3`, `fb` and +77 -1 in the prover) translates
-  all 7: 1346, 1138, 357, 3927, 5865, nothing lost on the corpus, no false proof in 28 seeds of generator C and
-  about 70 hand probes. Open in the prototype: an assignment whose value is used (`(d->p = s->p) != 0`) goes
-  from translated to refused; the first build proved a false claim through `*(int **)a` (fixed in `gen3` only,
-  the HEAD-only build `hq` still has it); the generators never alias pointer targets.
-- **`sc2` proves a function with an unsequenced access** (`(*d = *s, 1) + (s->p = q, 2)`, `dec/ptrleaf/p/un.c`):
-  it logs no read of a source pointer leaf. A third scalar-store rule missing from i2.
-- **i2 does translate a copy under a comma, a cast to void and a `?:` arm** (not a chain, an argument, a return
-  or a list element), and gains no corpus function from it; 7 names first-refuse there under `fb`.
-- **Next blockers under `fb`** (first refusal, names): `memset`/`memcpy` of a record 130, a call result as the
-  source 104, by value 17, compound literal 16, pointer leaf 15. A call-result source built on the split
-  (`dec/rules/bins/m_call`): +25 translated, +19 fully proved, nothing lost, hand probes only.
-- **S3's two hoists are what keeps i1 sound** (each mutant proves a false claim; neither fails a golden or the
-  corpus). The refusal on `?:`, `&&`, `||` never fires after lowering; the comma refusal and the 8-operand
-  limit can go (probes only). Run for every consumer, the split makes the evaluator trap on a copy of a record
-  with an uninitialised member, so it stays in the prove consumer.
-- **j1 is a fix of HEAD on its own**: applied to HEAD without the split, +4 translated (the 4 functions; a dead
-  original and its live clone each made an allocation), 9 texts, nothing lost, one golden (`unseq_reg`). The 44
-  texts and `pp_store` of Measured belong to `fa` against `fb`, not to j1. With `live_node` always true only
-  one golden fails. Dead nodes are 7.6% of HEAD's nodes, all left by `tcfg.c`.
-- **Overwriting dead nodes does not break `--prove --eval-sweep`** (205 files byte-identical; the Searched line
-  of the second group is wrong). `dec/dead/cmpo` overwrites every unplaced node with a no-op at the end of
-  lowering and after the split, with one bit for "a label or case can be entered": identical to `fb` on every
-  corpus function and text, +46 -4 over `fa`; the prover's `live` set then changes nothing (its deletion is not
-  built). `dec/dead/fo` overwrites only the store the split replaced (6 lines): j2's verdicts, 30 texts fixed.
-- **j1 and the overwrite both refuse a shape HEAD translates**: `int *p = &d[(x > y) ? x : y].x` (not proved in
-  HEAD and `fo`, refused in `fb`, `j1`, `cmpo`); 6 of 864 generated functions, none in the corpus.
-- **No false proof from j1**: no evaluated node is ever dead (trap build, 204 corpus files and 189 goldens),
-  about 190 probes, 864 generated functions, 63 mutant runs.
+- **T1.** The 4 new functions (`call_pure`, `declared_of`, `fkids`, `by_pos`) had a dead original and a live
+  clone that each made an allocation. 12 refusal texts change; the golden `unseq_reg` changes (two functions
+  from unsupported to a not-proved bounds goal on a callee without a contract). Suite 2742 passed, 0 failed
+  (HEAD 2741); `--prove --eval-sweep=24,1234` equal to HEAD's on 298 of 299 outputs, the last (`cfg/flow.c`)
+  timing out in HEAD at 600 s and equal at 2400 s; 47 probe files, about 1400 functions against gcc: nothing
+  proved that HEAD refuses or disproves except five true ones and the banner-7 shapes below.
+- **T1 needs the refusal "a pointer register with no single allocation" decided after the fixpoint.** HEAD
+  decides it inside `resolve_ptrs`, before the `make_addr`/`resolve_ptrs` loop can make the window a register
+  waits for; `int *p = &d[(x > y) ? x : y].x` translated only because the dead original made that window
+  early. Without the move, the overwrite refuses 8 probe functions HEAD translates (two of them proved).
+- **T1 widens a documented false proof.** Two locals bound to two calls of one callee are distinct objects
+  (banner entry 7; HEAD proves the false `al1` of `docs/PROVE_CALLRES_PLAN.md`, probe `r0f`). With the
+  overwrite the same holds when the call's argument holds `?:`, `&&` or `||` (probes `r1f` to `r4f`: refused
+  in HEAD, proved after T1).
+- **T2.** On integer-only records the split translates what the in-prover copy does and one more function. Of
+  the 100 surveyed definitions it translates 24.
+- **S3's two hoists and its comma refusal are what keeps the split sound.** The mutant without the
+  integer-read hoist and the one without the side-effect hoist each prove false claims, and neither fails a
+  golden or the corpus; the alias generator (T2) finds both (16 and 19 functions on seeds 1 to 32). Without
+  the comma refusal `d[(100 / k, k = 1, 0)] = d[2]` is proved (the store is hoisted before the division; probe
+  `cm2`, found by round 5, corpus and goldens equal). The refusal on `?:`, `&&`, `||` never fires after
+  lowering; the 8-operand limit and the `va_arg`, hoisted-type and empty-record refusals change no verdict
+  (the prover refuses those itself; an empty record is zero stores). Run for every consumer, the split makes
+  the evaluator trap on a copy of a record with an uninitialised member, so it stays in the prove consumer.
+- **No other false proof found in the split**: the alias generator on seeds 1 to 32, 8901 functions per tree
+  under four alias classes against gcc with ASan and UBSan, 1096 fully proved on the split; before it 72
+  seeded runs (32,400 claims), about 30,000 more functions and about 550 hand probes with distinct buffers.
+  Limits: the generator emits no call, no comma and no dead node; 20% of the proved functions are violated
+  when parameters overlap, which the banner's first assumption excuses as read here (d == s, s == d + k, an
+  int pointer into a record).
+- **T3.** The first prototype had three false proofs, each found by a different means: an address read hoisted
+  before the call (generator), a lost unsequenced goal for `d[i] = mk(i++)` (hand probe), and
+  `struct R t = f(&t, x)` proved from the callee's `ensures p->i == 0` because the declaration path wrote no
+  leaf (skeptic; no generator emits that shape). After the first two fixes: no false proof in 15,000 generated
+  functions (1,747 fully proved of the first 11,400) and about 240 hand probes; the third was checked on the
+  corpus and about 130 probes. It has two forms: refuse a call that names the declared local (the table's
+  row), or give the declaration the assignment's path (C1 as written, tree `callres_v/t4`; 1360, 1152, 375,
+  4189, 6116: `ev_add_data` and `lsp_cdiags_copy` then stop at a pointer leaf). 16 mutants: 12 fail the draft
+  golden, one fails only a probe (`stores_first`), three fail nothing (`no_pun` changes text only;
+  `no_args_post` and `decl_keeps_init` unexplained).
+- **The three compose** (`comb/c1`, `c2`, built from the three prototypes without a conflict): tuples and goal
+  lists equal to the separate prototypes' (three refusal texts differ, by N2); suite 2737 passed, 7 failed,
+  the 7 being the goldens T2 regenerates; alias seeds 1 to 8 without a false proof; `--verify-cfg` without a
+  finding on 1151 test files; verdict lines identical under `--prove` alone and with each of `--dump-cfg`,
+  `--verify-cfg`, `--dump-asm` on 190 files (`call_void_cond.c` segfaults in HEAD under all three). Without
+  the overwrite after the split, `path_refuse` and `pp_store` fail. `c1` still has the refusals and the limit
+  S3 drops, and S1's leaf count.
 
 ## Rules
 
+- **N1 Unplaced nodes are no-ops.** At the end of lowering (`tast_cfg`, after the mark, before every consumer)
+  each node no placed block reaches is overwritten: `TO_NOP`, no kids; ids stay. The split, which adds nodes
+  after lowering, is followed by the same overwrite. Every scan and walk over `e->nodes` is then over nodes
+  that run, and the prover keeps no live set.
+- **N2 A refusal waits for the fixpoint.** "a pointer register with no single allocation" is decided once,
+  after the `make_addr`/`resolve_ptrs` loop in `scan_nodes`, never inside `resolve_ptrs`.
+- **N3 Mid-body entry is read from the graph.** `nobind` is "the function has a label" (`labs.len > 0`); the
+  pre-pass over label, case and default nodes goes. Those nodes are never placed, so N1 blanks them, and with
+  the pre-pass kept `nobind_skip` is proved falsely. A switch needs no clause: the prover refuses every one.
 - **S1 What is split.** A block statement that is a store of record type whose right side is a load of an
-  lvalue, or a record local whose one initialiser is such a load. A copy that is an operand (comma, cast to
-  void, `?:`, a chained assignment, an initialiser list element) is not a statement and is left alone, as is
-  one with an lvalue rooted in a register. The record is complete, not a union, packed or variably modified,
-  has at least one leaf, and every member at any depth is an integer, a pointer, or such a record; no bit-field,
-  named or not (test `FF_BITFIELD`, not `width`: `int :0` has width 0, the one gap in `fa`); no member, and neither lvalue's type, is `volatile` or `_Atomic` (tested before recursing).
-  Anything else is left as it is and refused as today.
+  lvalue, or a record local whose one initialiser is such a load. A copy that is an operand (cast to void,
+  `?:`, a chained assignment, an initialiser list element) is not a statement and is left alone, as is one
+  with an lvalue rooted in a register. The record is complete, not a union, packed or variably modified, and
+  every member at any depth is an integer, a pointer, or such a record; no bit-field, named or not (test
+  `FF_BITFIELD`, not `width`: `int :0` has width 0); no member, and neither lvalue's type, is `volatile` or
+  `_Atomic` (tested before recursing). Anything else is left as it is and refused as today.
 - **S2 One store per leaf.** `dst.leaf = src.leaf` in member order, pointers included, no temporaries and no
   cap: each leaf is its own array, read once and written once, and C allows only exact overlap or none
   (6.5.16.1p3; a cast view that overlaps partly is refused as today), so `a[i] = a[j]` and `*p = *p` need no
   ordering rule. A pointer leaf is HEAD's pointer-field store: the cell goes stale and a later load through it
   is refused.
-- **S3 Addresses are evaluated once.** In either address, a subtree with a side effect, and an integer-typed
-  read of memory (a load of anything but a register or a plain symbol), is hoisted to a fresh register before
-  the first store: the destination's first, then the source's, each in operand order; only that subtree, since
-  a register holding a whole address is a pointer register, which the prover refuses after a call. The rest is
-  cloned per leaf (the prover refuses a node with two evaluated parents); a pointer-typed read stays in the
-  clone, because only a pointer-leaf store changes a pointer cell and a read through that cell is then refused.
-  The statement is left alone if either address holds `?:`, `&&`, `||`, a comma or `va_arg` outside a subtree
-  that is hoisted whole (a pure one too: `a[c ? 0 : 1] = *s`), if a cloned node has more than 8 operands, or
-  if a hoisted subtree yields neither an integer nor a pointer.
-- **S4 Bookkeeping.** The pass appends nodes, replaces statements in the block vectors and keeps the graph's
-  statement count (`adj`) and register tags as `check` expects them; it edits no existing node. Each statement
-  the pass pushes takes the replaced statement's position, root register and sequence flag; a hoist is tagged
-  with its own register, unsequenced. A local initialiser becomes the declaration without its initialiser, then the stores.
+- **S3 Addresses are evaluated once.** In either address, a subtree with a side effect (a `va_arg` is one),
+  and an integer-typed read of memory (a load of anything but a register or a plain symbol), is hoisted to a
+  fresh register before the first store: the destination's first, then the source's, each in operand order;
+  only that subtree, since a register holding a whole address is a pointer register, which the prover refuses
+  after a call. The rest is cloned per leaf (the prover refuses a node with two evaluated parents), with any
+  number of operands (a vector, no `alloca`); a pointer-typed read stays in the clone, because only a
+  pointer-leaf store changes a pointer cell and a read through that cell is then refused. The statement is
+  left alone if either address holds a comma: a hoist would move an effect before the comma's left operand.
+- **S4 Bookkeeping.** The pass appends nodes and replaces statements in the block vectors; it edits no
+  existing node. Each statement it pushes takes the replaced statement's position, root register and sequence
+  flag; a hoist is tagged with its own register, unsequenced. A local initialiser becomes the declaration
+  without its initialiser, then the stores. `check` runs before the prove consumer, so nothing verifies the
+  graph's statement count (`adj`) after the split, and the pass does not maintain it.
+- **C1 A call result as the source** (T3). `dst = f(args)` and `struct T t = f(args)`, the call being the
+  whole source: the call stays as an expression statement, its result is a fresh record local the call leaves
+  free, and S2 copies it into the destination; a declaration becomes the declaration without its initialiser,
+  the call, the stores. An assignment is left alone when the destination holds a memory read other than a
+  local or symbol load, an effect, `?:`, a comma or `va_arg` (the callee may run before or after it), or an
+  argument holds a store, an increment, an intrinsic, asm, a statement expression, `?:`, `&&`, `||`, a comma
+  or `va_arg` (HEAD owes an unsequenced goal there); both forms for the records S1 leaves alone. A call that
+  is indirect, unprototyped or variadic is refused by the call rule as today. A record call as a statement
+  (`mk(x);`) is accepted as a discarded result.
 
 ## End-state fit
 
 | Change | Where | Replaces | Deletes |
 |---|---|---|---|
-| the split: leaf walk (count, then emit), hoist-or-clone, the two rewrites | new `src/c/prove_split.c` (258 lines), called first in `run_prove` | the refusals of the Goal for the shapes of S1 | nothing |
-| `cfg_clone`, `cfg_newn`, `cfg_tag`, `cfg_reg_node`, `cfg_reg_load` | `tcfg.c`, `tcfg_int.h` (`tcfg.c` 1065 to 1067 lines, outside the size guard) | five statics, renamed and exported | nothing |
-| scans over live nodes (j1) | `prove_scan.c`, `prove_run.c` (`inherit`), `prove_int.h` (`live_node`) | nine loops over `e->nodes` | the 4-line `live` marking in `seq_mark` (`prove_pois.c`), moved to `analyse` |
-| tests | new `tests/prove/struct_copy.c`; a `tests/run.sh` row for flag independence; regenerated `call_unused_local`, `field_refuse`, `init_ptr`, `obj_init_mem`, `obj_refuse`, `path_refuse`, and with j1 `pp_store`, `unseq_reg` (its comment on dead copies rewritten) | | |
-| guard | none new: the pass creates no array and no cell (`j_creators` covers `prove_*.c`) | | |
+| overwrite of unplaced nodes (`cfg_compact`, static), the verify-cfg line "N node(s) neither placed nor a no-op" | `tcfg.c` (`tast_cfg`, `run_prove`, `check`) | nothing | the prover's `live` field, its marking and four tests, `seq_live`, the `seq_dead` guard on it, `bind_local`'s first-declaration return, the label pre-pass |
+| the split: leaf walk, hoist-or-clone, the two rewrites; with T3 the call-result source | new `src/c/prove_split.c`, called first in `run_prove` | the refusals of the Goal for the shapes of S1 (and C1) | nothing |
+| `cfg_clone`, `cfg_newn`, `cfg_tag`, `cfg_reg_load`, `cfg_set_stmt` (the register store `reg_set` builds, shared with the split's hoist) | `tcfg.c`, `tcfg_int.h` | statics, renamed and exported | nothing |
+| tests | new `tests/prove/dead_window.c`, `struct_copy.c`, with T3 `struct_call.c`; new `tests/fuzz_alias.py` beside `fuzz_gcc.py`; a `tests/run.sh` row for flag independence; regenerated `unseq_reg` (T1), `call_unused_local`, `field_refuse`, `init_ptr`, `obj_init_mem`, `obj_refuse`, `path_refuse`, `pp_store` (T2) | | |
+| guard | the verify-cfg line: the mutant "nodes without kids are not overwritten" (`var_m1b`) fails three `tests/cfg` goldens and `eval_sweep` through it, and no prove golden. No array or cell is created (`j_creators` covers `prove_*.c`) | | |
 
 ## Tasks
 
-- **T1 The split.** `prove_split.c` and the exports, as `fa` with S1's `FF_BITFIELD` test. `tests/prove/struct_copy.c`, true and false twin
-  each: through a window both ways and at an unknown index; overlap, self-copy, `a[i] = a[j]`; a nested record;
-  `_Bool`, enum, mixed widths; 65 members; a local initialiser then either side modified; a local nothing
-  names; a loop that copies, with a `requires` on the destination leaf's entry value, read after the loop; a
-  destination address with a side effect; with the state pinned by a guard (`if (a[0].i != 0 || s->i != 1 ||
-  s->j != 7) return 1;`), a destination and a source address that read a member the copy writes
-  (`a[a[0].i & 3] = *s`, `p[p->n] = *s`, a local array, an array member); a member read at another width before
-  and after; a pointer member first, middle, last and alone; a load through a copied pointer, through a window
-  and at a loop head (refused); an alias bound before the copy (proves); a pointer read in each address that
-  the copy overwrites (refused); each operand form of S1, a register-rooted lvalue and control flow in an
-  address (left alone); every record refusal of S1 including an empty record, `int :0`, `volatile` two records
-  deep and `int *volatile`. Checks that can fail: the `tests/run.sh` row runs that file under each of
-  `--dump-cfg`, `--verify-cfg`, `--dump-asm` and compares verdict lines with the plain run; every non-prove row
-  of the suite unchanged; corpus verdict lines equal to `fa`'s (`rv/e1/screv3/fin/out`), except where `int :0` is now refused; the round-3 generators
-  (`rv/e1/screv3/fin/fuzz3.py`), 20 seeds each, 0 false proofs against gcc.
-- **T2 Live scans** (only with j1), as `fb` less `fa`, its own commit. Check: corpus goal lists equal T1's;
-  the commit lists the 4 functions and the two goldens that change.
-- **T3 Close.** `PARKED.md`: trim the struct-copy clauses of "Struct fields `--prove` does not model", "Local
+- **T1 Overwrite, on HEAD, before the split; two commits.** First N2 with `tests/prove/dead_window.c`
+  (evidence `fix.diff`; the test passes before and after and fails once N1 lands without N2; no golden
+  changes). Then N1, N3 and the deletions of End-state fit, as `n/ovw/h3` less the switch clause and the
+  root-tag clearing (neither changes an output), with `unseq_reg` regenerated. Per Decide p, `r0f` to `r4f`
+  (evidence `probes/ovw_v/v4.c`) join `unseq_reg.c` as pins of banner entry 7, expected proved. Checks that
+  can fail: Measured T1's suite, corpus (`out/n_ovw_v_h3`) and eval-sweep results reproduce. Docs: the
+  "Dead-clone hazard" paragraph of `docs/PROVE_CALLRES_PLAN.md` and line 85 of `docs/PROVE_UNSEQ_PLAN.md` get
+  a pointer to this plan (the hazard is gone; `PARKED.md` has no such row).
+- **T2 The split.** `prove_split.c` and the exports, as `n/comb/c1` with S1 and S3 as written here: the
+  `FF_BITFIELD` test, no leaf count, no control-flow, `va_arg` or hoisted-type refusal, a vector for the operands (evidence `s4_vs_c1.diff`: the control-flow refusal gone, the comma
+  refusal kept, the operand list dynamic but with `alloca`, which the repo does not use; the leaf-count, `va_arg`
+  and hoisted-type cuts are `cut_f`, `cut_g` and `cut_h_vs_c1.diff`).
+  `tests/prove/struct_copy.c`, true and false twin each unless a verdict is named: through a window both ways
+  and at an unknown index; overlap, self-copy, `a[i] = a[j]`; a nested record; an empty record; `_Bool`, enum,
+  mixed widths; 65 members; a local initialiser then either side modified; a local nothing names; a loop that
+  copies, with a `requires` on the destination leaf's entry value, read after the loop; a destination address
+  with a side effect (`d[k++ & 3] = s[3]`, claim on `k`); with the state pinned by a guard
+  (`if (a[0].i != 0 || s->i != 1 || s->j != 7) return 1;`), a destination and a source address that read a
+  member the copy writes (`a[a[0].i & 3] = *s`, `p[p->n] = *s`, a local array, an array member); a member read
+  at another width before and after; a pointer member first, middle, last and alone; a load through a copied
+  pointer, through a window and at a loop head (refused); an alias bound before the copy (proves); a pointer
+  read in each address that the copy overwrites (refused); a comma in an address, `cm1` and `cm2` of evidence
+  `probes/rev5/cm.c` (refused); `va_arg` and a record-typed call in an address (refused by the prover); each
+  operand form of S1 and a register-rooted lvalue (left alone); every record refusal of S1 including `int :0`,
+  `volatile` two records deep and `int *volatile`. `tests/fuzz_alias.py` (evidence `alias/alias.py`). Checks
+  that can fail: the `tests/run.sh` row runs `struct_copy.c` under the three flags and compares verdict lines
+  with the plain run; every non-prove row of the suite unchanged; corpus verdict lines equal to
+  `out/n_comb_c1`, except where `int :0` is now refused and an empty record translates; `fuzz_alias.py` seeds
+  1 to 32 with no false proof, and at least one on each of the two hoist mutants (run at close and on a change
+  to `prove_split.c`, about 5 minutes a seed, not in the suite).
+- **T3 Call result** (per Decide o), as `n/comb/c2` with the declaration path of `callres_t4_vs_t3.diff`: C1,
+  `tests/prove/struct_call.c` (evidence `callres/struct_call.c`, 45 cases, regenerated on the result, plus
+  `x01`, `x02`, `y3`, `y4` of `callres/v3.c` and `v4.c` and probe `r2` of `callres/p8.c`, which fails
+  `stores_first`). `fuzz_alias.py` gains the body shapes of `callres/gen4.py` and `gen7.py` (record-returning
+  callees with contracts, call-first twins) and a callee given the destination's or the declaration's own
+  address. Delete what `no_args_post` and `decl_keeps_init` mutate if no probe needs it. Checks: corpus equal
+  to `out/n_callres_v_t4`; the generator finds the three first-prototype false proofs on their trees
+  (`callres_t0_vs_cmpo.diff`, `callres_t3_vs_cmpo.diff`) and none on the result.
+- **T4 Close.** `PARKED.md`: trim the struct-copy clauses of "Struct fields `--prove` does not model", "Local
   objects beyond L1" and "Array members `--prove` still refuses"; add rows, each with a trigger: a copy inside
-  an expression; the 7 functions (a pointer leaf's stale cell); a struct assigned a call's result or a compound literal (6 of
-  the survey's 96, `docs/PROVE_CORPUS.md` "g3"); `memset` and `memcpy` of a record; an array member in a
-  copied record; the S3 refusals; the segfault on `tests/prove/call_void_cond.c` under the three dump flags
-  (HEAD too). Rules to `docs/PROVE_OBLIGATIONS_DESIGN.md`, Measured to `docs/PROVE_CORPUS.md`. Mutation sample,
-  each failing a golden: the integer-read hoist removed; the side-effect hoist removed; the whole address
-  hoisted; each `volatile` test removed; the statement test, the register-root test and the control-flow test
-  removed; the split run for a packed record and for a bit-field; with j1, `live_node` always true. Gate
-  through `run.ps1`; one whole-branch review; `status: done`.
+  an expression; the pointer-store rule (evidence `gen3_vs_fb.diff`, +77 -1; open: the value-used assignment,
+  no aliased-target probe); a compound literal as the source (and the call result if T3 is not built);
+  `memset` and `memcpy` of a record; an array member in a copied record; a comma in a split address; banner
+  entry 7 reaching calls with `?:` arguments; the segfault on `tests/prove/call_void_cond.c` under the three
+  dump flags (HEAD too). Rules to `docs/PROVE_OBLIGATIONS_DESIGN.md`; Measured to `docs/PROVE_CORPUS.md`, with
+  the next first refusals under the split (`memset`/`memcpy` of a record 130, a call result 104, by value 17,
+  compound literal 16, pointer leaf 15). Mutation sample, each failing a named `struct_copy.c` case: the whole
+  address hoisted; the comma refusal removed; each `volatile` test removed; the statement test and the
+  register-root test removed; the split run for a packed record and for a bit-field; the overwrite after the
+  split removed (fails `path_refuse` and `pp_store`). Gate through `run.ps1`; one whole-branch review;
+  `status: done`.
 
 ## Review log
 
-Four rounds, twelve Sonnet reviewers; rounds 1 to 3 each had a cut-only or consistency reviewer.
-
-- Round 1 (on a draft that recommended the in-prover copy): about 200 new probes, no false proof; two rules the
-  code needs missing from the text; a false guard claim; 90 lines cut; a 165-line spike of the split equal to
-  the in-prover copy on integers, which reversed the recommendation.
-- Round 2 (on the split): two reviewers independently found the spike's false proof and its fix (S3); one built
-  the split as the prove consumer's first step and passed the flag and suite checks (S4); the leftover-node
-  defect (second Decide group); temporaries, a rule, a task and a Decide group cut; three wrong counts.
-- Round 3 (the final shape built as `fa` and `fb`, then attacked): no false proof in about 60,000 generated
-  functions and 150 new probes; j1 is not neutral to HEAD (now the reason for its Decide group); `record` and
-  `add_read` stay refused; conditions S1 and S3 relied on but did not state; the hoist mutant fails no golden
-  unless the state is pinned; Measured rewritten on the final trees.
-- Round 4 (text against the trees, nothing built): S3's control-flow condition stated the wrong way round for
-  a pure `?:`; S1 did not say how to see `int :0`; six wrong counts (the fuzz total, 22 and 27 of 97, ten
-  loops, 16, 85, "function for function"); one Pro nothing measured, cut. Corpus tuples, function lists, line
-  counts, flag and suite results recomputed and equal. No fifth pass was run on these corrections.
+Five rounds of Sonnet reviewers, a cut-only or consistency reviewer in rounds 1 to 3 and 5; between rounds 4
+and 5 a survey with follow-up prototypes (2026-12-13, sixteen researchers and skeptics), the source of Decided
+and Measured. Round 1 reversed the in-prover copy for the split. Round 2 found the spike's false proof (S3)
+and the leftover-node defect. Round 3 found that skipping dead nodes is not neutral to HEAD. Round 4 corrected
+S3's control-flow condition. The survey's skeptics refuted "no false proof" for the first call-result tree
+(`f(&t)`), found the banner-7 widening and showed three "fuzz clean" claims vacuous. Round 5 (this text
+against the trees): the comma false proof, which reversed "drop the comma refusal"; the switch clause, the
+leaf count, the `va_arg` and hoisted-type refusals, the root-tag clearing and a second `check` cut as dead;
+six wrong counts. No sixth pass was run on these corrections.
