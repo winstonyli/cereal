@@ -580,9 +580,11 @@ int paddr_dst_true(struct T *t, struct T *s)
 }
 int paddr_dst_false(struct T *t, struct T *s)
 {
+#pragma cereal requires $len(t->self) >= 1
 #pragma cereal ensures return == 1
+    int a0 = t->self->a;
     *t->self = *s;
-    return 1;
+    return t->self->a == a0 && 1;
 }
 int paddr_int_true(struct PF *d, struct PF *s)
 {
@@ -593,10 +595,12 @@ int paddr_int_true(struct PF *d, struct PF *s)
 }
 int paddr_int_false(struct PF *d, struct PF *s)
 {
-#pragma cereal requires $len(d) >= 4 && $len(s) >= 1
+#pragma cereal requires $len(d) >= 4 && $len(d->p) >= 1 && $len(s) >= 1
 #pragma cereal ensures return == 1
+    int k = *d->p & 3;
+    int a0 = d[k].a;
     d[*d->p & 3] = *s;
-    return 1;
+    return d[k].a == a0 && 1;
 }
 
 /* ---- a comma, a va_arg, a record-typed call in an address: refused ---- */
