@@ -1105,7 +1105,8 @@ void tast_cfg(El *e, uint32_t root, FILE *out)
     } else {
         ord = by_pos(&L);
         ijmp_targets(&L, &ij);
-        L.nstruct = struct_stmts(&L, root);
+        if (on_check(&e->c->opt))               /* only check reads it, and cfg_compact below overwrites the tree it counts */
+            L.nstruct = struct_stmts(&L, root);
         mark(&L, ord[0], &ij);
         cfg_compact(&L);
         for (i = 0; i < sizeof cons / sizeof *cons; i++)
