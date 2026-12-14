@@ -70,6 +70,13 @@ static inline uint32_t kid(Cfg *L, uint32_t n, uint32_t j)
     return L->e->kids.data[nd(L, n)->kid0 + j];
 }
 
+/* tcfg.c: the node and root-tag makers the lowering uses, and a pass over the built graph (prove_split.c) shares. */
+void cfg_tag(Cfg *L, uint32_t n, uint32_t r1, bool seq);
+uint32_t cfg_clone(Cfg *L, TNode proto, const uint32_t *k, uint32_t nk);
+uint32_t cfg_newn(Cfg *L, int op, TypeId ty, SrcLoc loc, int64_t val, const uint32_t *k, uint32_t nk);
+uint32_t cfg_reg_load(Cfg *L, uint32_t r, TypeId ty, SrcLoc loc);
+uint32_t cfg_set_stmt(Cfg *L, uint32_t r, TypeId ty, uint32_t v);
+
 /* cgx86.c: the function as x86-64 assembly (AT&T syntax) on out, or a
  * comment line saying why not.  ord lists the placed blocks in order. */
 void x86_func(Cfg *L, const uint32_t *ord, FILE *out);

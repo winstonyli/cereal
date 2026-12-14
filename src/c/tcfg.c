@@ -52,7 +52,7 @@ static uint32_t open_cur(Cfg *L)
 
 /* Root n (a statement or a terminator's value) feeds register r1 - 1 (0: none); seq: a sequence point follows it before that
  * register is read.  The prover replays a root's accesses where its register is loaded (prove_seq.c, docs/PROVE_UNSEQ_PLAN.md T3). */
-static void tag(Cfg *L, uint32_t n, uint32_t r1, bool seq)
+void cfg_tag(Cfg *L, uint32_t n, uint32_t r1, bool seq)
 {
     if (!r1 || n == TN)
         return;
@@ -66,7 +66,7 @@ static void push_st(Cfg *L, uint32_t n, uint32_t r1, bool seq)
 {
     uint32_t cb = open_cur(L);
     vec_push(&L->b.data[cb].st, n);
-    tag(L, n, r1, seq);
+    cfg_tag(L, n, r1, seq);
 }
 
 /* The current block ends; its value val, a root, feeds L->creg. */
@@ -74,7 +74,7 @@ static void ends(Cfg *L, int term, uint32_t val, uint32_t a, uint32_t b, bool se
 {
     uint32_t cb = open_cur(L);          /* before the address: open_cur may grow the block vector */
     CBlk *k = &L->b.data[cb];
-    tag(L, val, L->creg, seq);
+    cfg_tag(L, val, L->creg, seq);
     k->term = (uint8_t)term;
     k->val = val;
     k->a = a;
@@ -151,7 +151,7 @@ static bool is_lv_op(int op)
 }
 
 /* A new node like `proto` with the given kids. */
-static uint32_t clone(Cfg *L, TNode proto, const uint32_t *k, uint32_t nk)
+uint32_t cfg_clone(Cfg *L, TNode proto, const uint32_t *k, uint32_t nk)
 {
     uint32_t j;
     proto.kid0 = (uint32_t)L->e->kids.len;
@@ -162,8 +162,7 @@ static uint32_t clone(Cfg *L, TNode proto, const uint32_t *k, uint32_t nk)
     return (uint32_t)L->e->nodes.len - 1;
 }
 
-static uint32_t newn(Cfg *L, int op, TypeId ty, SrcLoc loc, int64_t val, const uint32_t *k,
-                     uint32_t nk)
+uint32_t cfg_newn(Cfg *L, int op, TypeId ty, SrcLoc loc, int64_t val, const uint32_t *k, uint32_t nk)
 {
     TNode t;
     memset(&t, 0, sizeof t);
@@ -171,38 +170,45 @@ static uint32_t newn(Cfg *L, int op, TypeId ty, SrcLoc loc, int64_t val, const u
     t.ty = ty;
     t.loc = loc;
     t.val = val;
-    return clone(L, t, k, nk);
+    return cfg_clone(L, t, k, nk);
 }
 
 static uint32_t reg_node(Cfg *L, uint32_t r, TypeId ty, SrcLoc loc)
 {
-    return newn(L, TO_REG, ty, loc, r, NULL, 0);
+    return cfg_newn(L, TO_REG, ty, loc, r, NULL, 0);
 }
 
-static uint32_t reg_load(Cfg *L, uint32_t r, TypeId ty, SrcLoc loc)
+uint32_t cfg_reg_load(Cfg *L, uint32_t r, TypeId ty, SrcLoc loc)
 {
     uint32_t k = reg_node(L, r, ty, loc);
-    return newn(L, TO_LOAD, ty, loc, 0, &k, 1);
+    return cfg_newn(L, TO_LOAD, ty, loc, 0, &k, 1);
 }
 
 /* Statement `exprstmt v` in the current block, a root feeding register r1 - 1. */
 static void emit(Cfg *L, uint32_t v, uint32_t r1, bool seq)
 {
-    uint32_t s = newn(L, TO_EXPRSTMT, 0, nd(L, v)->loc, 0, &v, 1);
+    uint32_t s = cfg_newn(L, TO_EXPRSTMT, 0, nd(L, v)->loc, 0, &v, 1);
     push_st(L, s, r1, seq);
     L->adj++;
+}
+
+/* The statement `reg r := v`, not yet in a block or tagged (reg_set tags it a root feeding r; prove_split.c's hoist does the same). */
+uint32_t cfg_set_stmt(Cfg *L, uint32_t r, TypeId ty, uint32_t v)
+{
+    SrcLoc loc = nd(L, v)->loc;
+    uint32_t ka[2], s;
+    ka[0] = reg_node(L, r, ty, loc);
+    ka[1] = v;
+    s = cfg_newn(L, TO_STORE, ty, loc, 0, ka, 2);
+    return cfg_newn(L, TO_EXPRSTMT, 0, loc, 0, &s, 1);
 }
 
 /* r := v, as a statement the lowering added: a root feeding r.  seq: a sequence point follows it before r is read (GNU ?:'s first
  * operand, a statement expression's value), not for a spill, a comma's right operand or a ?: arm. */
 static void reg_set(Cfg *L, uint32_t r, TypeId ty, uint32_t v, bool seq)
 {
-    SrcLoc loc = nd(L, v)->loc;
-    uint32_t ka[2], s;
-    ka[0] = reg_node(L, r, ty, loc);
-    ka[1] = v;
-    s = newn(L, TO_STORE, ty, loc, 0, ka, 2);
-    emit(L, s, r + 1, seq);
+    push_st(L, cfg_set_stmt(L, r, ty, v), r + 1, seq);
+    L->adj++;
 }
 
 /* A value that stays valid across a later split: constants as they are, the
@@ -220,7 +226,7 @@ static uint32_t spill_val(Cfg *L, uint32_t v)
     }
     r = L->nreg++;
     reg_set(L, r, t.ty, v, false);
-    return reg_load(L, r, t.ty, t.loc);
+    return cfg_reg_load(L, r, t.ty, t.loc);
 }
 
 /* The same for an lvalue: its address is what must survive. */
@@ -238,19 +244,19 @@ static uint32_t spill_lv(Cfg *L, uint32_t v)
         break;
     case TO_DEREF:
         k = spill_val(L, kid(L, v, 0));
-        return k == kid(L, v, 0) ? v : clone(L, t, &k, 1);
+        return k == kid(L, v, 0) ? v : cfg_clone(L, t, &k, 1);
     case TO_FIELD:
         k = spill_lv(L, kid(L, v, 0));
-        return k == kid(L, v, 0) ? v : clone(L, t, &k, 1);
+        return k == kid(L, v, 0) ? v : cfg_clone(L, t, &k, 1);
     default:
         break;
     }
     pt = type_ptr(&L->e->c->tt, t.ty);
-    a = newn(L, TO_ADDR, pt, t.loc, 0, &v, 1);
+    a = cfg_newn(L, TO_ADDR, pt, t.loc, 0, &v, 1);
     r = L->nreg++;
     reg_set(L, r, pt, a, false);
-    k = reg_load(L, r, pt, t.loc);
-    return newn(L, TO_DEREF, t.ty, t.loc, 0, &k, 1);
+    k = cfg_reg_load(L, r, pt, t.loc);
+    return cfg_newn(L, TO_DEREF, t.ty, t.loc, 0, &k, 1);
 }
 
 static uint32_t lx(Cfg *L, uint32_t n);
@@ -278,7 +284,7 @@ static uint32_t rebuild(Cfg *L, uint32_t n)
             v = lx(L, in);
             if (i + 1 < last)
                 v = spill_val(L, v);
-            kk[i] = v == in ? k : clone(L, et, &v, 1);
+            kk[i] = v == in ? k : cfg_clone(L, et, &v, 1);
         } else {
             v = lx(L, k);
             if (i + 1 < last)
@@ -287,7 +293,7 @@ static uint32_t rebuild(Cfg *L, uint32_t n)
         }
         any |= kk[i] != k;
     }
-    id = any ? clone(L, t, kk, nk) : n;
+    id = any ? cfg_clone(L, t, kk, nk) : n;
     free(kk);
     return id;
 }
@@ -358,14 +364,14 @@ static uint32_t lx(Cfg *L, uint32_t n)
         L->creg = r + 1;
         lcond(L, n, bt, bf, false);
         place(L, bt);
-        reg_set(L, r, t.ty, newn(L, TO_CONST, t.ty, t.loc, 1, NULL, 0), false);
+        reg_set(L, r, t.ty, cfg_newn(L, TO_CONST, t.ty, t.loc, 1, NULL, 0), false);
         jump(L, bj);
         place(L, bf);
-        reg_set(L, r, t.ty, newn(L, TO_CONST, t.ty, t.loc, 0, NULL, 0), false);
+        reg_set(L, r, t.ty, cfg_newn(L, TO_CONST, t.ty, t.loc, 0, NULL, 0), false);
         jump(L, bj);
         place(L, bj);
         L->creg = save;
-        return reg_load(L, r, t.ty, t.loc);
+        return cfg_reg_load(L, r, t.ty, t.loc);
     }
     case TO_COND: {
         uint32_t ba = newb(L), bb = newb(L);
@@ -387,7 +393,7 @@ static uint32_t lx(Cfg *L, uint32_t n)
         }
         place(L, bj);
         L->creg = save;
-        return isv ? TN : reg_load(L, r, t.ty, t.loc);
+        return isv ? TN : cfg_reg_load(L, r, t.ty, t.loc);
     }
     case TO_ELVIS: {
         uint32_t bb = newb(L);
@@ -396,13 +402,13 @@ static uint32_t lx(Cfg *L, uint32_t n)
         L->creg = r + 1;
         v = lx(L, kid(L, n, 0));
         reg_set(L, r, t.ty, v, true);
-        ends(L, TK_BR, reg_load(L, r, t.ty, t.loc), bj, bb, true);
+        ends(L, TK_BR, cfg_reg_load(L, r, t.ty, t.loc), bj, bb, true);
         place(L, bb);
         reg_set(L, r, t.ty, lx(L, kid(L, n, 1)), false);
         L->creg = save;
         jump(L, bj);
         place(L, bj);
-        return reg_load(L, r, t.ty, t.loc);
+        return cfg_reg_load(L, r, t.ty, t.loc);
     }
     case TO_COMMA:                          /* valued: its value goes through a register its left side's root feeds */
         r = nor ? 0 : L->nreg++;
@@ -418,7 +424,7 @@ static uint32_t lx(Cfg *L, uint32_t n)
         if (nor)
             return w;
         reg_set(L, r, t.ty, w, false);
-        return reg_load(L, r, t.ty, t.loc);
+        return cfg_reg_load(L, r, t.ty, t.loc);
     case TO_STMTEXPR:
         w = TN;
         r = nor ? 0 : L->nreg++;
@@ -436,7 +442,7 @@ static uint32_t lx(Cfg *L, uint32_t n)
         if (nor)
             return w;
         reg_set(L, r, t.ty, w, true);
-        return reg_load(L, r, t.ty, t.loc);
+        return cfg_reg_load(L, r, t.ty, t.loc);
     default:
         return rebuild(L, n);
     }
@@ -464,7 +470,7 @@ static void lower(Cfg *L, uint32_t n)
             break;
         }
         if (x != kid(L, n, 0))
-            n = clone(L, tv, &x, 1);
+            n = cfg_clone(L, tv, &x, 1);
         push_st(L, n, L->creg, true);
         break;
     case TO_LOCAL:
