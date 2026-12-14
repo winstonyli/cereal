@@ -197,7 +197,7 @@ reason. 96 are a struct stored by value (a whole-record `store` whose value is a
 *q` in 6, a call result or compound literal in 6; 46 of the records hold a pointer member. The other 4 are a floating-field load
 and a load of a pointer element. The same construct is refused under four other texts where an integer at offset 0 is read
 elsewhere ("a struct copy", "a struct or array by value", "a dereference or view of a struct allocation", an initialiser
-element: 58 first reasons).
+element: 58 first reasons). Plan (draft, 2026-12-13): `docs/PROVE_STRUCT_COPY_PLAN.md`.
 
 | Prototype (not built in the repo) | Delta: translated, reaching, fully proved, proved goals | Frees of the 100 | Goldens of 188 |
 |---|---|---|---|
