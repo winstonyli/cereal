@@ -963,8 +963,13 @@ static void check(Cfg *L, FILE *out, const uint32_t *ord, const U32Vec *ij)
     }
     if (dup)
         cbad(L, out, ord[0], "%u node(s) placed twice", dup);
-    if (tnk)
+    if (tnk) {                                    /* every later walk (check_regs, the dump) dereferences the kid */
         cbad(L, out, ord[0], "%u node(s) with no-node as an operand", tnk);
+        fflush(out);
+        free(seen);
+        free(sp);
+        return;
+    }
     if (hid)
         cbad(L, out, ord[0], "%u node(s) with control flow hidden in an expression", hid);
     for (i = 0; i < L->e->nodes.len; i++)         /* a spec's tree is not walked above */
@@ -1071,7 +1076,7 @@ static void run_prove(Cfg *L, uint32_t *ord, U32Vec *ij, uint32_t root, FILE *ou
 }
 
 static const CfgConsumer cons[] = {
-    {on_eval, run_eval}, {on_asm, run_asm}, {on_dump, run_dump}, {on_check, run_check}, {on_prove, run_prove},
+    {on_eval, run_eval}, {on_asm, run_asm}, {on_check, run_check}, {on_dump, run_dump}, {on_prove, run_prove},
 };
 
 void tast_cfg(El *e, uint32_t root, FILE *out)
