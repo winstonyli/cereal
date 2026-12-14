@@ -177,6 +177,65 @@ this plan cite them by those names.
   goals of its addresses (note in the design doc). Gate through `run.ps1`; one whole-branch review;
   `status: done`.
 
+## Mutation sample (T4, 2026-12-14)
+
+Each mutant is a copy of the tree at 1884777 with one edit to `src/c/prove_split.c` (line numbers of that commit; `tcfg.c` for the
+overwrite), run against `struct_copy`, `struct_call`, `path_refuse`, `pp_store` as `tests/run.sh` runs them. Verdict means the
+function's line changes between proved, not proved and unsupported; a change of refusal text alone is not one.
+
+| Mutant | Edit | Fails by verdict | Text only |
+|---|---|---|---|
+| whole address hoisted | l.106: hoist every dirty subtree, not only an effect or memory read | `eff_*`, `dadr_*`, `sadr_*`, `paddr_int_*` (proved to refused: a pointer register), `order_call_first_t`, `order_call_first_g` | `cm1`, `cm2`, `va_*`, `rt_*` |
+| comma refusal removed | l.113-116 deleted | `cm1_refused`, `cm2_refused` (refused to 7 proved) | |
+| volatile record member | l.46 `if (0)` | `rf_vol_record_member_refused` (new; refused to translated) | |
+| volatile leaf | l.52, `sp_q` of a leaf dropped | none | `rf_vol_member`, `rf_vol_deep`, `rf_vol_ptr`, `rf_atomic`, `rf_init_vol` |
+| volatile source lvalue | l.164, source type test dropped | `rf_vol_source_refused` | |
+| volatile destination lvalue | l.167 | `rf_vol_lvalue_refused` | |
+| volatile result of C1 (destination) | l.246 | `volatile_refused` (`struct_call.c`) | |
+| volatile record type of a declaration | l.164, `sp_q(ty)` dropped | none | `vol_decl` probe |
+| volatile record type, C1 declaration | l.244 | none | |
+| statement test | l.289 `TO_STORE` test dropped | `discard_t`, `discard_f` (new, `struct_call.c`: proved to refused) | |
+| register root, source | l.167 | none | `reg_src_left`, `reg_init_left`, `cond_refused` |
+| register root, destination | l.167 | none | the same three |
+| register root, both | l.167 both | `reg_empty_src_left`, `reg_empty_init_left` (new; refused to translated) | the three above |
+| register root, C1 | l.246 | none | `cond_refused` |
+| bit-field | l.43 `if (0)` | `rf_bitfield_refused`, `rf_zero_width_refused` | |
+| overwrite after the split removed | `tcfg.c` l.1061 | `path_refuse` `copy_inner`, `pp_store` `copy`, 44 lines of `struct_copy`, 107 of `struct_call` | |
+| C1 destination-inert | l.246 `!sp_inert` | `order_refused`, `order_effect_refused`, `ptr_read_refused`, `ptr_read_idx_refused` | |
+| C1 plain arguments | l.246 `!sp_plain_args` | `args_refused`, `args_store_refused` | |
+| declaration without leaf stores | l.268 `j < (decl ? 0 : nl)` | `self_i_f`, `self_ij_f`, `self_off_f`, `self_copy_f` (not proved to proved: false proofs) | |
+| non-integer leaf | l.52, type test dropped | none: float, double, `_Complex`, `__int128`, vector, array-member leaves all refuse the same text | |
+| `TO_VA` in `sp_effect` | l.66 | `va_empty_refused` (new; refused to translated, an empty record: zero stores keep nothing of the `va_arg`) | |
+| packed | l.37 `RF_PACKED` | `rf_packed_member_refused` (new; a packed member of a plain record) | `rf_packed_refused` |
+| union | l.37 `RF_UNION` | `rf_member_union_refused` (refused to translated) | `rf_union_refused`, `rf_init_union_refused` |
+
+Deletion candidates (reported, not deleted): a clause is one when no input changes a verdict without it, because the prover refuses the
+same shape itself or the split never sees it.
+- The leaf `sp_q` test (l.52): a leaf store's field node carries the leaf's own type, and `field_chain` refuses a volatile or atomic one
+  (`prove_scan.c:69`, `qual_why`, l.7). Text only on five goldens.
+- The record-type `sp_q(ty)` tests for a declaration (l.164, l.244): `obj_shape` refuses a volatile or atomic local object
+  (`prove_scan.c:129`), so the declaration is refused either way ("the object t of a type outside the subset").
+- The non-integer test (l.52): a float, complex, vector, `__int128` or array leaf has no integer array, and `farr_of` refuses with the
+  same text (`prove_state.c:136`); the shapes tried are in `struct_copy.c`'s `rf_float` and `rf_array` and the probe set of 2026-12-14.
+- `sp_in_reg` on the source, on the destination, and on C1's destination, each alone: a register of record type stays in the placed
+  nodes (the statement that fills it is itself left alone or split into field stores of that register), and the scan refuses any register
+  that is neither integer nor pointer (`prove_scan.c:463`, `prove_vc.c:360`). Only the pair, with an empty record, changes a verdict
+  (`reg_empty_*`); C1's own test cannot (an empty record is refused there, `!nl`, and a non-empty register stays).
+- `TO_VA` in `sp_effect` and the packed and union tests change a verdict only on the shapes the new cases name.
+
+## Closed (T4, 2026-12-14)
+
+Suite 2752 passed, 0 failed (run `2026-12-14-t4-suite`); corpus unchanged at 3777 functions, (1360, 1152, 375, 4189, 6116) (`out/x_t4`
+against `out/x_t3fix`: nothing lost, no goal list changed); `fuzz_alias.py` seeds 1 to 32 on the final binary: 14,591 functions, 1,149
+fully proved (48 of them call-result bodies), no false proof. Teeth: the integer-read hoist removed finds false proofs on seeds 7 (2)
+and 8 (2), the side-effect hoist removed on 7 (4) and 8 (1), C1's destination-inert removed with the destination rebuilt before the call
+(`m_a2`) on 7 (`V48_0`, `V48_7`), plain arguments removed on 4 (`V57_0`, `V57_3`), a declaration without leaf stores on seeds 4, 7, 8, 15
+and 16 but not on seed 1 (the plan's earlier seed). Gate `2026-12-14-t4-gate`: globals "37 mutable globals, all allowed", run "2752
+passed, 0 failed", verify dg 2 / c-c++-common 1 / cpp 0 differ, san "2749 passed, 0 failed" and "findings 0", callgrind 3,801,400,318
+(header 3.801G), exit 0. The mutation table above is the T4 sample; four pinned-by-text clauses got verdict cases
+(`rf_vol_record_member_refused`, `rf_packed_member_refused`, `reg_empty_*`, `va_empty_refused`, `discard_*`), the rest are the deletion
+candidates listed there. Left to the main session: the whole-branch review and `status: done`.
+
 ## Review log
 
 Five rounds of Sonnet reviewers, a cut-only or consistency reviewer in rounds 1 to 3 and 5; between rounds 4
