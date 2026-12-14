@@ -741,8 +741,6 @@ void scan_syms(Ctx *x)
             f |= EF_MEM;
         for (j = 0; j < t->nkids; j++) {    /* kids precede parents in the node array, so each kid's bits are final */
             uint32_t k = e->kids.data[t->kid0 + j];
-            if (k == TN)
-                continue;
             if (k >= i)
                 unsup(x, "a lowered tree whose operand follows its operation");
             f |= x->eff[k];

@@ -656,9 +656,8 @@ static Val ev1(Ctx *x, St *s, uint32_t n)
     }
     case TO_CAST: {
         Val a;
-        if (tkind(x->c, t->ty) == TY_VOID) {     /* (void)e: e's effects, no value (a void ?: lowers to branches and leaves no node) */
-            if (kid(L, n, 0) != TN)
-                ev(x, s, kid(L, n, 0));
+        if (tkind(x->c, t->ty) == TY_VOID) {     /* (void)e: e's effects, no value (a void ?: lowers to branches and leaves no node, so no cast of one is placed) */
+            ev(x, s, kid(L, n, 0));
             return mkv(V_VOID, 0, 0, false);
         }
         a = ev(x, s, kid(L, n, 0));

@@ -205,8 +205,7 @@ static void ev_drop(Ctx *x, St *s, uint32_t n)
     }
     for (j = 0; j < t->nkids; j++) {
         lo[j] = ACCN(x);
-        if (kid(L, n, j) != TN)
-            ev_drop(x, s, kid(L, n, j));
+        ev_drop(x, s, kid(L, n, j));
         hi[j] = ACCN(x);
     }
     if (t->nkids > 1 && t->op != TO_COMMA)

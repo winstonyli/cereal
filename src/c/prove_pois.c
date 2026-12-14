@@ -40,7 +40,7 @@ static uint32_t loads_reg(Ctx *x, uint32_t n)
 static void post(Ctx *x, const Roots *R, uint32_t n, uint8_t *seen, uint32_t *ord, size_t *no)
 {
     uint32_t j, r;
-    if (n == TN || seen[n])
+    if (seen[n])
         return;
     seen[n] = 1;
     for (j = 0; j < nd(x->L, n)->nkids; j++)
@@ -163,9 +163,7 @@ static void pq_build(Ctx *x, const uint32_t *ord, size_t no, size_t nc)
     for (p = 0; p < no; p++)
         for (j = 0; j < e->nodes.data[ord[p]].nkids; j++) {
             uint32_t k = kid(x->L, ord[p], j);
-            if (k == TN)
-                continue;
-            if (q->par[k] != TN)    /* the ranges would no longer tile: a sibling set would be wrong */
+            if (q->par[k] != TN)   /* the ranges would no longer tile: a sibling set would be wrong */
                 unsup(x, "internal: node %u shared by two evaluated parents", k);
             q->par[k] = ord[p];
         }
@@ -180,11 +178,9 @@ static void pq_build(Ctx *x, const uint32_t *ord, size_t no, size_t nc)
             uint32_t n = q->stk[sp - 1];
             if (it[sp - 1] < e->nodes.data[n].nkids) {
                 uint32_t k = kid(x->L, n, it[sp - 1]++);
-                if (k != TN) {
-                    q->pre[k] = c++;
-                    q->stk[sp] = k;
-                    it[sp++] = 0;
-                }
+                q->pre[k] = c++;
+                q->stk[sp] = k;
+                it[sp++] = 0;
             } else {
                 q->end[n] = c - 1;
                 sp--;
@@ -266,8 +262,7 @@ void seq_mark(Ctx *x)
         if (e->nodes.data[n].op == TO_CALL && call_noret(x, &e->nodes.data[n]))
             x->kcell[n] = (uint32_t)nc++ + 1;
         for (j = 0; j < e->nodes.data[n].nkids; j++)
-            if (kid(x->L, n, j) != TN)
-                f |= x->eff[kid(x->L, n, j)];
+            f |= x->eff[kid(x->L, n, j)];
         if ((r1 = loads_reg(x, n)) && r1 <= R.nreg)
             for (q = R.rs[r1 - 1]; q < R.rs[r1]; q++) {
                 uint32_t rt = R.rr[q];
