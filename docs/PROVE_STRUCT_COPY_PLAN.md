@@ -77,6 +77,42 @@ verdicts with j1's texts and an interface of its own; not built).
 - j2 **Leave the scans**: only the split lands.
     - Pro: no HEAD verdict changes; Con: a copy of a record whose first member is a pointer is refused under the generic text.
 
+## Deeper survey of the two decisions (2026-12-13; five researchers, four skeptics; trees under `~/g2r4/rv/e1/dec`)
+
+Not yet folded into the Decide groups, Rules or Tasks above; where it contradicts them, this section is right.
+
+- **The 7 functions are a gap of the scalar pointer store, not of the split.** HEAD refuses the same shapes
+  written by hand (`dec/ptrleaf/p/q2.c`). A rule "a store to a pointer cell whose value is a load of a pointer
+  field or element takes it without loading it" (`dec/ptrleaf/gen3`, `fb` and +77 -1 in the prover) translates
+  all 7: 1346, 1138, 357, 3927, 5865, nothing lost on the corpus, no false proof in 28 seeds of generator C and
+  about 70 hand probes. Open in the prototype: an assignment whose value is used (`(d->p = s->p) != 0`) goes
+  from translated to refused; the first build proved a false claim through `*(int **)a` (fixed in `gen3` only,
+  the HEAD-only build `hq` still has it); the generators never alias pointer targets.
+- **`sc2` proves a function with an unsequenced access** (`(*d = *s, 1) + (s->p = q, 2)`, `dec/ptrleaf/p/un.c`):
+  it logs no read of a source pointer leaf. A third scalar-store rule missing from i2.
+- **i2 does translate a copy under a comma, a cast to void and a `?:` arm** (not a chain, an argument, a return
+  or a list element), and gains no corpus function from it; 7 names first-refuse there under `fb`.
+- **Next blockers under `fb`** (first refusal, names): `memset`/`memcpy` of a record 130, a call result as the
+  source 104, by value 17, compound literal 16, pointer leaf 15. A call-result source built on the split
+  (`dec/rules/bins/m_call`): +25 translated, +19 fully proved, nothing lost, hand probes only.
+- **S3's two hoists are what keeps i1 sound** (each mutant proves a false claim; neither fails a golden or the
+  corpus). The refusal on `?:`, `&&`, `||` never fires after lowering; the comma refusal and the 8-operand
+  limit can go (probes only). Run for every consumer, the split makes the evaluator trap on a copy of a record
+  with an uninitialised member, so it stays in the prove consumer.
+- **j1 is a fix of HEAD on its own**: applied to HEAD without the split, +4 translated (the 4 functions; a dead
+  original and its live clone each made an allocation), 9 texts, nothing lost, one golden (`unseq_reg`). The 44
+  texts and `pp_store` of Measured belong to `fa` against `fb`, not to j1. With `live_node` always true only
+  one golden fails. Dead nodes are 7.6% of HEAD's nodes, all left by `tcfg.c`.
+- **Overwriting dead nodes does not break `--prove --eval-sweep`** (205 files byte-identical; the Searched line
+  of the second group is wrong). `dec/dead/cmpo` overwrites every unplaced node with a no-op at the end of
+  lowering and after the split, with one bit for "a label or case can be entered": identical to `fb` on every
+  corpus function and text, +46 -4 over `fa`; the prover's `live` set then changes nothing (its deletion is not
+  built). `dec/dead/fo` overwrites only the store the split replaced (6 lines): j2's verdicts, 30 texts fixed.
+- **j1 and the overwrite both refuse a shape HEAD translates**: `int *p = &d[(x > y) ? x : y].x` (not proved in
+  HEAD and `fo`, refused in `fb`, `j1`, `cmpo`); 6 of 864 generated functions, none in the corpus.
+- **No false proof from j1**: no evaluated node is ever dead (trap build, 204 corpus files and 189 goldens),
+  about 190 probes, 864 generated functions, 63 mutant runs.
+
 ## Rules
 
 - **S1 What is split.** A block statement that is a store of record type whose right side is a load of an
