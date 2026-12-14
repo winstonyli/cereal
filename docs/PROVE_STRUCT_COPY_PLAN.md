@@ -165,8 +165,8 @@ this plan cite them by those names.
   no aliased-target probe); a compound literal as the source;
   `memset` and `memcpy` of a record; an array member in a copied record; a comma in a split address; banner
   entry 7 reaching calls with `?:` arguments (the row of 45fb898 covers it). The segfault on
-  `tests/prove/call_void_cond.c` under the three dump flags (HEAD too) gets no row: it is fixed after this
-  plan closes (request q5, 2026-12-14). Rules to `docs/PROVE_OBLIGATIONS_DESIGN.md`; Measured to `docs/PROVE_CORPUS.md`, with
+  `tests/prove/call_void_cond.c` under the three dump flags (HEAD too) gets no row: it was fixed after this
+  plan closed (q5, 2026-12-14: `rebuild` in `tcfg.c` yields no node for an operator over a void `?:`; `tests/cfg/void_cond.c`). Rules to `docs/PROVE_OBLIGATIONS_DESIGN.md`; Measured to `docs/PROVE_CORPUS.md`, with
   the next first refusals under the split (the figures are in `docs/PROVE_CORPUS.md`, which says which are reproducible). Mutation sample, each failing a named `struct_copy.c` or `struct_call.c` case by verdict:
   the whole address hoisted; the comma refusal removed; each `volatile` test removed; the statement test and
   the register-root test removed; the split run for a bit-field; the overwrite after the split removed (fails
@@ -179,35 +179,40 @@ this plan cite them by those names.
 
 ## Mutation sample (T4, 2026-12-14)
 
-Each mutant is a copy of the tree at 1884777 with one edit to `src/c/prove_split.c` (line numbers of that commit; `tcfg.c` for the
-overwrite), run against `struct_copy`, `struct_call`, `path_refuse`, `pp_store` as `tests/run.sh` runs them. Verdict means the
-function's line changes between proved, not proved and unsupported; a change of refusal text alone is not one.
+Each mutant is a copy of the final tree of q5 (2026-12-14, after `71ac75a`) with one edit to `src/c/prove_split.c` (line numbers of that
+tree; `tcfg.c` for the overwrite), run against `struct_copy`, `struct_call`, `path_refuse`, `pp_store` and `dead_window` as `tests/run.sh`
+runs them. Verdict means the function's line changes between proved, not proved and unsupported; a change of refusal text alone is not
+one. The first run of the table was on the tree at 1884777 (T4); q5 re-ran every row on the current code (the rewritten `sp_leaves`, the
+shared `sp_stores`, the register refusal and the empty-record refusal of `d9d663c`), and added the last three rows.
 
 | Mutant | Edit | Fails by verdict | Text only |
 |---|---|---|---|
-| whole address hoisted | l.106: hoist every dirty subtree, not only an effect or memory read | `eff_*`, `dadr_*`, `sadr_*`, `paddr_int_*` (proved to refused: a pointer register), `order_call_first_t`, `order_call_first_g` | `cm1`, `cm2`, `va_*`, `rt_*` |
-| comma refusal removed | l.113-116 deleted | `cm1_refused`, `cm2_refused` (refused to 7 proved) | |
-| volatile record member | l.46 `if (0)` | `rf_vol_record_member_refused` (new; refused to translated) | |
-| volatile leaf | l.52, `sp_q` of a leaf dropped | none | `rf_vol_member`, `rf_vol_deep`, `rf_vol_ptr`, `rf_atomic`, `rf_init_vol` |
-| volatile source lvalue | l.164, source type test dropped | `rf_vol_source_refused` | |
-| volatile destination lvalue | l.167 | `rf_vol_lvalue_refused` | |
-| volatile result of C1 (destination) | l.246 | `volatile_refused` (`struct_call.c`) | |
-| volatile record type of a declaration | l.164, `sp_q(ty)` dropped | none | `vol_decl` probe |
-| volatile record type, C1 declaration | l.244 | none | |
-| statement test | l.289 `TO_STORE` test dropped | `discard_t`, `discard_f` (new, `struct_call.c`: proved to refused) | |
-| register root, source | l.167 | none | `reg_src_left`, `reg_init_left`, `cond_refused` |
-| register root, destination | l.167 | none | the same three |
-| register root, both | l.167 both | `reg_empty_src_left`, `reg_empty_init_left` (new; refused to translated) | the three above |
-| register root, C1 | l.246 | none | `cond_refused` |
-| bit-field | l.43 `if (0)` | `rf_bitfield_refused`, `rf_zero_width_refused` | |
-| overwrite after the split removed | `tcfg.c` l.1061 | `path_refuse` `copy_inner`, `pp_store` `copy`, 44 lines of `struct_copy`, 107 of `struct_call` | |
-| C1 destination-inert | l.246 `!sp_inert` | `order_refused`, `order_effect_refused`, `ptr_read_refused`, `ptr_read_idx_refused` | |
-| C1 plain arguments | l.246 `!sp_plain_args` | `args_refused`, `args_store_refused` | |
-| declaration without leaf stores | l.268 `j < (decl ? 0 : nl)` | `self_i_f`, `self_ij_f`, `self_off_f`, `self_copy_f` (not proved to proved: false proofs) | |
-| non-integer leaf | l.52, type test dropped | none: float, double, `_Complex`, `__int128`, vector, array-member leaves all refuse the same text | |
-| `TO_VA` in `sp_effect` | l.66 | `va_empty_refused` (new; refused to translated, an empty record: zero stores keep nothing of the `va_arg`; since the review an empty record is refused by `!nl`, so this mutant and the `reg_empty_*` ones no longer fail it) | |
-| packed | l.37 `RF_PACKED` | `rf_packed_member_refused` (new; a packed member of a plain record) | `rf_packed_refused` |
+| whole address hoisted | l.118: hoist every dirty subtree, not only an effect or memory read | `eff_*`, `dadr_*`, `sadr_*`, `paddr_int_*` (proved to refused: a pointer register), `order_call_first_t`, `order_call_first_g` | `cm1_refused`, `cm2_refused`, `rt_*`, `va_*` (`_refused`) |
+| comma refusal removed | l.125-128 deleted | `cm1_refused`, `cm2_refused` (refused to 7 proved) | |
+| volatile record member | l.45 `sp_q(L, f->ty) \|\|` dropped | `rf_vol_record_member_refused` (refused to translated) | |
+| volatile leaf | l.49, `sp_q` of a leaf dropped | none | `rf_vol_member`, `rf_vol_deep`, `rf_vol_ptr`, `rf_atomic`, `rf_init_vol` (`_refused`) |
+| volatile source lvalue | l.189, source type test dropped | `rf_vol_source_refused` | |
+| volatile destination lvalue | l.192 | `rf_vol_lvalue_refused` | |
+| volatile result of C1 (destination) | l.266 | `volatile_refused` (`struct_call.c`) | |
+| volatile record type of a declaration | l.189, `sp_q(ty)` dropped | none | none in these files (the `vol_decl` probe changes text) |
+| volatile record type, C1 declaration | l.264 | none | none |
+| statement test | l.303 `TO_STORE` test dropped | `discard_t`, `discard_f` (`struct_call.c`: proved to refused) | |
+| register root, source | l.192 | none | `reg_src_left`, `reg_init_left`, `cond_refused` |
+| register root, destination | l.192 | none | `reg_src_left`, `reg_init_left` |
+| register root, both | l.192 both | none (`reg_empty_*` no longer fail: an empty record is refused by `!nl`) | the three above |
+| register root, C1 | l.266 | none | `cond_refused` |
+| bit-field | l.42 `if (0)` | `rf_bitfield_refused`, `rf_zero_width_refused` | |
+| overwrite after the split removed | `tcfg.c` l.1069 | `path_refuse` `copy_inner`, `pp_store` `copy`, 10 functions of `struct_copy` (`alias_*`, `paddr_dst_*`, `paddr_int_*`, `ptr_alone_*`, `ptr_first_*`), 33 of `struct_call` | |
+| C1 destination-inert | l.266 `!sp_inert` | `order_refused`, `order_effect_refused`, `ptr_read_refused`, `ptr_read_idx_refused`, `cond_dst_mem_refused`, `cond_dst_post_refused` | |
+| C1 plain arguments | l.266 `!sp_plain_args` | `args_refused`, `args_store_refused` | |
+| declaration without leaf stores | l.201 and l.288 `decl ? 0 : nl` | `self_i_f`, `self_ij_f`, `self_off_f`, `self_copy_f` (not proved to proved: false proofs), `init_dst_true`, `init_src_true`, `unnamed_true`, `unnamed_false` | |
+| non-integer leaf | l.49, type test dropped | none: float, double, `_Complex`, `__int128`, vector, array-member leaves all refuse the same text | none |
+| `TO_VA` in `sp_effect` | l.78 | none (an empty record is refused by `!nl`, so `va_empty_refused` no longer fails it) | none |
+| packed | l.37 `RF_PACKED` | `rf_packed_member_refused` (a packed member of a plain record) | `rf_packed_refused` |
 | union | l.37 `RF_UNION` | `rf_member_union_refused` (refused to translated) | `rf_union_refused`, `rf_init_union_refused` |
+| register refusal in `sp_inert` (`d9d663c`) | l.221 `k != TO_SYM && k != TO_REG` | `cond_dst_mem_refused`, `cond_dst_post_refused` | |
+| register refusal in `sp_plain_args` (`d9d663c`) | l.243 `TO_LOAD` of a `TO_REG` dropped | none: no golden of the five files, and none in all 192 `tests/prove` goldens, changes (`cond_arg_post_refused` stays refused with the same text); fuzz seeds 4, 7, 8, 15 find no false proof | none |
+| empty-record refusal `\|\| !nl` (`d9d663c`) | l.67 `\|\| !n` dropped, callers let an empty list through | `empty_div_refused`, `empty_false`, `empty_true`, `empty_unseq_refused` | `va_empty_refused` |
 
 Deletion candidates (reported, not deleted): a clause is one when no input changes a verdict without it, because the prover refuses the
 same shape itself or the split never sees it.
@@ -222,6 +227,9 @@ same shape itself or the split never sees it.
   that is neither integer nor pointer (`prove_scan.c:463`, `prove_vc.c:360`). Only the pair, with an empty record, changes a verdict
   (`reg_empty_*`); C1's own test cannot (an empty record is refused there, `!nl`, and a non-empty register stays).
 - `TO_VA` in `sp_effect` and the packed and union tests change a verdict only on the shapes the new cases name.
+
+Closed as kept: text (q5, 2026-12-14): none of these candidates is deleted; each changes only which refusal the user reads and keeps the
+split from emitting stores the prover then refuses for a less direct reason.
 
 ## Closed (T4, 2026-12-14)
 
