@@ -313,7 +313,7 @@ static void call_result(Ctx *x, uint32_t i)
 /* The offset entries: a pointer local used but not bound (`unbound`) and a pointer register each get one allocation, the first that ptr_root
  * names among its initialiser and assignments (a worklist: `p = q` waits for q), and one 64-bit offset slot.  ptr_root is a hint, not the
  * argument: ev_store and do_stmt compare every value an entry is given with its allocation, so a wrong or missing one refuses, never proves.
- * An entry with no allocation is refused after the scan. */
+ * An entry with no allocation is refused after the scan, once the windows have been made (scan_nodes). */
 static void resolve_ptrs(Ctx *x, const U32Vec *unbound, const U32Vec *pregs)
 {
     El *e = x->L->e;
@@ -350,11 +350,6 @@ static void resolve_ptrs(Ctx *x, const U32Vec *unbound, const U32Vec *pregs)
             }
         }
     } while (progress);
-    for (k = 0; k < pregs->len; k++)
-        if (pslot_of(x, pregs->data[k], true) < 0) {
-            note(x, "a pointer register with no single allocation");
-            break;
-        }
 }
 
 /* The address-of node n of a member of any type but a pointer (the operand is a field chain): the allocation that address names, made once.  The
@@ -514,6 +509,11 @@ static void scan_nodes(Ctx *x, const U32Vec *decl)
             break;
         resolve_ptrs(x, &unbound, &pregs);
     }
+    for (j = 0; j < pregs.len; j++)      /* only now: a window made above may be what a register waited for */
+        if (pslot_of(x, pregs.data[j], true) < 0) {
+            note(x, "a pointer register with no single allocation");
+            break;
+        }
     for (j = 0; j < unbound.len; j++)
         if (alloc_of_sym(x, unbound.data[j]) < 0)
             note(x, "the pointer local %s", cident(c, csym(c, unbound.data[j])->name));

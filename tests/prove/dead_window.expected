@@ -1,0 +1,21 @@
+win_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  dead_window.c:10:14  proved                 valid pointer for d
+  dead_window.c:11:5  proved                 bounds write d
+  dead_window.c:12:14  proved                 bounds read d
+  dead_window.c:9:1  proved                 ensures
+win_true: 4 proved, 0 not proved, 0 unsupported
+win_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  dead_window.c:19:14  proved                 valid pointer for d
+  dead_window.c:20:5  proved                 bounds write d
+  dead_window.c:21:14  proved                 bounds read d
+  dead_window.c:18:1  not proved (sat)       ensures
+      with $len(d) = 4294967299, x = 0, y = 2
+win_false: 3 proved, 1 not proved, 0 unsupported
+win_viol: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  dead_window.c:28:14  proved                 valid pointer for d
+  dead_window.c:29:5  proved                 bounds write d
+  dead_window.c:30:14  proved                 bounds read d
+  dead_window.c:27:1  not proved (sat)       ensures
+      with $len(d) = 4611686018427387907, x = 1, y = 2
+win_viol: 3 proved, 1 not proved, 0 unsupported
+exit 1
