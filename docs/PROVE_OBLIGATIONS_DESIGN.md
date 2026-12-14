@@ -198,7 +198,7 @@ change to `prove_split.c`, about 3 minutes for seeds 1 to 32, not in the suite).
   each node no placed block reaches is overwritten: `TO_NOP`, no kids; ids stay. The split, which adds nodes
   after lowering, is followed by the same overwrite. Every scan and walk over `e->nodes` is then over nodes
   that run, and the prover keeps no live set. No placed node has a no-node (`TN`) kid either: an operator over a void `?:` (a cast to
-  void) lowers to no node itself (`rebuild`), and `--verify-cfg` reports a node that still has one, so no consumer tests for it. (`run_dump` runs before `run_check` and `put_tree`/`reg_walk` still dereference a TN kid, so on a regression the process crashes before the finding is flushed: the exit >= 128 test of the `call_void_cond.c` rows in `tests/run.sh` is the detector in practice, the finding is a backstop.) Operands of an asm statement (`TO_ASM`, `TO_DATA`) are pushed verbatim and may still hold `?:`, `&&`, `||` (the existing `hid` finding; `--prove` refuses the statement).
+  void) lowers to no node itself (`rebuild`), and `--verify-cfg` reports a node that still has one, so no consumer tests for it. (`run_check` runs before `run_dump`, and on this finding it flushes the line and skips `check_regs`: `put_tree` and `reg_walk` still dereference a TN kid, so the dump after it crashes. With `rebuild`'s rule removed, `call_void_cond.c` under `--verify-cfg` prints the finding and exits 139 (checked 2026-12-14); the `tests/run.sh` rows test for both.) Operands of an asm statement (`TO_ASM`, `TO_DATA`) are pushed verbatim and may still hold `?:`, `&&`, `||` (the existing `hid` finding; `--prove` refuses the statement).
 - **N2 A refusal waits for the fixpoint.** "a pointer register with no single allocation" is decided once,
   after the `make_addr`/`resolve_ptrs` loop in `scan_nodes`, never inside `resolve_ptrs`.
 - **N3 Mid-body entry is read from the graph.** `nobind` is "the function has a label" (`labs.len > 0`); the
@@ -244,4 +244,4 @@ change to `prove_split.c`, about 3 minutes for seeds 1 to 32, not in the suite).
   is indirect, unprototyped or variadic is refused by the call rule as today. A record call as a statement
   (`mk(x);`) is accepted as a discarded result; the same change (prove_call.c treats a record result as void) makes
   `return mk(0);` translate in a record-returning function (nothing unsound found; `return t;` stays refused), and a
-  record call refused elsewhere reads "the value of a void call".
+  record call refused elsewhere reads "the value of a void or record-typed call" (one text for both: the value is the same `V_VOID`).

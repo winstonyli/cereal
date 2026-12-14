@@ -10,7 +10,7 @@ PsT cnd(Ctx *x, const St *s, Val v)
     if (v.k == V_BOOL)
         return v.t;
     if (v.k == V_VOID)
-        unsup(x, "the value of a void call");
+        unsup(x, "the value of a void or record-typed call");
     if (v.k == V_PTR)
         return notq(x, ptr_isnull(x, s, v));
     if (v.k == V_INT)
@@ -21,7 +21,7 @@ PsT cnd(Ctx *x, const St *s, Val v)
 Val bv(Ctx *x, Val v)
 {
     if (v.k == V_VOID)
-        return unsup(x, "the value of a void call");
+        return unsup(x, "the value of a void or record-typed call");
     if (v.k == V_INT)
         return unsup(x, "an exact spec value beyond 64 bits where a bit-vector is expected");
     if (v.k == V_BOOL && v.w && !x->inspec)     /* a comparison used as a value: 1 or 0 at its C type */

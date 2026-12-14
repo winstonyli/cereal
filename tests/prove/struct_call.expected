@@ -91,7 +91,7 @@ elem_f: assuming pointer parameters are distinct allocations, struct-pointer par
   struct_call.c:150:1  not proved (sat)       ensures
       with $len(d) = 9223372036854775808, $len(e) = 1
 elem_f: 3 proved, 1 not proved, 0 unsupported
-order_refused: unsupported: the value of a void call
+order_refused: unsupported: the value of a void or record-typed call
 order_call_first_t: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
   struct_call.c:167:20  proved                 valid pointer for cH
   struct_call.c:168:16  proved                 bounds write d
@@ -152,11 +152,11 @@ whole_f: assuming pointer parameters are distinct allocations, struct-pointer pa
       with $len(m) = 9223372036854775808
 whole_f: 3 proved, 1 not proved, 0 unsupported
 init_member_refused: unsupported: a call, store or read through a pointer in an initializer element that is not an integer
-chain_refused: unsupported: the value of a void call
+chain_refused: unsupported: the value of a void or record-typed call
 cond_refused: unsupported: a register of a type outside the subset
-comma_refused: unsupported: the value of a void call
+comma_refused: unsupported: the value of a void or record-typed call
 expr_refused: unsupported: the rfield operation
-passed_refused: unsupported: the value of a void call
+passed_refused: unsupported: the value of a void or record-typed call
 indirect_refused: unsupported: the pointer fp to a non-integer
 indirect_local_refused: unsupported: the pointer fp to a non-integer
 variadic_refused: unsupported: a call of a function without a prototype or with a variable argument list
@@ -167,7 +167,7 @@ pointer_leaf: assuming pointer parameters are distinct allocations, struct-point
 pointer_leaf: 1 proved, 0 not proved, 0 unsupported
 pointer_leaf_read: unsupported: a pointer read after the function may have re-pointed it
 args_store_refused: unsupported: a field that is not one of the pointer's integer arrays
-ptr_read_refused: unsupported: the value of a void call
+ptr_read_refused: unsupported: the value of a void or record-typed call
 ptr_read_idx_refused: unsupported: a field that is not one of the pointer's integer arrays
 self_i_f: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
   struct_call.c:360:1  not proved (sat)       ensures
@@ -197,7 +197,7 @@ recur_t: assuming pointer parameters are distinct allocations, struct-pointer pa
   struct_call.c:413:12  proved                 valid pointer for rc
   struct_call.c:412:1  proved                 ensures
 recur_t: 2 proved, 0 not proved, 0 unsupported
-cond_dst_mem_refused: unsupported: the value of a void call
+cond_dst_mem_refused: unsupported: the value of a void or record-typed call
 cond_arg_post_refused: unsupported: a field that is not one of the pointer's integer arrays
 and_arg_store_refused: unsupported: a field that is not one of the pointer's integer arrays
 stmtexpr_arg_refused: unsupported: a field that is not one of the pointer's integer arrays
