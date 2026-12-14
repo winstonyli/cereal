@@ -238,8 +238,12 @@ change to `prove_split.c`, about 3 minutes for seeds 1 to 32, not in the suite).
   symbol load (a register load too: lowering makes `?:`, `&&`, `||` and a statement expression a register, whose filling
   statements are roots the call shares nothing with; the tests are for the register load alone, since no such operator is left in
   a placed tree, except in an asm statement's operands, which the split never walks; `check` flags one), an effect, a comma or `va_arg` (the callee may run before or after
-  it), or an argument holds a register load, a store, an increment, an intrinsic, asm, a comma or `va_arg` (HEAD owes an
-  unsequenced goal there); both forms for the records S1 leaves alone. (Before 2026-12-14 a register load passed both tests:
+  it), or an argument holds a store, an increment, an intrinsic, asm, a comma or `va_arg` (HEAD owes an
+  unsequenced goal there); both forms for the records S1 leaves alone. A register load in an argument is not refused: when the
+  arguments hold one, `rebuild` (tcfg.c) has spilled every read of the destination into a register too, which the destination test
+  refuses, so the split meets it only with a destination that reads nothing (`t = mk(c ? 1 : 0)`, tests `reg_arg_local` to
+  `reg_arg_store_false`; 49 shapes, 507 functions against gcc, no false proof, 2026-12-14). This leans on lowering's spill rule: a
+  change there shows as a verdict in the `*_refused` cases. (Before 2026-12-14 a register load passed the destination test too:
   `d[c ? e->i : 1] = cH(e, d)` and `d[i] = mk(c ? i++ : 0)` were proved; tests `cond_dst_mem_refused` to `cond_dst_post_refused`.) A call that
   is indirect, unprototyped or variadic is refused by the call rule as today. A record call as a statement
   (`mk(x);`) is accepted as a discarded result; the same change (prove_call.c treats a record result as void) makes

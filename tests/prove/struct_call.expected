@@ -208,4 +208,14 @@ cond_arg_scalar_s: assuming pointer parameters are distinct allocations, calls a
       with $len(d) = 4611686018427387905, i = 0, c = -1
   struct_call.c:460:1  proved                 ensures
 cond_arg_scalar_s: 2 proved, 1 not proved, 0 unsupported
+reg_arg_local: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:469:1  proved                 ensures
+reg_arg_local: 1 proved, 0 not proved, 0 unsupported
+reg_arg_and_local: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:476:1  proved                 ensures
+reg_arg_and_local: 1 proved, 0 not proved, 0 unsupported
+reg_arg_store_false: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:483:1  not proved (sat)       ensures
+      with c = 0
+reg_arg_store_false: 0 proved, 1 not proved, 0 unsupported
 exit 1

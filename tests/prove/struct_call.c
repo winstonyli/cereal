@@ -461,3 +461,28 @@ int cond_arg_scalar_s(int *d, unsigned i, int c)
     d[i] = mki(c ? i++ : 0);
     return 1;
 }
+/* A register in the arguments of a call whose destination reads nothing (a local record): the statements that fill the register cannot
+ * meet a read in the destination, so the split takes it.  (A destination that reads memory is spilled to a register itself whenever
+ * the arguments hold one, and sp_inert refuses that: the *_refused cases above.) */
+int reg_arg_local(int c)
+{
+#pragma cereal ensures return == 1
+    struct R t;
+    t = mk(c ? 1 : 0);
+    return t.j == t.j && 1;
+}
+int reg_arg_and_local(int c, int k)
+{
+#pragma cereal ensures return == 1
+    struct R t;
+    t = mk(c && k);
+    return t.j == t.j && 1;
+}
+int reg_arg_store_false(int c)   /* the argument's store to t.i is overwritten by the result: gcc returns 0 */
+{
+#pragma cereal ensures return == 1
+    struct R t;
+    t.i = 0;
+    t = mk(c ? (t.i = 1) : 0);
+    return t.i == 0 && 1;
+}

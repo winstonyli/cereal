@@ -234,14 +234,15 @@ static bool sp_inert(Cfg *L, uint32_t n)
 
 /* The call's arguments assign nothing and hold no control flow: an assignment or an increment (a TO_POST wraps its store, so the
  * store is what is found) there is unsequenced with a read in the destination's address (`d[i] = mk(i++)`), which the split would
- * otherwise stop the prover from seeing (a call in an argument is not one).  A register read is not plain either (see sp_inert, which
- * says why no `?:`, `&&`, `||` or statement expression is tested): the assignment or increment sits in the statements that fill it. */
+ * otherwise stop the prover from seeing (a call in an argument is not one).  A register read is plain: when the arguments hold one,
+ * lowering (tcfg.c, rebuild) has spilled every read of the destination into a register too, which sp_inert refuses, so the statements
+ * that fill it meet a destination that reads nothing (`t = mk(c ? 1 : 0)`; the *_refused cases of tests/prove/struct_call.c hold the
+ * other side). */
 static bool sp_plain_args(Cfg *L, uint32_t n)
 {
     const TNode *t = nd(L, n);
     uint32_t j;
-    if ((t->op == TO_LOAD && nd(L, kid(L, n, 0))->op == TO_REG) || t->op == TO_STORE || t->op == TO_INTRIN || t->op == TO_ASM ||
-        t->op == TO_COMMA || t->op == TO_VA)
+    if (t->op == TO_STORE || t->op == TO_INTRIN || t->op == TO_ASM || t->op == TO_COMMA || t->op == TO_VA)
         return false;
     for (j = 0; j < t->nkids; j++)
         if (!sp_plain_args(L, kid(L, n, j)))

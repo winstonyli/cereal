@@ -253,7 +253,10 @@ in one generated body; the two shapes now exclude each other); the mutation samp
 globals "37 mutable globals, all allowed", run "2759 passed, 0 failed", verify dg 2 / c-c++-common 1 / cpp 0 differ, san "2756 passed,
 0 failed" and "findings 0", callgrind 3,800,805,670, exit 0 (another session's `prove` jobs were running on the machine during it).
 Unpinned (found by the sample): the register test in `sp_plain_args` fails no golden and no fuzz seed tried (4, 7, 8, 15), so it is a
-deletion candidate only a new case or a proof of redundancy can settle.
+deletion candidate only a new case or a proof of redundancy can settle. Settled 2026-12-14: deleted. The destination test covers every
+shape it guarded (design doc section 13, C1), and it over-refused `t = mk(c ? 1 : 0)`; the weak false twins `paddr_dst_false` and
+`paddr_int_false` were rewritten the same day so that only their `ensures` fails (they now turn proved under a mutant that drops the
+last leaf store; `unnamed_false` and `ptr_alone_false` keep their text, since their bounds goal is the property).
 
 ## Review log
 
