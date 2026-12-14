@@ -197,7 +197,8 @@ reason. 96 are a struct stored by value (a whole-record `store` whose value is a
 *q` in 6, a call result or compound literal in 6; 46 of the records hold a pointer member. The other 4 are a floating-field load
 and a load of a pointer element. The same construct is refused under four other texts where an integer at offset 0 is read
 elsewhere ("a struct copy", "a struct or array by value", "a dereference or view of a struct allocation", an initialiser
-element: 58 first reasons). Plan (draft, 2026-12-13): `docs/PROVE_STRUCT_COPY_PLAN.md`.
+element: 58 first reasons). Plan (2026-12-13), built 2026-12-14 (section "After a record stored by value is split" below):
+`docs/PROVE_STRUCT_COPY_PLAN.md`. The prototypes' figures in the table that follows are superseded by that section.
 
 | Prototype (not built in the repo) | Delta: translated, reaching, fully proved, proved goals | Frees of the 100 | Goldens of 188 |
 |---|---|---|---|
@@ -233,3 +234,47 @@ converts to a value no object's length reaches, so the `requires` excludes it; c
 `state_pick`).
 
 As built the repo's reports are byte-identical to those trees' (`out/i1t1` against `out/e1p_s1`, `out/i1t2` against `out/h1wc`); the goldens are 189 of 189 with the 8 changed files regenerated and `addr_window.c` new.
+
+## After a record stored by value is split (struct-copy plan T1 to T3, built 2026-12-14, `docs/PROVE_STRUCT_COPY_PLAN.md`; corpus `~/g2r4/out/x_t1`, `x_t2`, `x_t3fix`, re-measured 2026-12-14)
+
+Columns: translated, reaching, fully proved, proved goals, goals (`~/g2r4/scripts/g4an.py`, 3777 functions deduped by name). No row loses a
+function or changes the goal list of one above it.
+
+| Tree | Corpus |
+|---|---|
+| HEAD before the plan (59ef53d^) | 1302, 1095, 355, 3711, 5486 |
+| After T1, unplaced nodes overwritten (8c3bb32) | 1306, 1099, 355, 3728, 5518 |
+| After T2, the split (7f0fa25) | 1335, 1127, 356, 3892, 5801 |
+| After T3, a call result as the source (a0012da) | 1360, 1152, 375, 4189, 6116 |
+
+First refusals are counted as in the surveys above: the first reason of the `unsupported:` line, one function per name (`fr.py` over the
+report files). The struct-copy texts, and the two that follow them, at each tree:
+
+| First refusal | after T1 | after T2 | after T3 |
+|---|---|---|---|
+| a field that is not one of the pointer's integer arrays | 97 | 10 | 7 |
+| a call, store or read through a pointer in an initializer element that is not an integer | 44 | 35 | 1 |
+| a struct or array by value | 13 | 17 | 32 |
+| a struct copy | 1 | 2 | 2 |
+| a dereference or view of a struct allocation | 5 | 3 | 4 |
+| a call with a pointer result | 114 | 132 | 132 |
+| a call of a function without a prototype or with a variable argument list | 242 | 245 | 255 |
+
+As first refusals, "a field that is not one of the pointer's integer arrays" falls from 97 to 7 and the initialiser-element refusal from
+44 to 1; the functions stop next at other rows ("a struct or array by value" rises from 13 to 32 as functions reach it, with a
+pointer result, a variadic call). The plan's next-refusal figures (`memset`/`memcpy` of a record 130, a call result 104, by value 17,
+compound literal 16, pointer leaf 15) came from a source classification on a prototype between T2 and T3, not from refusal text;
+the re-measure on the built tree (x_t3fix), by the shapes probed on 2026-12-14:
+- `memcpy` or `memset` on a record (the libc call, `&t` as its first argument): "a call with a pointer result", 132 first refusals
+  after T3 (132 after T2, 114 after T1; the figure also holds every other call that returns a pointer, so it bounds the record
+  case from above; the plan's 130 is not reproduced). The `__builtin_` forms stop at "the intrin operation" (9).
+- a call result of record type: translates (T3); no refusal of its own remains. The plan's 104 is therefore not a refusal count
+  any more, and no text carries it: the initialiser-element refusal that held such sources is 1 after T3 (35 after T2).
+- by value (a struct parameter or return): "a struct or array by value" 32 after T3 (17 after T2, the plan's 17), and "the object s
+  of a type outside the subset" for a parameter.
+- a compound-literal source: "a field of something but a dereferenced pointer parameter", 6 first refusals (146 anywhere), a
+  shape of its own that the split does not read.
+- a record with a pointer leaf copied to a local: "a pointer read after the function may have re-pointed it" (44 first refusals
+  after T3, 40 after T2); "a pointer put into a local object by its initializer" is 15 (25 after T2).
+Counts of the last two are first refusals of any cause, not only of copies. Scripts and probes:
+`%LOCALAPPDATA%\claude-runs\cereal\2026-12-13-struct-copy-protos`; the counter is `fr.py` (WSL `~/g2r4/x/t4`).
