@@ -220,14 +220,14 @@ def cstmt(done=()):
         init = C([ccall(), "cz(&cw, %s)" % carg(), "cz(&cw, %s)" % carg()])           # the last two: the declared local's own address
         return "%s cw = %s;%s" % (ST, init, C(["", " %s = cw;" % rw(), " %s = cw.%s;" % (leaf(rw()), C(INTS))]))
     if r < 0.70: return "%s = %s;" % (C(["t", "u"]), "cz(&t, %s)" % carg() if R() < 0.5 else ccall())
-    if r < 0.76 and not any("ci++" in q for q in done): return "int cv = d[i & 3].x; " + mark("d[ci & 3]", "ca(ci++)")      # unsequenced: refused, and the orders differ (the element the result lands in)
+    if r < 0.76 and not any("ci++" in q or "int cv" in q for q in done): return "int cv = d[i & 3].x; " + mark("d[ci & 3]", "ca(ci++)")      # unsequenced: refused, and the orders differ (the element the result lands in)
     if r < 0.84 and not any("cc++" in q for q in done): return "{ unsigned cc = 0; %s }" % mark("d[cc]", "cz(d, cc++)")        # the result lands in d[1] if the call runs first, in d[0] otherwise: the contract says d[0].x == 0 after the call
     if r < 0.92 and not any("ck++" in q for q in done): return mark("d[ck++ & 3]", ccall().replace("ci", "1").replace("cj", "1"))
     if r < 0.96: return "for (unsigned q = 0; q < 2; q++) {\n#pragma cereal invariant q <= 2\n %s }" % mark(C(["d[q]", "e[q]"]), ccall())
     # a ?:, && or || in the destination or in the argument is a register after lowering (review of 2026-12-14: C1's destination and
     # argument tests looked through it; found by hand, not by this generator before these two shapes)
     if r < 0.975: return "e[0].x = 1; " + mark("d[(i & 1) ? (e[0].x & 3) : 1]", "cq(e, d, %s)" % K())     # the cq shape with the read behind a ?:
-    if r < 0.99 and not any("ci++" in q for q in done):
+    if r < 0.99 and not any("ci++" in q or "int cv" in q for q in done):
         return "int cv = d[i & 3].x; " + mark("d[ci & 3]", "ca(%s)" % C(["(i & 1) ? ci++ : 0", "(i & 1) && (ci = 3)", "({ ci++; })"]))     # an unsequenced access behind the register
     return "%s = %s.%s;" % (leaf(rw()), ccall(), C(INTS))
 BODY = [""]
