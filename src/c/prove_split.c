@@ -188,8 +188,8 @@ static bool sp_copy(Sp *s, uint32_t dst, uint32_t v, TypeId ty, SrcLoc loc, cons
 }
 
 /* The call's body runs before or after each other evaluation of the expression (6.5.2.2p10), and the split fixes one order: so the
- * destination's address must be the same in both.  n reads no memory (a register, a local's slot or a constant), has no effect and no
- * control flow.  A pointer read counts too: the split's clone of it would run after the call. */
+ * destination's address must be the same in both.  n reads no memory the callee could write (a register, or a plain symbol: the
+ * prover refuses a global, a static and an address-taken int local, so the callee cannot reach one), has no effect and no control flow.  A pointer read counts too: the split's clone of it would run after the call. */
 static bool sp_inert(Cfg *L, uint32_t n)
 {
     const TNode *t = nd(L, n);

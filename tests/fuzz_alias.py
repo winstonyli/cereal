@@ -183,14 +183,15 @@ def gstmt(done=()):
 # the call).  The driver runs all three; a claim any of them violates is false (truth is the union).
 CALLN = int(os.environ.get("ALIAS_NC", str(NB // 2)))        # extra bodies built around a call result (after the NB of the rest, so those do not change)
 PROTOS = ("%(st)s ca(int x);\n#pragma cereal ensures p->x == 0\n%(st)s cz(%(st)s *p, int x);\n#pragma cereal ensures return.x == 5\n"
-          "%(st)s cr(int x);\n%(st)s cb(%(st)s *p, int x);\n") % dict(st=ST)
+          "%(st)s cr(int x);\n%(st)s cb(%(st)s *p, int x);\n#pragma cereal ensures p->x == 0 && q->x == 3\n%(st)s cq(%(st)s *p, %(st)s *q, int x);\n") % dict(st=ST)
 def callees():
     fill = "".join("    r.%s = (x + gcn + %d) & 3;\n" % (f, k) for k, f in enumerate(INTS))
     fill += "".join("    r.%s = PBUF[(gcn + %d) %% 128];\n" % (p, k) for k, p in enumerate(PTRS))
     return ("static @ST ca(int x){ @ST r; memset(&r, 0, sizeof r); gcn++;\n" + fill + "    return r; }\n"
             "static @ST cz(@ST *p, int x){ @ST r = ca(x); p->x = 0; return r; }\n"
             "static @ST cr(int x){ @ST r = ca(x); r.x = 5; return r; }\n"
-            "static @ST cb(@ST *p, int x){ @ST r = ca(x); p->x += 1; return r; }\n").replace("@ST", ST)
+            "static @ST cb(@ST *p, int x){ @ST r = ca(x); p->x += 1; return r; }\n"
+            "static @ST cq(@ST *p, @ST *q, int x){ @ST r = ca(x); p->x = 0; q->x = 3; return r; }\n").replace("@ST", ST)
 def mark(dst, call): return "\x01%s\x02%s\x03" % (dst, call)
 def expand(body, mode):
     def one(m):
@@ -213,6 +214,7 @@ def cstmt(done=()):
     if r < 0.22: return mark(D, ccall())
     if r < 0.30: return mark(rw(), ccall())                                          # any destination: a memory read in it is refused or order-open
     if r < 0.42: return mark(D, "cz(&%s, %s)" % (D, carg()))                         # the callee is given the destination's own address
+    if r < 0.46: return "e[0].x = 1; " + mark("d[e[0].x & 3]", "cq(e, d, %s)" % K())      # the callee sets e[0].x to 0 (what the index reads) and d[0].x to 3: the result lands in d[0] if the call runs first, in d[1] otherwise; a proof of d[0].x == 3 hoists the read
     if r < 0.50: return mark("d[(%s) & 3]" % C(["d[0].x", "e[i].x", "s[j].x", "e[0].x"]), "cz(%s, %s)" % (C(["d", "e", "&d[%s]" % C(["i", "0"])]), K()))
     if r < 0.66 and not any(" cw = " in q for q in done):                              # a local initialised from the call (at function scope: the claim may name it)
         init = C([ccall(), "cz(&cw, %s)" % carg(), "cz(&cw, %s)" % carg()])           # the last two: the declared local's own address
@@ -250,10 +252,11 @@ def terms():
         ts += ["0", "5", "d[0].x", "d[1].x", "e[0].x", "e[1].x", "s[0].x", "d[i].x", "e[j].x"] + (["t.x", "u.x"] if FL["lt"] else [])
         if " cw = " in BODY[0]: ts += ["cw.x", "cw.x", "cw.%s" % C(INTS)]
         if "cz(d, cc++)" in BODY[0]: ts += ["0", "d[0].x"]
+        if "cq(e, d" in BODY[0]: ts += ["3", "d[0].x"]
         if "ca(ci++)" in BODY[0]: ts += ["cv", "d[ci & 3].x", "d[(i + 1) & 3].x", "d[i & 3].x"]
     ts = list(dict.fromkeys(ts))
     random.shuffle(ts)
-    keep = [t for t in ts if (FL["call"] and t in ("0", "5", "d[0].x", "e[0].x", "cw.x", "cv", "d[i & 3].x", "d[ci & 3].x", "d[(i + 1) & 3].x")) or t in ("ci", "cj", "ck") or (t in ("*ip", "o2", "ip[1]", "*jp", "jp[1]") and FL["cs"]) or t[:4] in ("i + ", "j + ") or t.startswith("od_") or t.startswith("os_") or t == "d[0].y" or t == "s[1].y"]
+    keep = [t for t in ts if (FL["call"] and t in ("0", "3", "5", "d[0].x", "e[0].x", "cw.x", "cv", "d[i & 3].x", "d[ci & 3].x", "d[(i + 1) & 3].x")) or t in ("ci", "cj", "ck") or (t in ("*ip", "o2", "ip[1]", "*jp", "jp[1]") and FL["cs"]) or t[:4] in ("i + ", "j + ") or t.startswith("od_") or t.startswith("os_") or t == "d[0].y" or t == "s[1].y"]
     return list(dict.fromkeys(keep + ts))[:20 if keep else 14]
 
 # ------------------------------------------------------------------ the driver prelude (types, state, setup)
@@ -448,7 +451,7 @@ for n, fl, body, ts in bodies:
                 pr = (ts.index(A_), ts.index(B_))
                 picks.append(("F" if (pr in gs or pr[::-1] in gs) is False else "T", pr))
     if fl["call"]:       # what a contract says of the destination or the declared local (cz zeroes p->x), and the index an incrementing argument leaves
-        for A_, B_ in [(a, "0") for a in ("d[0].x", "d[1].x", "e[0].x", "cw.x", "t.x")] + [("d[ci & 3].x", "d[(i + 1) & 3].x"), ("cv", "d[i & 3].x")]:
+        for A_, B_ in [(a, "0") for a in ("d[0].x", "d[1].x", "e[0].x", "cw.x", "t.x")] + [("d[0].x", "3")] + [("d[ci & 3].x", "d[(i + 1) & 3].x"), ("cv", "d[i & 3].x")]:
             if A_ in ts and B_ in ts: picks.append(("C", (ts.index(A_), ts.index(B_))))
     if "(int **)i" in body and fl["cs"]:
         for A_, B_ in (("*ip", "o2"), ("ip[1]", "o2"), ("*jp", "o2")):

@@ -192,6 +192,11 @@ trees under `~/g2r4/rv/e1/n`.
   address. Delete what `no_args_post` and `decl_keeps_init` mutate if no probe needs it. Checks: corpus equal
   to `out/n_callres_v_t4`; the generator finds the three first-prototype false proofs on their trees
   (`callres_t0_vs_cmpo.diff`, `callres_t3_vs_cmpo.diff`) and none on the result.
+  Generator reach (review of T3): the shapes that discriminate by a destination read from memory (`cq`, `memread_dst`) and
+  `cc++` can prove only on integer-only record types (seeds 7, 8, 15, 16, 23, 24, 31, 32: seed mod 8 equal to 0 or 7), so
+  the T3 check runs those eight seeds; the hoisted-address mutant (tree `m_a2`: `!sp_inert` removed from the `sp_callres`
+  guard, the destination rebuilt before the call) is found on seed 7 (`V48_0`, `V48_7`). `order_refused` in `struct_call.c` is
+  the second guard for that class.
 - **T4 Close.** `PARKED.md`: trim the struct-copy clauses of "Struct fields `--prove` does not model", "Local
   objects beyond L1" and "Array members `--prove` still refuses"; add rows, each with a trigger: a copy inside
   an expression; the pointer-store rule (evidence `gen3_vs_fb.diff`, +77 -1; open: the value-used assignment,
