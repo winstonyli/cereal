@@ -8,7 +8,8 @@ ptrf: assuming pointer parameters are distinct allocations, struct-pointer param
 ptrf: 0 proved, 1 not proved, 0 unsupported
 addr: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
 addr: 0 proved, 0 not proved, 0 unsupported
-copy: unsupported: a field that is not one of the pointer's integer arrays
+copy: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+copy: 0 proved, 0 not proved, 0 unsupported
 incomp: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
 incomp: 0 proved, 0 not proved, 0 unsupported
 exit 1

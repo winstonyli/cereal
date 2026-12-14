@@ -1,4 +1,4 @@
-/* Each function names one field shape the prover refuses (one reason each). */
+/* Each function names one field shape the prover refuses (one reason each); `copy` is no longer one: a struct copy is split into stores (struct_copy.c). */
 struct B { int a : 3; int b; };
 union U { int i; int j; };
 struct W { union U u; int k; };

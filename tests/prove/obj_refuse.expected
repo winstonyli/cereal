@@ -7,7 +7,8 @@ obj_refuse.c:61:14: warning: function returns address of local variable [-Wretur
 obj_refuse.c:66:12: warning: function returns address of local variable [-Wreturn-local-addr]
    66 |     return a;
       |            ^
-copy: unsupported: a struct or array by value
+copy: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+copy: 0 proved, 0 not proved, 0 unsupported
 ret_struct: unsupported: a struct or array by value
 addr_field: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
 addr_field: 0 proved, 0 not proved, 0 unsupported

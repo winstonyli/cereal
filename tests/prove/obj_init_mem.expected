@@ -1,4 +1,8 @@
-struct_kid: unsupported: a call, store or read through a pointer in an initializer element that is not an integer
+struct_kid: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  obj_init_mem.c:6:19  not proved (sat)       bounds read p
+      with $len(p) = 64
+struct_kid: 0 proved, 1 not proved, 0 unsupported
 ptr_kid: unsupported: a pointer put into a local object by its initializer
-deref_kid: unsupported: a call, store or read through a pointer in an initializer element that is not an integer
+deref_kid: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+deref_kid: 0 proved, 0 not proved, 0 unsupported
 exit 1

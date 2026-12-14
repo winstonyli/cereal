@@ -1,0 +1,375 @@
+win_in_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:44:5  proved                 bounds write d
+  struct_copy.c:45:13  proved                 bounds read d
+  struct_copy.c:45:31  proved                 bounds read d
+  struct_copy.c:42:1  proved                 ensures
+win_in_true: 4 proved, 0 not proved, 0 unsupported
+win_in_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:52:5  proved                 bounds write d
+  struct_copy.c:53:13  proved                 bounds read d
+  struct_copy.c:50:1  not proved (sat)       ensures
+      with $len(d) = 9223372036854775808, $len(s) = 1
+win_in_false: 2 proved, 1 not proved, 0 unsupported
+win_out_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:60:10  proved                 bounds read d
+  struct_copy.c:61:21  proved                 bounds read d
+  struct_copy.c:61:39  proved                 bounds read d
+  struct_copy.c:58:1  proved                 ensures
+win_out_true: 4 proved, 0 not proved, 0 unsupported
+win_out_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:68:10  proved                 bounds read d
+  struct_copy.c:69:21  proved                 bounds read d
+  struct_copy.c:66:1  not proved (sat)       ensures
+      with $len(d) = 9223372036854775808, $len(s) = 1
+win_out_false: 2 proved, 1 not proved, 0 unsupported
+unk_dst_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:76:6  proved                 bounds write d
+  struct_copy.c:77:13  proved                 bounds read d
+  struct_copy.c:77:31  proved                 bounds read d
+  struct_copy.c:75:1  proved                 ensures
+unk_dst_true: 4 proved, 0 not proved, 0 unsupported
+unk_dst_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:83:6  proved                 bounds write d
+  struct_copy.c:84:13  proved                 bounds read d
+  struct_copy.c:82:1  not proved (sat)       ensures
+      with $len(d) = 2305843009213693955, $len(s) = 1073741824, k = 2
+unk_dst_false: 2 proved, 1 not proved, 0 unsupported
+unk_src_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:90:11  proved                 bounds read d
+  struct_copy.c:91:21  proved                 bounds read d
+  struct_copy.c:91:39  proved                 bounds read d
+  struct_copy.c:89:1  proved                 ensures
+unk_src_true: 4 proved, 0 not proved, 0 unsupported
+unk_src_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:97:11  proved                 bounds read d
+  struct_copy.c:98:21  proved                 bounds read d
+  struct_copy.c:96:1  not proved (sat)       ensures
+      with $len(d) = 2147483651, $len(s) = 1, k = 2
+unk_src_false: 2 proved, 1 not proved, 0 unsupported
+aij_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:106:13  proved                 bounds read a
+  struct_copy.c:106:6  proved                 bounds write a
+  struct_copy.c:107:13  proved                 bounds read a
+  struct_copy.c:107:23  proved                 bounds read a
+  struct_copy.c:107:33  proved                 bounds read a
+  struct_copy.c:107:43  proved                 bounds read a
+  struct_copy.c:105:1  proved                 ensures
+aij_true: 7 proved, 0 not proved, 0 unsupported
+aij_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:113:13  proved                 bounds read a
+  struct_copy.c:113:6  proved                 bounds write a
+  struct_copy.c:114:13  proved                 bounds read a
+  struct_copy.c:114:23  proved                 bounds read a
+  struct_copy.c:112:1  not proved (sat)       ensures
+      with $len(a) = 2147483649, i = 0, j = 0
+aij_false: 4 proved, 1 not proved, 0 unsupported
+self_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:118:1  proved                 ensures
+self_true: 1 proved, 0 not proved, 0 unsupported
+self_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:125:1  not proved (sat)       ensures
+      with $len(d) = 18446744073709551615
+self_false: 0 proved, 1 not proved, 0 unsupported
+ov_part_refused: unsupported: pointer arithmetic with another element size
+nest_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:141:1  proved                 ensures
+nest_true: 1 proved, 0 not proved, 0 unsupported
+nest_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:147:1  not proved (sat)       ensures
+      with $len(d) = 18446744073709551615, $len(s) = 18446744073709551615
+nest_false: 0 proved, 1 not proved, 0 unsupported
+nest_sub_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:154:1  proved                 ensures
+nest_sub_true: 1 proved, 0 not proved, 0 unsupported
+nest_sub_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:160:1  not proved (sat)       ensures
+      with $len(d) = 18446744073709551615, $len(s) = 18446744073709551615
+nest_sub_false: 0 proved, 1 not proved, 0 unsupported
+empty_true: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  struct_copy.c:169:5  proved                 bounds write p
+  struct_copy.c:171:12  proved                 bounds read p
+  struct_copy.c:168:1  proved                 ensures
+empty_true: 3 proved, 0 not proved, 0 unsupported
+empty_false: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  struct_copy.c:177:5  proved                 bounds write p
+  struct_copy.c:179:12  proved                 bounds read p
+  struct_copy.c:176:1  not proved (sat)       ensures
+      with $len(p) = 18446744073692774399
+empty_false: 2 proved, 1 not proved, 0 unsupported
+empty_mem_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:183:1  proved                 ensures
+empty_mem_true: 1 proved, 0 not proved, 0 unsupported
+empty_mem_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:189:1  not proved (sat)       ensures
+      with $len(d) = 18446744073709551615, $len(s) = 18446744073709551615
+empty_mem_false: 0 proved, 1 not proved, 0 unsupported
+mix_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:195:1  proved                 ensures
+mix_true: 1 proved, 0 not proved, 0 unsupported
+mix_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:201:1  not proved (sat)       ensures
+      with $len(d) = 18446744073709551615, $len(s) = 18446744073709551615
+mix_false: 0 proved, 1 not proved, 0 unsupported
+m65_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:207:1  proved                 ensures
+m65_true: 1 proved, 0 not proved, 0 unsupported
+m65_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:213:1  not proved (sat)       ensures
+      with $len(d) = 18446744073709551615, $len(s) = 18446744073709551615
+m65_false: 0 proved, 1 not proved, 0 unsupported
+wid_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:220:1  proved                 ensures
+wid_true: 1 proved, 0 not proved, 0 unsupported
+wid_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:227:1  not proved (sat)       ensures
+      with $len(d) = 18446744073709551615, $len(s) = 18446744073709551615
+wid_false: 0 proved, 1 not proved, 0 unsupported
+wid_view_refused: unsupported: an access of another element type
+init_src_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:245:1  proved                 ensures
+init_src_true: 1 proved, 0 not proved, 0 unsupported
+init_src_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:253:1  not proved (sat)       ensures
+      with $len(s) = 18446744073709551615
+init_src_false: 0 proved, 1 not proved, 0 unsupported
+init_dst_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:261:1  proved                 ensures
+init_dst_true: 1 proved, 0 not proved, 0 unsupported
+init_dst_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:268:1  not proved (sat)       ensures
+      with $len(s) = 18446744073709551615
+init_dst_false: 0 proved, 1 not proved, 0 unsupported
+unnamed_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:278:19  proved                 bounds read s
+  struct_copy.c:277:1  proved                 ensures
+unnamed_true: 2 proved, 0 not proved, 0 unsupported
+unnamed_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:284:19  not proved (sat)       bounds read s
+      with $len(s) = 1
+  struct_copy.c:283:1  proved                 ensures
+unnamed_false: 1 proved, 1 not proved, 0 unsupported
+loop_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:297:1  proved                 invariant holds on entry
+  struct_copy.c:298:10  proved                 bounds write e
+  struct_copy.c:297:1  proved                 invariant preserved
+  struct_copy.c:294:1  proved                 ensures
+loop_true: 4 proved, 0 not proved, 0 unsupported
+loop_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:309:1  proved                 invariant holds on entry
+  struct_copy.c:310:10  proved                 bounds write d
+  struct_copy.c:309:1  proved                 invariant preserved
+  struct_copy.c:306:1  not proved (sat)       ensures
+      with $len(d) = 9223372036854775808, $len(s) = 18446744073709551615, n = 0
+loop_false: 3 proved, 1 not proved, 0 unsupported
+eff_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:321:19  proved                 bounds read s
+  struct_copy.c:321:6  proved                 bounds write d
+  struct_copy.c:322:28  proved                 bounds read d
+  struct_copy.c:322:43  proved                 bounds read s
+  struct_copy.c:322:53  proved                 bounds read d
+  struct_copy.c:322:68  proved                 bounds read s
+  struct_copy.c:319:1  proved                 ensures
+eff_true: 7 proved, 0 not proved, 0 unsupported
+eff_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:329:19  proved                 bounds read s
+  struct_copy.c:329:6  proved                 bounds write d
+  struct_copy.c:327:1  not proved (sat)       ensures
+      with $len(d) = 9223372036854775808, $len(s) = 9223372036854775808, k = 2
+eff_false: 2 proved, 1 not proved, 0 unsupported
+dadr_arr_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:338:10  proved                 bounds read a
+  struct_copy.c:337:1  proved                 ensures
+  struct_copy.c:339:8  proved                 bounds read a
+  struct_copy.c:339:6  proved                 bounds write a
+  struct_copy.c:340:13  proved                 bounds read a
+  struct_copy.c:340:28  proved                 bounds read a
+dadr_arr_true: 6 proved, 0 not proved, 0 unsupported
+dadr_arr_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:346:10  proved                 bounds read a
+  struct_copy.c:345:1  not proved (sat)       ensures
+      with $len(a) = 9223372036854775808, $len(s) = 1
+  struct_copy.c:347:8  proved                 bounds read a
+  struct_copy.c:347:6  proved                 bounds write a
+  struct_copy.c:348:13  proved                 bounds read a
+dadr_arr_false: 4 proved, 1 not proved, 0 unsupported
+dadr_ptr_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:353:1  proved                 ensures
+  struct_copy.c:355:6  proved                 bounds write p
+dadr_ptr_true: 2 proved, 0 not proved, 0 unsupported
+dadr_ptr_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:361:1  not proved (sat)       ensures
+      with $len(p) = 4, $len(s) = 1
+  struct_copy.c:363:6  proved                 bounds write p
+  struct_copy.c:364:13  proved                 bounds read p
+dadr_ptr_false: 2 proved, 1 not proved, 0 unsupported
+dadr_loc_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:369:1  proved                 ensures
+  struct_copy.c:373:6  proved                 bounds write l
+dadr_loc_true: 2 proved, 0 not proved, 0 unsupported
+dadr_loc_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:379:1  not proved (sat)       ensures
+      with $len(s) = 18446744073692774398
+  struct_copy.c:383:6  proved                 bounds write l
+dadr_loc_false: 1 proved, 1 not proved, 0 unsupported
+dadr_mem_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_copy.c:389:1  proved                 ensures
+  struct_copy.c:391:9  proved                 bounds write an array member
+dadr_mem_true: 2 proved, 0 not proved, 0 unsupported
+dadr_mem_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_copy.c:397:1  not proved (sat)       ensures
+      with $len(s) = 18446744073692774398, $len(h) = 18446744073709551615
+  struct_copy.c:399:9  proved                 bounds write an array member
+dadr_mem_false: 1 proved, 1 not proved, 0 unsupported
+sadr_arr_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:407:10  proved                 bounds read a
+  struct_copy.c:407:25  proved                 bounds read a
+  struct_copy.c:407:40  proved                 bounds read a
+  struct_copy.c:406:1  proved                 ensures
+  struct_copy.c:408:15  proved                 bounds read a
+  struct_copy.c:408:13  proved                 bounds read a
+  struct_copy.c:408:6  proved                 bounds write a
+  struct_copy.c:409:13  proved                 bounds read a
+  struct_copy.c:409:28  proved                 bounds read a
+sadr_arr_true: 9 proved, 0 not proved, 0 unsupported
+sadr_arr_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:415:10  proved                 bounds read a
+  struct_copy.c:415:25  proved                 bounds read a
+  struct_copy.c:415:40  proved                 bounds read a
+  struct_copy.c:414:1  not proved (sat)       ensures
+      with $len(a) = 9223372036854775808
+  struct_copy.c:416:15  proved                 bounds read a
+  struct_copy.c:416:13  proved                 bounds read a
+  struct_copy.c:416:6  proved                 bounds write a
+  struct_copy.c:417:13  proved                 bounds read a
+  struct_copy.c:417:23  proved                 bounds read a
+sadr_arr_false: 8 proved, 1 not proved, 0 unsupported
+sadr_ptr_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:423:10  proved                 bounds read p
+  struct_copy.c:423:25  proved                 bounds read p
+  struct_copy.c:423:40  proved                 bounds read p
+  struct_copy.c:422:1  proved                 ensures
+  struct_copy.c:424:13  proved                 bounds read p
+  struct_copy.c:424:6  proved                 bounds write p
+sadr_ptr_true: 6 proved, 0 not proved, 0 unsupported
+sadr_ptr_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  struct_copy.c:431:10  proved                 bounds read p
+  struct_copy.c:431:25  proved                 bounds read p
+  struct_copy.c:431:40  proved                 bounds read p
+  struct_copy.c:430:1  not proved (sat)       ensures
+      with $len(p) = 9223372036854775808
+  struct_copy.c:432:13  proved                 bounds read p
+  struct_copy.c:432:6  proved                 bounds write p
+  struct_copy.c:433:21  proved                 bounds read p
+sadr_ptr_false: 6 proved, 1 not proved, 0 unsupported
+sadr_loc_true: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  struct_copy.c:440:13  proved                 bounds read l
+  struct_copy.c:437:1  proved                 ensures
+sadr_loc_true: 2 proved, 0 not proved, 0 unsupported
+sadr_loc_false: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  struct_copy.c:448:13  proved                 bounds read l
+  struct_copy.c:445:1  not proved (sat)       ensures
+sadr_loc_false: 1 proved, 1 not proved, 0 unsupported
+sadr_mem_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_copy.c:453:1  proved                 ensures
+  struct_copy.c:455:19  proved                 bounds read an array member
+sadr_mem_true: 2 proved, 0 not proved, 0 unsupported
+sadr_mem_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_copy.c:460:1  not proved (sat)       ensures
+      with $len(h) = 18446744073709551615
+  struct_copy.c:462:19  proved                 bounds read an array member
+sadr_mem_false: 1 proved, 1 not proved, 0 unsupported
+ptr_first_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_copy.c:470:1  proved                 ensures
+ptr_first_true: 1 proved, 0 not proved, 0 unsupported
+ptr_first_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_copy.c:476:1  not proved (sat)       ensures
+      with $len(d) = 18446744073709551615, $len(s) = 18446744073709551615
+ptr_first_false: 0 proved, 1 not proved, 0 unsupported
+ptr_mid_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_copy.c:482:1  proved                 ensures
+ptr_mid_true: 1 proved, 0 not proved, 0 unsupported
+ptr_mid_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_copy.c:488:1  not proved (sat)       ensures
+      with $len(d) = 18446744073709551615, $len(s) = 18446744073709551615
+ptr_mid_false: 0 proved, 1 not proved, 0 unsupported
+ptr_last_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_copy.c:494:1  proved                 ensures
+ptr_last_true: 1 proved, 0 not proved, 0 unsupported
+ptr_last_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_copy.c:500:1  not proved (sat)       ensures
+      with $len(d) = 18446744073709551615, $len(s) = 18446744073709551615
+ptr_last_false: 0 proved, 1 not proved, 0 unsupported
+ptr_alone_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_copy.c:508:6  proved                 bounds write d
+  struct_copy.c:507:1  proved                 ensures
+ptr_alone_true: 2 proved, 0 not proved, 0 unsupported
+ptr_alone_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_copy.c:514:6  not proved (sat)       bounds write d
+      with $len(s) = 18446744073709551615, $len(d) = 3
+  struct_copy.c:513:1  proved                 ensures
+ptr_alone_false: 1 proved, 1 not proved, 0 unsupported
+pload_refused: unsupported: a pointer read after the function may have re-pointed it
+pload_win_refused: unsupported: a pointer read after the function may have re-pointed it
+pload_loop_refused: unsupported: a pointer read after the function may have re-pointed it
+alias_proves: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_copy.c:551:13  proved                 bounds read d->p
+  struct_copy.c:553:12  proved                 bounds read d->p
+  struct_copy.c:549:1  proved                 ensures
+alias_proves: 3 proved, 0 not proved, 0 unsupported
+alias_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_copy.c:560:13  proved                 bounds read d->p
+  struct_copy.c:562:12  proved                 bounds read d->p
+  struct_copy.c:558:1  not proved (sat)       ensures
+      with $len(d) = 18446744073709551615, $len(d->p) = 18446744073709551615, $len(s) = 18446744073709551614
+alias_false: 2 proved, 1 not proved, 0 unsupported
+paddr_src_refused: unsupported: a pointer read after the function may have re-pointed it
+paddr_dst_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_copy.c:578:5  proved                 bounds write t->self
+  struct_copy.c:577:1  proved                 ensures
+paddr_dst_true: 2 proved, 0 not proved, 0 unsupported
+paddr_dst_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_copy.c:584:5  not proved (sat)       bounds write t->self
+      with $len(s) = 18446744073709551615, $len(t) = 18446744073709551615, $len(t->self) = 0
+  struct_copy.c:583:1  proved                 ensures
+paddr_dst_false: 1 proved, 1 not proved, 0 unsupported
+paddr_int_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_copy.c:591:7  proved                 bounds read d->p
+  struct_copy.c:591:6  proved                 bounds write d
+  struct_copy.c:590:1  proved                 ensures
+paddr_int_true: 3 proved, 0 not proved, 0 unsupported
+paddr_int_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_copy.c:598:7  not proved (sat)       bounds read d->p
+      with $len(d) = 9223372036854775808, $len(s) = 1, $len(d->p) = 0
+  struct_copy.c:598:6  proved                 bounds write d
+  struct_copy.c:597:1  proved                 ensures
+paddr_int_false: 2 proved, 1 not proved, 0 unsupported
+cm1_refused: unsupported: a dereference or view of a struct allocation
+cm2_refused: unsupported: a dereference or view of a struct allocation
+va_dst_refused: unsupported: the va operation
+va_src_refused: unsupported: the va operation
+rt_dst_refused: unsupported: a register of a type outside the subset
+rt_src_refused: unsupported: a register of a type outside the subset
+op_void_left: unsupported: a field that is not one of the pointer's integer arrays
+op_cond_left: unsupported: a field that is not one of the pointer's integer arrays
+op_chain_left: unsupported: a field that is not one of the pointer's integer arrays
+op_value_left: unsupported: a field that is not one of the pointer's integer arrays
+op_init_left: unsupported: a call, store or read through a pointer in an initializer element that is not an integer
+reg_src_left: unsupported: a register of a type outside the subset
+reg_init_left: unsupported: a register of a type outside the subset
+rf_union_refused: unsupported: the pointer d to a union; the pointer s to a union
+rf_member_union_refused: unsupported: a field that is not one of the pointer's integer arrays
+rf_packed_refused: unsupported: the pointer d to a packed struct; the pointer s to a packed struct
+rf_bitfield_refused: unsupported: a field that is not one of the pointer's integer arrays
+rf_zero_width_refused: unsupported: a field that is not one of the pointer's integer arrays
+rf_vol_member_refused: unsupported: a field that is not one of the pointer's integer arrays
+rf_vol_lvalue_refused: unsupported: a field that is not one of the pointer's integer arrays
+rf_vol_source_refused: unsupported: a field that is not one of the pointer's integer arrays
+rf_vol_deep_refused: unsupported: a field that is not one of the pointer's integer arrays
+rf_vol_ptr_refused: unsupported: a field that is not one of the pointer's integer arrays
+rf_atomic_refused: unsupported: a field that is not one of the pointer's integer arrays
+rf_float_refused: unsupported: a field that is not one of the pointer's integer arrays
+rf_array_refused: unsupported: a field that is not one of the pointer's integer arrays
+rf_flex_refused: unsupported: a field that is not one of the pointer's integer arrays
+rf_init_union_refused: unsupported: the pointer s to a union; the object t of a type outside the subset; a union member
+rf_init_vol_refused: unsupported: a call, store or read through a pointer in an initializer element that is not an integer
+exit 1

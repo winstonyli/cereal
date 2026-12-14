@@ -1,4 +1,4 @@
-/* What an object may not be or do (L1): each is refused with its reason. */
+/* What an object may not be or do (L1): each is refused with its reason (`copy`, a struct copy, is split into stores: struct_copy.c). */
 struct S { int len; int cap; };
 union U { int i; short j; };
 struct T { int arr[4]; };

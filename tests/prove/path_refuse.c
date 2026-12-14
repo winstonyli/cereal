@@ -1,4 +1,4 @@
-/* What a path allocation does not cover: an indexed element's pointer field, a cast, a store to a pointer field, a struct copy, a global beside. */
+/* What a path allocation does not cover: an indexed element's pointer field, a cast, a store to a pointer field, a struct copy, a global beside (a copy of integer and pointer members is split into stores: struct_copy.c). */
 struct N { int d; struct N *next; };
 struct S { struct N *nodes; struct N s[2]; int n; };
 struct In { int *p; };

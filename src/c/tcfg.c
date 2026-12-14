@@ -1057,6 +1057,8 @@ static void run_check(Cfg *L, uint32_t *ord, U32Vec *ij, uint32_t root, FILE *ou
 static void run_prove(Cfg *L, uint32_t *ord, U32Vec *ij, uint32_t root, FILE *out)
 {
     (void)ij, (void)root;
+    prove_split(L, ord);
+    cfg_compact(L);                 /* the split leaves the stores it replaced unplaced: overwrite them before the prover walks the table */
     prove_func(L, ord, out);
 }
 

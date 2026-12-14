@@ -77,6 +77,9 @@ uint32_t cfg_newn(Cfg *L, int op, TypeId ty, SrcLoc loc, int64_t val, const uint
 uint32_t cfg_reg_load(Cfg *L, uint32_t r, TypeId ty, SrcLoc loc);
 uint32_t cfg_set_stmt(Cfg *L, uint32_t r, TypeId ty, uint32_t v);
 
+/* prove_split.c: each record store statement over the placed blocks ord becomes one store per leaf (first step of run_prove). */
+void prove_split(Cfg *L, const uint32_t *ord);
+
 /* cgx86.c: the function as x86-64 assembly (AT&T syntax) on out, or a
  * comment line saying why not.  ord lists the placed blocks in order. */
 void x86_func(Cfg *L, const uint32_t *ord, FILE *out);

@@ -8,7 +8,9 @@ store_ptr: 0 proved, 0 not proved, 0 unsupported
 incr_ptr: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
 incr_ptr: 0 proved, 0 not proved, 0 unsupported
 copy_struct: unsupported: a field that is not one of the pointer's integer arrays
-copy_inner: unsupported: a field that is not one of the pointer's integer arrays
+copy_inner: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+copy_inner: 0 proved, 0 not proved, 0 unsupported
 global_beside: unsupported: the global, static or function gp
-copy_inner_int: unsupported: a struct copy
+copy_inner_int: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+copy_inner_int: 0 proved, 0 not proved, 0 unsupported
 exit 1

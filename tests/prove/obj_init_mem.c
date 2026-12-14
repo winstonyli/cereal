@@ -1,4 +1,4 @@
-/* A non-integer initialiser kid that reads through a pointer owes a bounds goal it cannot be given: refused, referenced or not (L1 review). */
+/* A non-integer initialiser kid that reads through a pointer owes a bounds goal it cannot be given: refused, referenced or not (L1 review); a record copy (struct_kid, deref_kid) is split into integer reads and owes its goals. */
 struct S { int len; int cap; };
 struct N { int *p; int d; };
 int struct_kid(struct S *p)
