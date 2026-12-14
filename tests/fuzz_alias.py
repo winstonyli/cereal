@@ -224,6 +224,11 @@ def cstmt(done=()):
     if r < 0.84 and not any("cc++" in q for q in done): return "{ unsigned cc = 0; %s }" % mark("d[cc]", "cz(d, cc++)")        # the result lands in d[1] if the call runs first, in d[0] otherwise: the contract says d[0].x == 0 after the call
     if r < 0.92 and not any("ck++" in q for q in done): return mark("d[ck++ & 3]", ccall().replace("ci", "1").replace("cj", "1"))
     if r < 0.96: return "for (unsigned q = 0; q < 2; q++) {\n#pragma cereal invariant q <= 2\n %s }" % mark(C(["d[q]", "e[q]"]), ccall())
+    # a ?:, && or || in the destination or in the argument is a register after lowering (review of 2026-12-14: C1's destination and
+    # argument tests looked through it; found by hand, not by this generator before these two shapes)
+    if r < 0.975: return "e[0].x = 1; " + mark("d[(i & 1) ? (e[0].x & 3) : 1]", "cq(e, d, %s)" % K())     # the cq shape with the read behind a ?:
+    if r < 0.99 and not any("ci++" in q for q in done):
+        return "int cv = d[i & 3].x; " + mark("d[ci & 3]", "ca(%s)" % C(["(i & 1) ? ci++ : 0", "(i & 1) && (ci = 3)", "({ ci++; })"]))     # an unsequenced access behind the register
     return "%s = %s.%s;" % (leaf(rw()), ccall(), C(INTS))
 BODY = [""]
 def terms():
@@ -246,14 +251,14 @@ def terms():
         for f in INTS[1:]: ts += ["d[0]." + f, "od_" + f.replace(".", "_"), "os_" + f.replace(".", "_"), "s[1]." + f]
     if FL["cs"]:
         ts += ["*ip", "o2", "ip[1]", "*jp", "jp[1]", "o0"]
-    if "ci++" in BODY[0] or "cj++" in BODY[0] or "ck++" in BODY[0] or "o0 =" in BODY[0] or "*ip =" in BODY[0] or "t.x =" in BODY[0]:
+    if "ci++" in BODY[0] or "ci = 3)" in BODY[0] or "cj++" in BODY[0] or "ck++" in BODY[0] or "o0 =" in BODY[0] or "*ip =" in BODY[0] or "t.x =" in BODY[0]:
         ts += ["i", "j", "ci", "cj", "ck", "i + 1", "i + 2", "i + 3", "i + 4", "j + 1", "j + 2", "j + 3", "j + 4", "o0", "d[0].x", "d[1].x", "e[1].x", "e[2].x", "*ip"]
     if FL["call"]:       # what a contract on the result or on a pointer parameter says (cz zeroes p->x, cr returns x == 5), against the other members
         ts += ["0", "5", "d[0].x", "d[1].x", "e[0].x", "e[1].x", "s[0].x", "d[i].x", "e[j].x"] + (["t.x", "u.x"] if FL["lt"] else [])
         if " cw = " in BODY[0]: ts += ["cw.x", "cw.x", "cw.%s" % C(INTS)]
         if "cz(d, cc++)" in BODY[0]: ts += ["0", "d[0].x"]
         if "cq(e, d" in BODY[0]: ts += ["3", "d[0].x"]
-        if "ca(ci++)" in BODY[0]: ts += ["cv", "d[ci & 3].x", "d[(i + 1) & 3].x", "d[i & 3].x"]
+        if "ca(ci++)" in BODY[0] or "ci = 3)" in BODY[0] or "? ci++ : 0" in BODY[0] or "{ ci++; }" in BODY[0]: ts += ["cv", "d[ci & 3].x", "d[(i + 1) & 3].x", "d[i & 3].x"]
     ts = list(dict.fromkeys(ts))
     random.shuffle(ts)
     keep = [t for t in ts if (FL["call"] and t in ("0", "3", "5", "d[0].x", "e[0].x", "cw.x", "cv", "d[i & 3].x", "d[ci & 3].x", "d[(i + 1) & 3].x")) or t in ("ci", "cj", "ck") or (t in ("*ip", "o2", "ip[1]", "*jp", "jp[1]") and FL["cs"]) or t[:4] in ("i + ", "j + ") or t.startswith("od_") or t.startswith("os_") or t == "d[0].y" or t == "s[1].y"]
