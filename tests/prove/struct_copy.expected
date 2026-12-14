@@ -85,17 +85,8 @@ nest_sub_false: assuming pointer parameters are distinct allocations, struct-poi
   struct_copy.c:160:1  not proved (sat)       ensures
       with $len(d) = 18446744073709551615, $len(s) = 18446744073709551615
 nest_sub_false: 0 proved, 1 not proved, 0 unsupported
-empty_true: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
-  struct_copy.c:169:5  proved                 bounds write p
-  struct_copy.c:171:12  proved                 bounds read p
-  struct_copy.c:168:1  proved                 ensures
-empty_true: 3 proved, 0 not proved, 0 unsupported
-empty_false: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
-  struct_copy.c:177:5  proved                 bounds write p
-  struct_copy.c:179:12  proved                 bounds read p
-  struct_copy.c:176:1  not proved (sat)       ensures
-      with $len(p) = 18446744073692774399
-empty_false: 2 proved, 1 not proved, 0 unsupported
+empty_true: unsupported: a field that is not one of the pointer's integer arrays
+empty_false: unsupported: a field that is not one of the pointer's integer arrays
 empty_mem_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
   struct_copy.c:183:1  proved                 ensures
 empty_mem_true: 1 proved, 0 not proved, 0 unsupported
@@ -376,5 +367,7 @@ rf_vol_record_member_refused: unsupported: a field that is not one of the pointe
 rf_packed_member_refused: unsupported: a field that is not one of the pointer's integer arrays
 reg_empty_src_left: unsupported: a register of a type outside the subset
 reg_empty_init_left: unsupported: a register of a type outside the subset
-va_empty_refused: unsupported: a pointer register with no single allocation
+va_empty_refused: unsupported: a pointer that is not a parameter plus an index
+empty_div_refused: unsupported: a field that is not one of the pointer's integer arrays
+empty_unseq_refused: unsupported: a field that is not one of the pointer's integer arrays
 exit 1

@@ -413,3 +413,51 @@ int recur_t(struct R *d, int n)
     *d = rc(d, n);
     return d->i == d->i && 1;
 }
+/* a `?:`, `&&`, `||` or statement expression in the destination or in an argument is a register after lowering, and the register's
+ * statements are roots of their own the call shares nothing with: the memory read or the store they hold is the one the destination and
+ * argument tests refuse.  `dmem_f` holds only if the callee runs after the index read (it runs first in C: d[0].i is then 0); the
+ * others are `d[i] = f(...)` with an unsequenced access, which the scalar twin owes (`ca_s`, `se_s`, `dq_s` of the review) */
+int mki(int x);
+int cond_dst_mem_refused(struct R *d, struct R *e, int c)
+{
+#pragma cereal requires $len(d) >= 2 && $len(e) >= 1 && c == 1
+#pragma cereal ensures return == 1
+    e->i = 1;
+    d[c ? e->i : 1] = cH(e, d);
+    return d[0].i == 7 && 1;
+}
+int cond_arg_post_refused(struct R *d, unsigned i, int c)
+{
+#pragma cereal requires $len(d) >= 4 && i < 2
+#pragma cereal ensures return == 1
+    d[i] = mk(c ? i++ : 0);
+    return 1;
+}
+int and_arg_store_refused(struct R *d, unsigned i, int c)
+{
+#pragma cereal requires $len(d) >= 4 && i < 2
+#pragma cereal ensures return == 1
+    d[i] = mk(c && (i = 3));
+    return 1;
+}
+int stmtexpr_arg_refused(struct R *d, unsigned i)
+{
+#pragma cereal requires $len(d) >= 4 && i < 2
+#pragma cereal ensures return == 1
+    d[i] = mk(({ i++; }));
+    return 1;
+}
+int cond_dst_post_refused(struct R *d, unsigned i, int c)
+{
+#pragma cereal requires $len(d) >= 4 && i < 2
+#pragma cereal ensures return == 1
+    d[c ? i++ : 0] = mk(i);
+    return 1;
+}
+int cond_arg_scalar_s(int *d, unsigned i, int c)
+{
+#pragma cereal requires $len(d) >= 4 && i < 2
+#pragma cereal ensures return == 1
+    d[i] = mki(c ? i++ : 0);
+    return 1;
+}

@@ -161,7 +161,7 @@ int nest_sub_false(struct N *d, struct N *s)
     d->r = s->r;
     return d->z == s->z && 1;       /* z is not written */
 }
-/* an empty record is zero stores */
+/* an empty record's copy is left alone and refused (zero stores would drop the goals of its addresses; empty_div_refused below) */
 int empty_true(struct E *d, struct E *s, int *p)
 {
 #pragma cereal requires $len(p) >= 1
@@ -717,10 +717,26 @@ int rf_vol_record_member_refused(struct VM *d, struct VM *s) { *d = *s; return 0
 /* a packed record inside a record that is not packed (sp_leaves' RF_PACKED test, reached by its recursion) */
 struct PN { struct P1 in; int k; };
 int rf_packed_member_refused(struct PN *d, struct PN *s) { *d = *s; return 0; }
-/* a register of an empty record type (`?:` makes one): S1 leaves its stores alone, and the prover refuses the register.  Split, an empty
- * record is zero stores and the register would vanish, so the function would translate (sp_in_reg, the source and the destination test) */
+/* a register of an empty record type (`?:` makes one): S1 leaves its stores alone, and the prover refuses the register
+ * (sp_in_reg, the source and the destination test; an empty record is now refused by sp_copy's `!nl` as well) */
 int reg_empty_src_left(struct E *d, struct E *a, struct E *b, int c) { *d = c ? *a : *b; return 0; }
 int reg_empty_init_left(struct E *a, struct E *b, int c) { struct E t = c ? *a : *b; return 0; }
-/* a va_arg in the address of an empty record's copy: the hoist keeps the va_arg as a statement of its own (sp_effect's TO_VA); with
- * zero stores nothing else would keep it, and the function would translate.  The list is a parameter: a va_start would refuse by itself */
+/* a va_arg in the address of an empty record's copy: refused by sp_copy's `!nl` (before it, the hoist kept the va_arg as a statement of
+ * its own by sp_effect's TO_VA and the function translated).  The list is a parameter: a va_start would refuse by itself */
 int va_empty_refused(va_list ap, struct E *s) { *va_arg(ap, struct E *) = *s; return 0; }
+/* an empty record's copy has no stores to carry the goals of its addresses (a division, an unsequenced access) or the link from a
+ * hoisted subtree to its consumer, so it is left alone and refused, as the scalar copy would be proved or owed them */
+int empty_div_refused(struct E *d, struct E *s, int z)
+{
+#pragma cereal requires $len(d) >= 4 && $len(s) >= 4
+#pragma cereal ensures return == 1
+    d[0] = s[1 / z];
+    return 1;
+}
+int empty_unseq_refused(struct E *d, struct E *s, unsigned k)
+{
+#pragma cereal requires $len(d) >= 4 && $len(s) >= 4
+#pragma cereal ensures return == 1
+    d[k++ & 3] = s[k & 3];
+    return 1;
+}

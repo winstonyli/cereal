@@ -197,4 +197,15 @@ recur_t: assuming pointer parameters are distinct allocations, struct-pointer pa
   struct_call.c:413:12  proved                 valid pointer for rc
   struct_call.c:412:1  proved                 ensures
 recur_t: 2 proved, 0 not proved, 0 unsupported
+cond_dst_mem_refused: unsupported: the value of a void call
+cond_arg_post_refused: unsupported: a field that is not one of the pointer's integer arrays
+and_arg_store_refused: unsupported: a field that is not one of the pointer's integer arrays
+stmtexpr_arg_refused: unsupported: a field that is not one of the pointer's integer arrays
+cond_dst_post_refused: unsupported: a field that is not one of the pointer's integer arrays
+cond_arg_scalar_s: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:461:6  proved                 bounds write d
+  struct_call.c:461:10  not proved (sat)       unsequenced access
+      with $len(d) = 4611686018427387905, i = 0, c = -1
+  struct_call.c:460:1  proved                 ensures
+cond_arg_scalar_s: 2 proved, 1 not proved, 0 unsupported
 exit 1

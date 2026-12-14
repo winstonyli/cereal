@@ -19,7 +19,7 @@ typedef struct Sp {
     U32Vec out;             /* the statements that replace one */
     bool fail;              /* an address holds a comma: the statement stays */
     uint32_t r1;            /* the replaced statement's root tag */
-    bool seq;
+    bool seq;               /* the replaced statement's sequence flag (cfg_root_reg), given to each statement pushed */
 } Sp;
 
 static bool sp_q(Cfg *L, TypeId t)
@@ -166,7 +166,7 @@ static bool sp_copy(Sp *s, uint32_t dst, uint32_t v, TypeId ty, SrcLoc loc, cons
     src = kid(L, v, 0);
     if (sp_in_reg(L, src) || (dst != TN && (sp_q(L, nd(L, dst)->ty) || sp_in_reg(L, dst))))
         return false;
-    if (sp_leaves(L, type_record(&L->e->c->tt, ty)->ty, 0, NULL, &nl))
+    if (sp_leaves(L, type_record(&L->e->c->tt, ty)->ty, 0, NULL, &nl) || !nl)    /* an empty record: no store would carry the addresses' goals */
         return false;
     lf = xcalloc(nl, sizeof *lf);
     nl = 0;
@@ -188,8 +188,11 @@ static bool sp_copy(Sp *s, uint32_t dst, uint32_t v, TypeId ty, SrcLoc loc, cons
 }
 
 /* The call's body runs before or after each other evaluation of the expression (6.5.2.2p10), and the split fixes one order: so the
- * destination's address must be the same in both.  n reads no memory the callee could write (a register, or a plain symbol: the
- * prover refuses a global, a static and an address-taken int local, so the callee cannot reach one), has no effect and no control flow.  A pointer read counts too: the split's clone of it would run after the call. */
+ * destination's address must be the same in both.  n reads no memory the callee could write (a plain symbol: the prover refuses a
+ * global, a static and an address-taken int local, so the callee cannot reach one), has no effect and no control flow.  A pointer read
+ * counts too: the split's clone of it would run after the call.  A register is not plain: a `?:`, `&&`, `||` or statement expression
+ * is one after lowering, and the statements that fill it are roots of their own, sharing nothing with the call, that hold the memory
+ * read or the effect these tests refuse. */
 static bool sp_inert(Cfg *L, uint32_t n)
 {
     const TNode *t = nd(L, n);
@@ -199,7 +202,7 @@ static bool sp_inert(Cfg *L, uint32_t n)
         return false;
     case TO_LOAD: {
         int k = nd(L, kid(L, n, 0))->op;
-        if (k != TO_REG && k != TO_SYM)
+        if (k != TO_SYM)
             return false;
         break;
     }
@@ -215,12 +218,14 @@ static bool sp_inert(Cfg *L, uint32_t n)
 
 /* The call's arguments assign nothing and hold no control flow: an assignment or an increment (a TO_POST wraps its store, so the
  * store is what is found) there is unsequenced with a read in the destination's address (`d[i] = mk(i++)`), which the split would
- * otherwise stop the prover from seeing (a call in an argument is not one). */
+ * otherwise stop the prover from seeing (a call in an argument is not one).  A register read is not plain either (see sp_inert): the
+ * assignment or increment sits in the statements that fill it. */
 static bool sp_plain_args(Cfg *L, uint32_t n)
 {
     const TNode *t = nd(L, n);
     uint32_t j;
-    if (t->op == TO_STORE || t->op == TO_INTRIN || t->op == TO_ASM || t->op == TO_STMTEXPR || t->op == TO_COND || t->op == TO_ELVIS ||
+    if ((t->op == TO_LOAD && nd(L, kid(L, n, 0))->op == TO_REG) || t->op == TO_STORE || t->op == TO_INTRIN || t->op == TO_ASM ||
+        t->op == TO_STMTEXPR || t->op == TO_COND || t->op == TO_ELVIS ||
         t->op == TO_LOGAND || t->op == TO_LOGOR || t->op == TO_COMMA || t->op == TO_VA)
         return false;
     for (j = 0; j < t->nkids; j++)
@@ -254,7 +259,7 @@ static bool sp_callres(Sp *s, uint32_t dst, uint32_t call, TypeId ty, SrcLoc loc
     cs.kind = CS_OBJ;
     cs.ty = ty;
     cs.loc = loc;
-    cs.name = csym(L->e->c, nd(L, call)->sym)->name;
+    cs.name = csym(L->e->c, nd(L, call)->sym)->name;   /* named after the callee, so a message about the temporary names the function */
     memset(&d, 0, sizeof d);
     d.op = TO_LOCAL;
     d.ty = ty;

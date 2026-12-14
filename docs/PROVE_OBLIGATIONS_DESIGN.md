@@ -192,7 +192,7 @@ My calls (change on a word): distinctness of pointer parameters is an assumption
 The prover has no rule for a record store: the prove consumer first rewrites each record store statement into one store per
 leaf (`src/c/prove_split.c`, called first in `run_prove`). Tests: `tests/prove/struct_copy.c`, `struct_call.c`,
 `dead_window.c`, the flag-independence row of `tests/run.sh`, and the generator `tests/fuzz_alias.py` (run at close and on a
-change to `prove_split.c`, about 5 minutes a seed, not in the suite). Measured effect: `docs/PROVE_CORPUS.md`, "After a record stored by value is split".
+change to `prove_split.c`, about 3 minutes for seeds 1 to 32, not in the suite). Measured effect: `docs/PROVE_CORPUS.md`, "After a record stored by value is split".
 
 - **N1 Unplaced nodes are no-ops.** At the end of lowering (`tast_cfg`, after the mark, before every consumer)
   each node no placed block reaches is overwritten: `TO_NOP`, no kids; ids stay. The split, which adds nodes
@@ -214,7 +214,8 @@ change to `prove_split.c`, about 5 minutes a seed, not in the suite). Measured e
   cap: each leaf is its own array, read once and written once, and C allows only exact overlap or none
   (6.5.16.1p3; a cast view that overlaps partly is refused as today), so `a[i] = a[j]` and `*p = *p` need no
   ordering rule. A pointer leaf is the pointer-field store: the cell goes stale and a later load through it
-  is refused. An empty record is zero stores, so the copy drops the bounds goals of its two addresses.
+  is refused. An empty record is left alone and refused: zero stores would carry none of its addresses' goals (bounds, divisor,
+  unsequenced access) or their reads (the review of 2026-12-14 found `d[0] = s[1 / z]` proved; test `empty_div_refused`).
 - **S3 Addresses are evaluated once.** In either address, a subtree with a side effect (a `va_arg` is one),
   and an integer-typed read of memory (a load of anything but a register or a plain symbol), is hoisted to a
   fresh register before the first store: the destination's first, then the source's, each in operand order;
@@ -233,8 +234,12 @@ change to `prove_split.c`, about 5 minutes a seed, not in the suite). Measured e
   whole source: the call stays as an expression statement, its result is a fresh record local the call leaves
   free, and S2 copies it into the destination; a declaration becomes the declaration without its initialiser,
   the call, the stores. An assignment is left alone when the destination holds a memory read other than a
-  local or symbol load, an effect, `?:`, a comma or `va_arg` (the callee may run before or after it), or an
-  argument holds a store, an increment, an intrinsic, asm, a statement expression, `?:`, `&&`, `||`, a comma
-  or `va_arg` (HEAD owes an unsequenced goal there); both forms for the records S1 leaves alone. A call that
+  symbol load (a register load too: lowering makes `?:`, `&&`, `||` and a statement expression a register, whose filling
+  statements are roots the call shares nothing with), an effect, a comma or `va_arg` (the callee may run before or after
+  it), or an argument holds a register load, a store, an increment, an intrinsic, asm, a comma or `va_arg` (HEAD owes an
+  unsequenced goal there); both forms for the records S1 leaves alone. (Before 2026-12-14 a register load passed both tests:
+  `d[c ? e->i : 1] = cH(e, d)` and `d[i] = mk(c ? i++ : 0)` were proved; tests `cond_dst_mem_refused` to `cond_dst_post_refused`.) A call that
   is indirect, unprototyped or variadic is refused by the call rule as today. A record call as a statement
-  (`mk(x);`) is accepted as a discarded result.
+  (`mk(x);`) is accepted as a discarded result; the same change (prove_call.c treats a record result as void) makes
+  `return mk(0);` translate in a record-returning function (nothing unsound found; `return t;` stays refused), and a
+  record call refused elsewhere reads "the value of a void call".

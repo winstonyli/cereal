@@ -67,8 +67,9 @@ trees under `~/g2r4/rv/e1/n`.
   golden or the corpus; the alias generator (T2) finds both (16 and 19 functions on seeds 1 to 32). Without
   the comma refusal `d[(100 / k, k = 1, 0)] = d[2]` is proved (the store is hoisted before the division; probe
   `cm2`, found by round 5, corpus and goldens equal). The refusal on `?:`, `&&`, `||` never fires after
-  lowering; the 8-operand limit and the `va_arg`, hoisted-type and empty-record refusals change no verdict
-  (the prover refuses those itself; an empty record is zero stores). Run for every consumer, the split makes
+  lowering; the 8-operand limit and the `va_arg` and hoisted-type refusals change no verdict
+  (the prover refuses those itself). The empty-record refusal does: zero stores drop every goal of the addresses (the whole-branch review,
+  2026-12-14), so it is back (`!nl`). Run for every consumer, the split makes
   the evaluator trap on a copy of a record with an uninitialised member, so it stays in the prove consumer.
 - **No other false proof found in the split**: the alias generator on seeds 1 to 32, 8901 functions per tree
   under four alias classes against gcc with ASan and UBSan, 1096 fully proved on the split; before it 72
@@ -144,7 +145,7 @@ this plan cite them by those names.
   with the plain run; every non-prove row of the suite unchanged; corpus verdict lines equal to
   `out/n_comb_c1`, except where `int :0` is now refused and an empty record translates; `fuzz_alias.py` seeds
   1 to 32 with no false proof, and at least one on each of the two hoist mutants (run at close and on a change
-  to `prove_split.c`, about 5 minutes a seed, not in the suite).
+  to `prove_split.c`, about 3 minutes for seeds 1 to 32, not in the suite).
 - **T3 Call result**, as `n/comb/c2` with the declaration path of `callres_t4_vs_t3.diff`: C1,
   `tests/prove/struct_call.c` (evidence `callres/struct_call.c`, 45 cases, regenerated on the result, plus
   `x01`, `x02`, `y3`, `y4` of `callres/v3.c` and `v4.c` and probe `r2` of `callres/p8.c`, which fails
@@ -166,15 +167,14 @@ this plan cite them by those names.
   entry 7 reaching calls with `?:` arguments (the row of 45fb898 covers it). The segfault on
   `tests/prove/call_void_cond.c` under the three dump flags (HEAD too) gets no row: it is fixed after this
   plan closes (request q5, 2026-12-14). Rules to `docs/PROVE_OBLIGATIONS_DESIGN.md`; Measured to `docs/PROVE_CORPUS.md`, with
-  the next first refusals under the split (`memset`/`memcpy` of a record 130, a call result 104, by value 17,
-  compound literal 16, pointer leaf 15). Mutation sample, each failing a named `struct_copy.c` or `struct_call.c` case by verdict:
+  the next first refusals under the split (the figures are in `docs/PROVE_CORPUS.md`, which says which are reproducible). Mutation sample, each failing a named `struct_copy.c` or `struct_call.c` case by verdict:
   the whole address hoisted; the comma refusal removed; each `volatile` test removed; the statement test and
   the register-root test removed; the split run for a bit-field; the overwrite after the split removed (fails
   `path_refuse` and `pp_store`); the destination-inert and plain-arguments tests of C1 removed; the
   declaration without leaf stores. Known unpinned (review of T2): the non-integer test in `sp_leaves` and
   `TO_VA` in `sp_effect` fail no golden, and the packed and union tests fail only on refusal text; T4 adds a
-  case for each or records why none can exist. An empty-record copy emits no stores, so it drops the bounds
-  goals of its addresses (note in the design doc). Gate through `run.ps1`; one whole-branch review;
+  case for each or records why none can exist. An empty-record copy emits no stores, so it dropped every goal
+  of its addresses: refused after the whole-branch review (design doc, S2). Gate through `run.ps1`; one whole-branch review;
   `status: done`.
 
 ## Mutation sample (T4, 2026-12-14)
@@ -205,7 +205,7 @@ function's line changes between proved, not proved and unsupported; a change of 
 | C1 plain arguments | l.246 `!sp_plain_args` | `args_refused`, `args_store_refused` | |
 | declaration without leaf stores | l.268 `j < (decl ? 0 : nl)` | `self_i_f`, `self_ij_f`, `self_off_f`, `self_copy_f` (not proved to proved: false proofs) | |
 | non-integer leaf | l.52, type test dropped | none: float, double, `_Complex`, `__int128`, vector, array-member leaves all refuse the same text | |
-| `TO_VA` in `sp_effect` | l.66 | `va_empty_refused` (new; refused to translated, an empty record: zero stores keep nothing of the `va_arg`) | |
+| `TO_VA` in `sp_effect` | l.66 | `va_empty_refused` (new; refused to translated, an empty record: zero stores keep nothing of the `va_arg`; since the review an empty record is refused by `!nl`, so this mutant and the `reg_empty_*` ones no longer fail it) | |
 | packed | l.37 `RF_PACKED` | `rf_packed_member_refused` (new; a packed member of a plain record) | `rf_packed_refused` |
 | union | l.37 `RF_UNION` | `rf_member_union_refused` (refused to translated) | `rf_union_refused`, `rf_init_union_refused` |
 
