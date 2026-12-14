@@ -47,6 +47,7 @@ typedef struct Cfg {
     bool jout;              /* a jump leaves a value being lowered (L->creg), or a label lies inside one: --prove refuses (prove_run.c) */
     U32Vec rtag;            /* per node, a root's tag: (register + 1) << 1 | 1 if a sequence point follows it before its consumer; 0: none */
     long adj;               /* statements added (spill stores) less dropped */
+    size_t nstruct;         /* statement nodes of the structured tree (counted before the unplaced nodes are overwritten) */
     char why[96];
 } Cfg;
 

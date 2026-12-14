@@ -81,7 +81,7 @@ typedef struct Ctx {
     VEC(FArr) fa;
     Cell *cell;             /* st_cells entries, made by scan_syms once the slots and field arrays are known */
     VEC(LBind) lb;
-    bool nobind;            /* the body has a label, case or default: a declaration may be skipped, so no pointer local is bound */
+    bool nobind;            /* the body has a label: a declaration may be skipped, so no pointer local is bound */
     uint32_t assume;       /* the report banner's assumptions table: bit i set = entry i of assume_txt is stated */
     uint32_t nblk;
     uint8_t *cut;           /* per block id */
@@ -109,7 +109,6 @@ typedef struct Ctx {
     U32Vec *racc;           /* per lowering register: (root, acc index) pairs of the accesses the roots feeding it logged (prove_seq.c) */
     uint8_t *rwalked;       /* per node: a root feeding a register that was walked before (its racc pairs are replaced) */
     uint32_t curblk;        /* the block run_block is running */
-    uint8_t *live;          /* per node: one the walk evaluates (mark_block over the placed blocks; seq_mark marks only these) */
     struct Pq *pq;          /* what answers seq_sib and seq_under (prove_pois.c); NULL: no sibling is indeterminately sequenced */
     uint32_t *kcell;        /* per node: a noreturn call's kill cell (after the slots and field arrays), 0: none */
     VEC(Acc) kills;         /* the noreturn calls run and not yet applied at a full expression's end (seq_die, seq_kill) */
@@ -203,7 +202,6 @@ PsT seq_dead(Ctx *x, St *s, uint32_t n, bool opord);
 void seq_mark(Ctx *x);
 bool seq_sib(Ctx *x, uint32_t n, size_t c);
 bool seq_under(Ctx *x, uint32_t n, size_t c);
-void seq_live(Ctx *x, uint32_t n);      /* guard: refuses the function when seq_mark took node n as dead and left it out of G */
 PsT seq_pois(Ctx *x, uint32_t n, int c, PsT cur);
 void seq_hide(Ctx *x, St *s, uint32_t n, PsT *keep);
 int store_cell(Ctx *x, uint32_t tg);     /* prove_scan.c */

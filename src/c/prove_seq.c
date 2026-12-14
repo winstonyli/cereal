@@ -227,8 +227,6 @@ PsT seq_dead(Ctx *x, St *s, uint32_t n, bool opord)
 {
     if (!x->kills.len || n == TN || !x->pq || !seqon(x))       /* a contract's tree: n is not this function's node */
         return 0;
-    if (!x->live[n])                /* guard: seq_mark left this node out of G, so it has no siblings, which would excuse too much */
-        unsup(x, "internal: a goal at node %u, which seq_mark took as dead", n);
     return dead(x, s, n, opord);
 }
 

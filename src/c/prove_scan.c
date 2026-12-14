@@ -240,8 +240,7 @@ static void make_path(Ctx *x, uint32_t ld)
  * allocation e names: a load of a parameter, a path or an earlier bound alias, an address, or a call's result (its node's own allocation,
  * made by scan_nodes before this declaration), all an LBind at offset 0.  A local that is stored to, or copies a stored local or a pointer
  * register, binds nothing: resolve_ptrs makes it an offset entry, and one that finds no allocation is noted "the pointer local p" and
- * refused after the scan.  The first declaration of a symbol
- * wins (lowering leaves dead clones in the node array), and a later one is the same local. */
+ * refused after the scan. */
 static bool at_zero(Ctx *x, uint32_t fl);
 static void bind_local(Ctx *x, uint32_t n, const U32Vec *stored)
 {
@@ -249,8 +248,6 @@ static void bind_local(Ctx *x, uint32_t n, const U32Vec *stored)
     uint32_t i = kid(x->L, n, 0);
     int a;
     size_t j;
-    if (alloc_of_sym(x, t->sym) >= 0)
-        return;
     for (j = 0; j < stored->len; j++)           /* a local that is stored to after its initialiser holds an offset: an entry, not a bind */
         if (stored->data[j] == bound_sym(x, t->sym))
             return;
@@ -713,9 +710,8 @@ void scan_syms(Ctx *x)
         int op = e->nodes.data[i].op;
         if (op == TO_LOCAL)
             vec_push(&decl, e->nodes.data[i].sym);
-        else if (op == TO_LABEL || op == TO_CASE || op == TO_DEFAULT)      /* control may enter past a declaration: a bound local would be read unset */
-            x->nobind = true;
     }
+    x->nobind |= x->L->labs.len > 0;      /* control may enter past a declaration: a bound local would be read unset (a switch is refused by the prover) */
     scan_nodes(x, &decl);
     scan_fields(x);
     if (x->inh) {

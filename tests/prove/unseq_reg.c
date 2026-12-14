@@ -232,8 +232,8 @@ int excl_arms(int *a, int *b, int c)
     return (c ? gp(a) * 0 : 0) + b[c ? 0 : a[0]];
 }
 
-/* a call node the lowering clones (a dead and a live copy, each its own allocation): a pointer local never binds the dead copy's, it is
- * refused; a direct use reads the live copy's (#2), not proved (lookup has no contract) */
+/* a call node the lowering clones (the original is overwritten with a no-op, so the copy has the one allocation): a pointer local binds it,
+ * and so does a direct use; both reads are not proved (lookup has no contract) */
 int clone_call(int *a, int c)
 {
     int *p = lookup(c ? 1 : 2);
@@ -248,4 +248,66 @@ int clone_assign(int *a, int c)
 int clone_direct(int *a, int c)
 {
     return lookup(c && 1)[1];
+}
+
+/* KNOWN FALSE PROOFS of banner entry 7, "the object a call returns is a new object each time the call runs" (docs/PROVE_STRUCT_COPY_PLAN.md,
+ * p1): every function below is proved, and each claim is false when the callee returns the same array twice (one returns one array
+ * every time, pick one of two), as the stores through p and q then overlap.  r0f is proved before the overwrite of unplaced nodes;
+ * r1f to r4f put control flow in an argument, which the lowering rebuilds, and were refused while the original stayed behind as a node
+ * that never runs.  They pin the documented assumption, not a feature. */
+#pragma cereal ensures $len(return) >= 4
+int *one(unsigned c);
+#pragma cereal ensures $len(return) >= 4
+int *pick(unsigned c);
+int r0f(unsigned x)
+{
+#pragma cereal requires x < 4
+#pragma cereal ensures return == 1
+    int *p = one(1);
+    int *q = one(1);
+    p[1] = 3;
+    q[1] = 4;
+    return (p[1] == 3) && 1;
+}
+int r1f(unsigned x)
+{
+#pragma cereal requires x < 4
+#pragma cereal ensures return == 1
+    int *p = one(x ? 1 : 2);
+    int *q = one(x ? 1 : 2);
+    p[1] = 3;
+    q[1] = 4;
+    return (p[1] == 3) && 1;
+}
+int r2f(unsigned x)
+{
+#pragma cereal requires x < 4
+#pragma cereal ensures return == 1
+    int *p = one(x ? 1 : 2);
+    int *q = one(x && 1);
+    p[1] = 3;
+    q[1] = 4;
+    return (p[1] == 3) && 1;
+}
+int r3f(unsigned x, unsigned y)
+{
+#pragma cereal requires x < 4 && y < 4
+#pragma cereal ensures return == 1
+    int *p;
+    int *q;
+    p = one(x || y);
+    q = pick(x ? 1 : 0);
+    p[1] = 3;
+    q[1] = 4;
+    return (p[1] == 3) && 1;
+}
+int r4f(unsigned x, unsigned y)
+{
+#pragma cereal requires x < 4 && y < 4
+#pragma cereal ensures return == 1
+    int *p = pick(x ? 1 : 0);
+    int *q = pick(y ? 1 : 0);
+    p[2] = 3;
+    q[2] = 4;
+    return (p[2] == 3) && 1;
 }

@@ -392,8 +392,7 @@ void mark_block(Ctx *x, uint8_t *in, uint32_t b)
         mark_tree(x, in, B->val);
 }
 
-/* Whether a declaration of local object a (its `T x = ...;`) is among the nodes in: any of them, since an initializer with control
- * flow makes the lowering clone the declaration and leave the first one dead (p1 probe round 4, `obj_clone`). */
+/* Whether a declaration of local object a (its `T x = ...;`) is among the nodes in. */
 static bool obj_in(Ctx *x, const uint8_t *in, int a)
 {
     uint32_t n;

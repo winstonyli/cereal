@@ -162,7 +162,6 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
         }
     }
     keep = xa(x, (x->sl.len + x->fa.len + 1) * sizeof *keep);
-    seq_live(x, n);
     if (usable && k->req.len) {
         seq_hide(x, s, n, keep);        /* the contract sees fresh arrays where a sibling may store before or after the body (prove_pois.c) */
         for (i = 0; i < k->req.len; i++) {

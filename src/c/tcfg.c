@@ -703,6 +703,39 @@ static size_t struct_stmts(Cfg *L, uint32_t n)
     return c;
 }
 
+static void placed_mark(const Cfg *L, uint8_t *in, uint32_t n)
+{
+    uint32_t j;
+    if (n == TN || in[n])
+        return;
+    in[n] = 1;
+    for (j = 0; j < L->e->nodes.data[n].nkids; j++)
+        placed_mark(L, in, L->e->kids.data[L->e->nodes.data[n].kid0 + j]);
+}
+
+/* Overwrites every node no placed block reaches with a nop (no kids): the ids stay, so a consumer that walks the node table
+ * sees only what runs.  Lowering leaves such nodes (the original of a rebuilt construct, code after a jump). */
+static void cfg_compact(Cfg *L)
+{
+    El *e = L->e;
+    size_t nn = e->nodes.len, i, b, k;
+    uint8_t *pl = xcalloc(nn ? nn : 1, 1);
+    for (b = 0; b < L->b.len; b++) {
+        const CBlk *B = &L->b.data[b];
+        if (B->pos == TN)
+            continue;
+        for (k = 0; k < B->st.len; k++)
+            placed_mark(L, pl, B->st.data[k]);
+        placed_mark(L, pl, B->val);
+    }
+    for (i = 0; i < nn; i++)
+        if (!pl[i]) {
+            e->nodes.data[i].op = TO_NOP;
+            e->nodes.data[i].nkids = 0;
+        }
+    free(pl);
+}
+
 static void seen_tree(Cfg *L, uint32_t n, uint8_t *seen, unsigned *dup, unsigned *hid)
 {
     uint32_t j;
@@ -876,11 +909,11 @@ static uint32_t *by_pos(Cfg *L)
     return o;
 }
 
-static void check(Cfg *L, FILE *out, uint32_t root, const uint32_t *ord, const U32Vec *ij)
+static void check(Cfg *L, FILE *out, const uint32_t *ord, const U32Vec *ij)
 {
     size_t i, k, stmts = 0;
-    unsigned dup = 0, hid = 0;
-    uint8_t *seen = xcalloc(L->e->nodes.len ? L->e->nodes.len : 1, 1);
+    unsigned dup = 0, hid = 0, stray = 0;
+    uint8_t *seen = xcalloc(L->e->nodes.len ? L->e->nodes.len : 1, 1), *sp = xcalloc(L->e->nodes.len ? L->e->nodes.len : 1, 1);
     for (i = 0; i < L->npl; i++) {
         uint32_t b = ord[i];
         CBlk *x = &L->b.data[b];
@@ -920,11 +953,19 @@ static void check(Cfg *L, FILE *out, uint32_t root, const uint32_t *ord, const U
         cbad(L, out, ord[0], "%u node(s) placed twice", dup);
     if (hid)
         cbad(L, out, ord[0], "%u node(s) with control flow hidden in an expression", hid);
-    if ((long)stmts - L->adj != (long)struct_stmts(L, root))
+    for (i = 0; i < L->e->nodes.len; i++)         /* a spec's tree is not walked above */
+        if (seen[i] && L->e->nodes.data[i].op == TO_SPEC)
+            placed_mark(L, sp, (uint32_t)i);
+    for (i = 0; i < L->e->nodes.len; i++)         /* what lowering left behind was overwritten (cfg_compact) */
+        stray += !seen[i] && !sp[i] && L->e->nodes.data[i].op != TO_NOP;
+    if (stray)
+        cbad(L, out, ord[0], "%u node(s) neither placed nor a no-op", stray);
+    if ((long)stmts - L->adj != (long)L->nstruct)
         cbad(L, out, ord[0], "%zu statements in the graph (%ld added), %zu in the tree", stmts,
-             L->adj, struct_stmts(L, root));
+             L->adj, L->nstruct);
     check_regs(L, out, ord, ij);
     free(seen);
+    free(sp);
 }
 
 /* The consumers of a built graph, run in this order for each enabled one.  A new
@@ -1002,7 +1043,7 @@ static void run_dump(Cfg *L, uint32_t *ord, U32Vec *ij, uint32_t root, FILE *out
 
 static void run_check(Cfg *L, uint32_t *ord, U32Vec *ij, uint32_t root, FILE *out)
 {
-    check(L, out, root, ord, ij);
+    check(L, out, ord, ij);
 }
 
 static void run_prove(Cfg *L, uint32_t *ord, U32Vec *ij, uint32_t root, FILE *out)
@@ -1046,7 +1087,9 @@ void tast_cfg(El *e, uint32_t root, FILE *out)
     } else {
         ord = by_pos(&L);
         ijmp_targets(&L, &ij);
+        L.nstruct = struct_stmts(&L, root);
         mark(&L, ord[0], &ij);
+        cfg_compact(&L);
         for (i = 0; i < sizeof cons / sizeof *cons; i++)
             if (cons[i].on(&e->c->opt))
                 cons[i].run(&L, ord, &ij, root, out);
