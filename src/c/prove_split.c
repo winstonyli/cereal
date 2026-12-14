@@ -207,7 +207,7 @@ static bool sp_copy(Sp *s, uint32_t dst, uint32_t v, TypeId ty, SrcLoc loc, cons
  * destination's address must be the same in both.  n reads no memory the callee could write (a plain symbol: the prover refuses a
  * global, a static and an address-taken int local, so the callee cannot reach one), has no effect and no control flow.  A pointer read
  * counts too: the split's clone of it would run after the call.  A register is not plain: a `?:`, `&&`, `||` or statement expression
- * is one after lowering (no such operator is left in a placed tree), and the statements that fill it are roots of their own,
+ * is one after lowering (none is left in a placed tree, but an asm's operands, which the split never walks), and the statements that fill it are roots of their own,
  * sharing nothing with the call, that hold the memory read or the effect these tests refuse. */
 static bool sp_inert(Cfg *L, uint32_t n)
 {

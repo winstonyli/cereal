@@ -198,7 +198,7 @@ change to `prove_split.c`, about 3 minutes for seeds 1 to 32, not in the suite).
   each node no placed block reaches is overwritten: `TO_NOP`, no kids; ids stay. The split, which adds nodes
   after lowering, is followed by the same overwrite. Every scan and walk over `e->nodes` is then over nodes
   that run, and the prover keeps no live set. No placed node has a no-node (`TN`) kid either: an operator over a void `?:` (a cast to
-  void) lowers to no node itself (`rebuild`), and `--verify-cfg` reports a node that still has one, so no consumer tests for it.
+  void) lowers to no node itself (`rebuild`), and `--verify-cfg` reports a node that still has one, so no consumer tests for it. (`run_dump` runs before `run_check` and `put_tree`/`reg_walk` still dereference a TN kid, so on a regression the process crashes before the finding is flushed: the exit >= 128 test of the `call_void_cond.c` rows in `tests/run.sh` is the detector in practice, the finding is a backstop.) Operands of an asm statement (`TO_ASM`, `TO_DATA`) are pushed verbatim and may still hold `?:`, `&&`, `||` (the existing `hid` finding; `--prove` refuses the statement).
 - **N2 A refusal waits for the fixpoint.** "a pointer register with no single allocation" is decided once,
   after the `make_addr`/`resolve_ptrs` loop in `scan_nodes`, never inside `resolve_ptrs`.
 - **N3 Mid-body entry is read from the graph.** `nobind` is "the function has a label" (`labs.len > 0`); the
@@ -237,7 +237,7 @@ change to `prove_split.c`, about 3 minutes for seeds 1 to 32, not in the suite).
   the call, the stores. An assignment is left alone when the destination holds a memory read other than a
   symbol load (a register load too: lowering makes `?:`, `&&`, `||` and a statement expression a register, whose filling
   statements are roots the call shares nothing with; the tests are for the register load alone, since no such operator is left in
-  a placed tree and `check` flags one), an effect, a comma or `va_arg` (the callee may run before or after
+  a placed tree, except in an asm statement's operands, which the split never walks; `check` flags one), an effect, a comma or `va_arg` (the callee may run before or after
   it), or an argument holds a register load, a store, an increment, an intrinsic, asm, a comma or `va_arg` (HEAD owes an
   unsequenced goal there); both forms for the records S1 leaves alone. (Before 2026-12-14 a register load passed both tests:
   `d[c ? e->i : 1] = cH(e, d)` and `d[i] = mk(c ? i++ : 0)` were proved; tests `cond_dst_mem_refused` to `cond_dst_post_refused`.) A call that
