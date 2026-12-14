@@ -372,4 +372,9 @@ rf_array_refused: unsupported: a field that is not one of the pointer's integer 
 rf_flex_refused: unsupported: a field that is not one of the pointer's integer arrays
 rf_init_union_refused: unsupported: the pointer s to a union; the object t of a type outside the subset; a union member
 rf_init_vol_refused: unsupported: a call, store or read through a pointer in an initializer element that is not an integer
+rf_vol_record_member_refused: unsupported: a field that is not one of the pointer's integer arrays
+rf_packed_member_refused: unsupported: a field that is not one of the pointer's integer arrays
+reg_empty_src_left: unsupported: a register of a type outside the subset
+reg_empty_init_left: unsupported: a register of a type outside the subset
+va_empty_refused: unsupported: a pointer register with no single allocation
 exit 1

@@ -708,3 +708,19 @@ int rf_array_refused(struct AR *d, struct AR *s) { *d = *s; return 0; }
 int rf_flex_refused(struct FX *d, struct FX *s) { *d = *s; return 0; }
 int rf_init_union_refused(union U *s) { union U t = *s; return t.i; }
 int rf_init_vol_refused(struct V *s) { struct V t = *s; return t.k; }
+
+/* ---- clauses the cases above pin by text only, each pinned by verdict (mutation sample of the plan's T4) ----
+ * A record member that is volatile: its leaves are plain ints, so only the member's own type says volatile (sp_leaves' member test; the
+ * prover would not see it on the one flat field node each leaf store gets). */
+struct VM { volatile struct R in; int z; };
+int rf_vol_record_member_refused(struct VM *d, struct VM *s) { *d = *s; return 0; }
+/* a packed record inside a record that is not packed (sp_leaves' RF_PACKED test, reached by its recursion) */
+struct PN { struct P1 in; int k; };
+int rf_packed_member_refused(struct PN *d, struct PN *s) { *d = *s; return 0; }
+/* a register of an empty record type (`?:` makes one): S1 leaves its stores alone, and the prover refuses the register.  Split, an empty
+ * record is zero stores and the register would vanish, so the function would translate (sp_in_reg, the source and the destination test) */
+int reg_empty_src_left(struct E *d, struct E *a, struct E *b, int c) { *d = c ? *a : *b; return 0; }
+int reg_empty_init_left(struct E *a, struct E *b, int c) { struct E t = c ? *a : *b; return 0; }
+/* a va_arg in the address of an empty record's copy: the hoist keeps the va_arg as a statement of its own (sp_effect's TO_VA); with
+ * zero stores nothing else would keep it, and the function would translate.  The list is a parameter: a va_start would refuse by itself */
+int va_empty_refused(va_list ap, struct E *s) { *va_arg(ap, struct E *) = *s; return 0; }

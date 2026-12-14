@@ -187,8 +187,14 @@ recur_f: assuming pointer parameters are distinct allocations, struct-pointer pa
   struct_call.c:391:1  not proved (sat)       ensures
       with $len(d) = 1, n = 0
 recur_f: 1 proved, 1 not proved, 0 unsupported
+discard_t: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:399:1  proved                 ensures
+discard_t: 1 proved, 0 not proved, 0 unsupported
+discard_f: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:405:1  not proved (sat)       ensures
+discard_f: 0 proved, 1 not proved, 0 unsupported
 recur_t: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
-  struct_call.c:399:12  proved                 valid pointer for rc
-  struct_call.c:398:1  proved                 ensures
+  struct_call.c:413:12  proved                 valid pointer for rc
+  struct_call.c:412:1  proved                 ensures
 recur_t: 2 proved, 0 not proved, 0 unsupported
 exit 1

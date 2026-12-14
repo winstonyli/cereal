@@ -392,6 +392,20 @@ int recur_f(struct R *d, int n)
     *d = rc(d, n);
     return d->i == 0 && 1;
 }
+/* a record call as a statement is a discarded result, not a store to split (sp_stmt's statement test: a record-typed statement that
+ * is not a store is left alone) */
+int discard_t(int x)
+{
+#pragma cereal ensures return == 1
+    mk(x);
+    return 1;
+}
+int discard_f(int x)
+{
+#pragma cereal ensures return == 2
+    mk(x);
+    return 1;
+}
 int recur_t(struct R *d, int n)
 {
 #pragma cereal requires $len(d) >= 1 && n >= 0 && n < 3
