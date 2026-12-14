@@ -1,0 +1,194 @@
+fresh_t: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:26:6  proved                 bounds write d
+  struct_call.c:26:20  proved                 bounds write d
+  struct_call.c:27:13  proved                 bounds read d
+  struct_call.c:27:23  proved                 bounds read d
+  struct_call.c:27:33  proved                 bounds read d
+  struct_call.c:27:43  proved                 bounds read d
+  struct_call.c:25:1  proved                 ensures
+fresh_t: 7 proved, 0 not proved, 0 unsupported
+fresh_f: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:33:6  proved                 bounds write d
+  struct_call.c:33:20  proved                 bounds write d
+  struct_call.c:34:13  proved                 bounds read d
+  struct_call.c:34:23  proved                 bounds read d
+  struct_call.c:32:1  not proved (sat)       ensures
+      with $len(d) = 9223372036854775808
+fresh_f: 4 proved, 1 not proved, 0 unsupported
+local_t: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:38:1  proved                 ensures
+local_t: 1 proved, 0 not proved, 0 unsupported
+local_f: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:44:1  not proved (sat)       ensures
+local_f: 0 proved, 1 not proved, 0 unsupported
+assign_f: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:51:1  not proved (sat)       ensures
+      with $len(d) = 18446744073692774398
+assign_f: 0 proved, 1 not proved, 0 unsupported
+loop_t: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:62:1  proved                 invariant holds on entry
+  struct_call.c:63:10  proved                 bounds write d
+  struct_call.c:62:1  proved                 invariant preserved
+  struct_call.c:65:13  proved                 bounds read d
+  struct_call.c:65:23  proved                 bounds read d
+  struct_call.c:59:1  proved                 ensures
+loop_t: 6 proved, 0 not proved, 0 unsupported
+loop_f: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:73:10  proved                 bounds write d
+  struct_call.c:74:13  proved                 bounds read d
+  struct_call.c:74:23  proved                 bounds read d
+  struct_call.c:70:1  not proved (sat)       ensures
+      with $len(d) = 9223372036854775808
+loop_f: 3 proved, 1 not proved, 0 unsupported
+loop_local_f: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:82:1  proved                 invariant holds on entry
+  struct_call.c:82:1  proved                 invariant preserved
+  struct_call.c:79:1  not proved (sat)       ensures
+      with $len(d) = 4611686018427387904, n = 2
+loop_local_f: 2 proved, 1 not proved, 0 unsupported
+effect_t: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  struct_call.c:93:22  proved                 valid pointer for cE
+  struct_call.c:92:1  proved                 ensures
+effect_t: 2 proved, 0 not proved, 0 unsupported
+effect_f: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  struct_call.c:100:22  proved                 valid pointer for cE
+  struct_call.c:99:1  not proved (sat)       ensures
+      with $len(d) = 18446744073709551614, $len(p) = 18446744073709551614
+effect_f: 1 proved, 1 not proved, 0 unsupported
+effect_local_t: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  struct_call.c:107:20  proved                 valid pointer for cE
+  struct_call.c:106:1  proved                 ensures
+effect_local_t: 2 proved, 0 not proved, 0 unsupported
+effect_local_f: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  struct_call.c:114:20  proved                 valid pointer for cE
+  struct_call.c:113:1  not proved (sat)       ensures
+      with $len(p) = 18446744073692774398
+effect_local_f: 1 proved, 1 not proved, 0 unsupported
+overwrite_t: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  struct_call.c:122:12  proved                 valid pointer for cG
+  struct_call.c:121:1  proved                 ensures
+overwrite_t: 2 proved, 0 not proved, 0 unsupported
+overwrite_f: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  struct_call.c:129:12  proved                 valid pointer for cG
+  struct_call.c:128:1  not proved (sat)       ensures
+      with $len(d) = 18446744073709551614, $len(e) = 18446744073709551614
+overwrite_f: 1 proved, 1 not proved, 0 unsupported
+overwrite_i_f: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  struct_call.c:136:12  proved                 valid pointer for cG
+  struct_call.c:135:1  not proved (sat)       ensures
+      with $len(d) = 18446744073709551614, $len(e) = 18446744073709551614
+overwrite_i_f: 1 proved, 1 not proved, 0 unsupported
+elem_t: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  struct_call.c:144:14  proved                 valid pointer for cH
+  struct_call.c:144:6  proved                 bounds write d
+  struct_call.c:145:13  proved                 bounds read d
+  struct_call.c:143:1  proved                 ensures
+elem_t: 4 proved, 0 not proved, 0 unsupported
+elem_f: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  struct_call.c:151:14  proved                 valid pointer for cH
+  struct_call.c:151:6  proved                 bounds write d
+  struct_call.c:152:13  proved                 bounds read d
+  struct_call.c:150:1  not proved (sat)       ensures
+      with $len(d) = 9223372036854775808, $len(e) = 1
+elem_f: 3 proved, 1 not proved, 0 unsupported
+order_refused: unsupported: the value of a void call
+order_call_first_t: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  struct_call.c:167:20  proved                 valid pointer for cH
+  struct_call.c:168:16  proved                 bounds write d
+  struct_call.c:169:13  proved                 bounds read d
+  struct_call.c:166:1  proved                 ensures
+order_call_first_t: 4 proved, 0 not proved, 0 unsupported
+order_call_first_g: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  struct_call.c:175:30  proved                 valid pointer for cH
+  struct_call.c:175:39  proved                 bounds write d
+  struct_call.c:176:13  proved                 bounds read d
+  struct_call.c:174:1  not proved (sat)       ensures
+      with $len(d) = 9223372036854775808, $len(e) = 1
+order_call_first_g: 3 proved, 1 not proved, 0 unsupported
+order_effect_refused: unsupported: a field that is not one of the pointer's integer arrays
+order_reg_t: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:189:6  proved                 bounds write d
+  struct_call.c:190:13  proved                 bounds read d
+  struct_call.c:190:27  proved                 bounds read d
+  struct_call.c:188:1  proved                 ensures
+order_reg_t: 4 proved, 0 not proved, 0 unsupported
+args_refused: unsupported: a field that is not one of the pointer's integer arrays
+args_t: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:204:6  proved                 bounds write d
+  struct_call.c:205:13  proved                 bounds read d
+  struct_call.c:205:23  proved                 bounds read d
+  struct_call.c:203:1  proved                 ensures
+args_t: 4 proved, 0 not proved, 0 unsupported
+args_local_f: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:210:25  not proved (sat)       unsequenced access
+  struct_call.c:209:1  proved                 ensures
+args_local_f: 1 proved, 1 not proved, 0 unsupported
+nested_t: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:218:6  proved                 bounds write m
+  struct_call.c:219:13  proved                 bounds read m
+  struct_call.c:219:26  proved                 bounds read m
+  struct_call.c:217:1  proved                 ensures
+nested_t: 4 proved, 0 not proved, 0 unsupported
+nested_f: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:225:6  proved                 bounds write m
+  struct_call.c:225:18  proved                 bounds write m
+  struct_call.c:226:13  proved                 bounds read m
+  struct_call.c:224:1  not proved (sat)       ensures
+      with $len(m) = 9223372036854775808
+nested_f: 3 proved, 1 not proved, 0 unsupported
+whole_t: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:232:6  proved                 bounds write m
+  struct_call.c:233:13  proved                 bounds read m
+  struct_call.c:233:23  proved                 bounds read m
+  struct_call.c:233:33  proved                 bounds read m
+  struct_call.c:233:46  proved                 bounds read m
+  struct_call.c:231:1  proved                 ensures
+whole_t: 6 proved, 0 not proved, 0 unsupported
+whole_f: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:239:6  proved                 bounds write m
+  struct_call.c:240:13  proved                 bounds read m
+  struct_call.c:240:23  proved                 bounds read m
+  struct_call.c:238:1  not proved (sat)       ensures
+      with $len(m) = 9223372036854775808
+whole_f: 3 proved, 1 not proved, 0 unsupported
+init_member_refused: unsupported: a call, store or read through a pointer in an initializer element that is not an integer
+chain_refused: unsupported: the value of a void call
+cond_refused: unsupported: a register of a type outside the subset
+comma_refused: unsupported: the value of a void call
+expr_refused: unsupported: the rfield operation
+passed_refused: unsupported: the value of a void call
+indirect_refused: unsupported: the pointer fp to a non-integer
+indirect_local_refused: unsupported: the pointer fp to a non-integer
+variadic_refused: unsupported: a call of a function without a prototype or with a variable argument list
+unprototyped_refused: unsupported: a call of a function without a prototype or with a variable argument list
+volatile_refused: unsupported: a field that is not one of the pointer's integer arrays
+pointer_leaf: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
+  struct_call.c:321:1  proved                 ensures
+pointer_leaf: 1 proved, 0 not proved, 0 unsupported
+pointer_leaf_read: unsupported: a pointer read after the function may have re-pointed it
+args_store_refused: unsupported: a field that is not one of the pointer's integer arrays
+ptr_read_refused: unsupported: the value of a void call
+ptr_read_idx_refused: unsupported: a field that is not one of the pointer's integer arrays
+self_i_f: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  struct_call.c:360:1  not proved (sat)       ensures
+self_i_f: 0 proved, 1 not proved, 0 unsupported
+self_ij_f: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  struct_call.c:366:1  not proved (sat)       ensures
+self_ij_f: 0 proved, 1 not proved, 0 unsupported
+self_off_f: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  struct_call.c:372:1  not proved (sat)       ensures
+self_off_f: 0 proved, 1 not proved, 0 unsupported
+self_copy_f: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  struct_call.c:379:1  not proved (sat)       ensures
+      with x = 0
+self_copy_f: 0 proved, 1 not proved, 0 unsupported
+recur_f: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  struct_call.c:392:12  proved                 valid pointer for rc
+  struct_call.c:391:1  not proved (sat)       ensures
+      with $len(d) = 1, n = 0
+recur_f: 1 proved, 1 not proved, 0 unsupported
+recur_t: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  struct_call.c:399:12  proved                 valid pointer for rc
+  struct_call.c:398:1  proved                 ensures
+recur_t: 2 proved, 0 not proved, 0 unsupported
+exit 1

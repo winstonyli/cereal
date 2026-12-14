@@ -1139,13 +1139,15 @@ else   # the prover's term DAG and solver pipe (docs/PROVER_DESIGN.md)
         { "$CEREAL" check --target=x86_64-linux-gnu --prove "$f" 2>&1 </dev/null; echo "exit $?"; } >"$TMP/prove.out"
         if diff -u "$n.expected" "$TMP/prove.out" >"$TMP/prove.diff"; then ok; else bad "prove/$n"; sed 's/^/    /' "$TMP/prove.diff" | head -20; fi
     done
-    # flag independence (docs/PROVE_STRUCT_COPY_PLAN.md, T2): the split is the prove consumer's first step, so --dump-cfg, --verify-cfg and
-    # --dump-asm leave struct_copy.c's verdict lines as the plain --prove run prints them
+    # flag independence (docs/PROVE_STRUCT_COPY_PLAN.md, T2, T3): the split is the prove consumer's first step, so --dump-cfg, --verify-cfg
+    # and --dump-asm leave struct_copy.c's and struct_call.c's verdict lines as the plain --prove run prints them
     vl='^[A-Za-z_0-9]+: (unsupported|[0-9]+ proved)'
-    "$CEREAL" check --target=x86_64-linux-gnu --prove struct_copy.c 2>&1 </dev/null | grep -E "$vl" >"$TMP/sc.base"
-    for fl in --dump-cfg --verify-cfg --dump-asm; do
-        "$CEREAL" check --target=x86_64-linux-gnu --prove $fl struct_copy.c 2>&1 </dev/null | grep -E "$vl" >"$TMP/sc.flag"
-        if [ -s "$TMP/sc.base" ] && cmp -s "$TMP/sc.base" "$TMP/sc.flag"; then ok; else bad "prove/struct_copy.c: verdict lines under $fl differ from --prove alone"; fi
+    for sf in struct_copy.c struct_call.c; do
+        "$CEREAL" check --target=x86_64-linux-gnu --prove $sf 2>&1 </dev/null | grep -E "$vl" >"$TMP/sc.base"
+        for fl in --dump-cfg --verify-cfg --dump-asm; do
+            "$CEREAL" check --target=x86_64-linux-gnu --prove $fl $sf 2>&1 </dev/null | grep -E "$vl" >"$TMP/sc.flag"
+            if [ -s "$TMP/sc.base" ] && cmp -s "$TMP/sc.base" "$TMP/sc.flag"; then ok; else bad "prove/$sf: verdict lines under $fl differ from --prove alone"; fi
+        done
     done
     # one solver per run, started by the first goal (y2): array_member's 18 functions spawn z3 once, a file with no goal never;
     # the wrapper counts starts (n) and earlier solvers still alive at a start (live)

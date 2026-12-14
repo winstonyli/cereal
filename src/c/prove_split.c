@@ -3,7 +3,8 @@
  * The first step of run_prove (tcfg.c), so no other consumer of the graph sees the rewrite and no flag decides it.  A statement
  * `dst = *src` (type record) and a local `struct T t = *src` become one store `dst.leaf = src.leaf` per leaf, in member order,
  * a pointer leaf too (the scalar pointer-field store the prover already has).  Each leaf is its own array, read once and written
- * once, and C allows only exact overlap or none (6.5.16.1p3), so no ordering rule is needed.  What the prover knows of a scalar
+ * once, and C allows only exact overlap or none (6.5.16.1p3), so no ordering rule is needed.  A record call result as the source
+ * (`dst = f(args)`, `struct T t = f(args)`) is the call as a statement, then the same stores from a fresh local (C1).  What the prover knows of a scalar
  * store (poison, dead stores, windows, loop-head staleness) therefore holds for a copy without a rule of its own.  The pass appends
  * nodes and replaces statements; run_prove overwrites what it leaves unplaced (cfg_compact) before the prover walks the table. */
 #include "c/prove_int.h"
@@ -141,6 +142,18 @@ static bool sp_in_reg(Cfg *L, uint32_t n)
     return nd(L, n)->op == TO_REG;
 }
 
+/* The declaration decl without its initialiser, pushed; the symbol node naming its object. */
+static uint32_t sp_decl(Sp *s, const TNode *decl)
+{
+    TNode d = *decl, sy = *decl;
+    sp_push(s, cfg_clone(s->L, d, NULL, 0));
+    sy.op = TO_SYM;
+    sy.pun = 0;
+    sy.width = 0;
+    sy.val = 0;
+    return cfg_clone(s->L, sy, NULL, 0);
+}
+
 /* dst = *src (v: the load) leaf by leaf; decl: the local declaration whose object dst names (dst is TN then).  false: left alone. */
 static bool sp_copy(Sp *s, uint32_t dst, uint32_t v, TypeId ty, SrcLoc loc, const TNode *decl)
 {
@@ -161,18 +174,99 @@ static bool sp_copy(Sp *s, uint32_t dst, uint32_t v, TypeId ty, SrcLoc loc, cons
     if (dst != TN)
         dst = sp_rebuild(s, dst, true);
     src = sp_rebuild(s, src, true);
-    if (decl) {
-        TNode d = *decl, sy = *decl;
-        d.nkids = 0;
-        sp_push(s, cfg_clone(L, d, NULL, 0));
-        sy.op = TO_SYM;
-        sy.pun = 0;
-        sy.width = 0;
-        sy.val = 0;
-        dst = cfg_clone(L, sy, NULL, 0);
-    }
+    if (decl)
+        dst = sp_decl(s, decl);
     for (j = 0; j < nl; j++) {
         uint32_t ka[2], st, f = sp_leaf_lv(s, src, &lf[j], loc);
+        ka[0] = sp_leaf_lv(s, dst, &lf[j], loc);
+        ka[1] = cfg_newn(L, TO_LOAD, lf[j].ty, loc, 0, &f, 1);
+        st = cfg_newn(L, TO_STORE, lf[j].ty, loc, 0, ka, 2);
+        sp_push(s, cfg_newn(L, TO_EXPRSTMT, 0, loc, 0, &st, 1));
+    }
+    free(lf);
+    return !s->fail;
+}
+
+/* The call's body runs before or after each other evaluation of the expression (6.5.2.2p10), and the split fixes one order: so the
+ * destination's address must be the same in both.  n reads no memory (a register, a local's slot or a constant), has no effect and no
+ * control flow.  A pointer read counts too: the split's clone of it would run after the call. */
+static bool sp_inert(Cfg *L, uint32_t n)
+{
+    const TNode *t = nd(L, n);
+    uint32_t j;
+    switch (t->op) {
+    case TO_COND: case TO_ELVIS: case TO_LOGAND: case TO_LOGOR: case TO_COMMA: case TO_VA:
+        return false;
+    case TO_LOAD: {
+        int k = nd(L, kid(L, n, 0))->op;
+        if (k != TO_REG && k != TO_SYM)
+            return false;
+        break;
+    }
+    default:
+        if (sp_effect(t->op))
+            return false;
+    }
+    for (j = 0; j < t->nkids; j++)
+        if (!sp_inert(L, kid(L, n, j)))
+            return false;
+    return true;
+}
+
+/* The call's arguments assign nothing and hold no control flow: an assignment or an increment (a TO_POST wraps its store, so the
+ * store is what is found) there is unsequenced with a read in the destination's address (`d[i] = mk(i++)`), which the split would
+ * otherwise stop the prover from seeing (a call in an argument is not one). */
+static bool sp_plain_args(Cfg *L, uint32_t n)
+{
+    const TNode *t = nd(L, n);
+    uint32_t j;
+    if (t->op == TO_STORE || t->op == TO_INTRIN || t->op == TO_ASM || t->op == TO_STMTEXPR || t->op == TO_COND || t->op == TO_ELVIS ||
+        t->op == TO_LOGAND || t->op == TO_LOGOR || t->op == TO_COMMA || t->op == TO_VA)
+        return false;
+    for (j = 0; j < t->nkids; j++)
+        if (!sp_plain_args(L, kid(L, n, j)))
+            return false;
+    return true;
+}
+
+/* A record-typed call result stored to dst, or initialising the local decl (C1): the call runs as a statement of its own, its value
+ * discarded (prove_call), and dst takes one store per leaf from a fresh local the call leaves (a declaration alone leaves a local
+ * free, and the call's havoc of every field array makes it a fresh value per execution).  A declaration takes the same path, so the
+ * stores overwrite the declared local after a call that was given its address.  A brace list's call is an `elem`, not a call. */
+static bool sp_callres(Sp *s, uint32_t dst, uint32_t call, TypeId ty, SrcLoc loc, const TNode *decl)
+{
+    Cfg *L = s->L;
+    unsigned nl = 0, j;
+    SpLeaf *lf;
+    TNode d, sy;
+    CSym cs;
+    uint32_t es;
+    if (nd(L, call)->op != TO_CALL || nd(L, call)->pun || sp_q(L, ty) || sp_leaves(L, type_record(&L->e->c->tt, ty)->ty, 0, NULL, &nl) || !nl)
+        return false;
+    if (!decl && (sp_in_reg(L, dst) || sp_q(L, nd(L, dst)->ty) || !sp_inert(L, dst) || !sp_plain_args(L, call)))
+        return false;
+    lf = xcalloc(nl, sizeof *lf);
+    nl = 0;
+    sp_leaves(L, type_record(&L->e->c->tt, ty)->ty, 0, lf, &nl);
+    if (decl)
+        dst = sp_decl(s, decl);
+    memset(&cs, 0, sizeof cs);
+    cs.kind = CS_OBJ;
+    cs.ty = ty;
+    cs.loc = loc;
+    cs.name = csym(L->e->c, nd(L, call)->sym)->name;
+    memset(&d, 0, sizeof d);
+    d.op = TO_LOCAL;
+    d.ty = ty;
+    d.loc = loc;
+    d.sym = csym_new(L->e->c, false, &cs);
+    sy = d;
+    sy.op = TO_SYM;
+    sp_push(s, cfg_clone(L, d, NULL, 0));
+    es = cfg_newn(L, TO_EXPRSTMT, 0, loc, 0, &call, 1);
+    sp_push(s, es);
+    for (j = 0; j < nl; j++) {
+        uint32_t ka[2], st, b = cfg_clone(L, sy, NULL, 0), f = cfg_newn(L, TO_FIELD, lf[j].ty, loc, (int64_t)lf[j].off, &b, 1);
         ka[0] = sp_leaf_lv(s, dst, &lf[j], loc);
         ka[1] = cfg_newn(L, TO_LOAD, lf[j].ty, loc, 0, &f, 1);
         st = cfg_newn(L, TO_STORE, lf[j].ty, loc, 0, ka, 2);
@@ -195,10 +289,11 @@ static bool sp_stmt(Cfg *L, uint32_t st, U32Vec *out)
     if (t->op == TO_EXPRSTMT && t->nkids == 1 && nd(L, kid(L, st, 0))->op == TO_STORE) {
         uint32_t x = kid(L, st, 0);
         if (type_is_record(tt, nd(L, x)->ty))
-            ok = sp_copy(&s, kid(L, x, 0), kid(L, x, 1), nd(L, x)->ty, nd(L, x)->loc, NULL);
+            ok = sp_copy(&s, kid(L, x, 0), kid(L, x, 1), nd(L, x)->ty, nd(L, x)->loc, NULL) ||
+                 (!s.fail && sp_callres(&s, kid(L, x, 0), kid(L, x, 1), nd(L, x)->ty, nd(L, x)->loc, NULL));
     } else if (t->op == TO_LOCAL && t->nkids == 1 && type_is_record(tt, t->ty)) {
         TNode d = *t;
-        ok = sp_copy(&s, TN, kid(L, st, 0), d.ty, d.loc, &d);
+        ok = sp_copy(&s, TN, kid(L, st, 0), d.ty, d.loc, &d) || (!s.fail && sp_callres(&s, TN, kid(L, st, 0), d.ty, d.loc, &d));
     }
     if (ok) {
         size_t k;

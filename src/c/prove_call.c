@@ -97,7 +97,7 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
         return unsup(x, "an indirect call");
     if (t->width)
         return unsup(x, "a call of a function without a prototype or with a variable argument list");
-    vd = tkind(x->c, t->ty) == TY_VOID;
+    vd = tkind(x->c, t->ty) == TY_VOID || type_is_record(&x->c->tt, t->ty);      /* a record result is only ever discarded (prove_split.c) */
     ral = is_ptr(x->c, t->ty) ? node_alloc(x, PAR_LOCAL, n) : -1;      /* a pointer result is the allocation scan_nodes made for this call node */
     if (!vd && is_ptr(x->c, t->ty) && ral < 0)
         return unsup(x, "a call with a pointer result");
