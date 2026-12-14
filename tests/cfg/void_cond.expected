@@ -1,0 +1,337 @@
+tast 1 target x86_64-linux-gnu
+unit void_cond.c:4:1 func cast_void void(int)
+B0:
+  #0 sym c@4:20 int
+  #1 load #0 int
+  br #1 B1 B2
+B1:
+  #2 const 1 int
+  #3 cast #2 void
+  #10 exprstmt #3
+  jmp B3
+B2:
+  #4 const 2 int
+  #5 cast #4 void
+  #11 exprstmt #5
+  jmp B3
+B3:
+  ret
+cfg: 4 blocks, 0 unreachable
+unit void_cond.c:8:1 func cast_calls void(int,  int)
+B0:
+  #0 sym c@8:21 int
+  #1 load #0 int
+  br #1 B1 B2
+B1:
+  #2 sym m@8:28 int
+  #3 load #2 int
+  #4 call v #3 void
+  #12 exprstmt #4
+  jmp B3
+B2:
+  #5 sym m@8:28 int
+  #6 load #5 int
+  #7 call v #6 void
+  #13 exprstmt #7
+  jmp B3
+B3:
+  ret
+cfg: 4 blocks, 0 unreachable
+unit void_cond.c:12:1 func cast_twice void(int,  int)
+B0:
+  #0 sym c@12:21 int
+  #1 load #0 int
+  br #1 B1 B2
+B1:
+  #2 sym m@12:28 int
+  #3 load #2 int
+  #4 call v #3 void
+  #13 exprstmt #4
+  jmp B3
+B2:
+  #5 sym m@12:28 int
+  #6 load #5 int
+  #7 call v #6 void
+  #14 exprstmt #7
+  jmp B3
+B3:
+  ret
+cfg: 4 blocks, 0 unreachable
+unit void_cond.c:16:1 func comma_stmt void(int)
+B0:
+  #0 sym c@16:21 int
+  #1 load #0 int
+  br #1 B1 B2
+B1:
+  #2 const 1 int
+  #3 call v #2 void
+  #17 exprstmt #3
+  jmp B3
+B2:
+  #4 const 2 int
+  #5 call v #4 void
+  #18 exprstmt #5
+  jmp B3
+B3:
+  #7 sym x int
+  #8 sym x int
+  #9 load #8 int
+  #10 const 1 int
+  #11 binop + #9 #10 int
+  #12 store #7 #11 int
+  #13 post #12 int
+  #19 exprstmt #13
+  ret
+cfg: 4 blocks, 0 unreachable
+unit void_cond.c:20:1 func comma_left_cast void(int)
+B0:
+  #0 sym c@20:26 int
+  #1 load #0 int
+  br #1 B1 B2
+B1:
+  #2 const 1 int
+  #3 call v #2 void
+  #13 exprstmt #3
+  jmp B3
+B2:
+  #4 const 2 int
+  #5 call v #4 void
+  #14 exprstmt #5
+  jmp B3
+B3:
+  #15 reg 0 int
+  #8 const 0 int
+  #16 store #15 #8 int
+  #17 exprstmt #16
+  #18 reg 0 int
+  #19 load #18 int
+  #20 cast #19 void
+  #21 exprstmt #20
+  ret
+cfg: 4 blocks, 0 unreachable
+unit void_cond.c:24:1 func comma_void_right void(int)
+B0:
+  #0 sym x int
+  #1 sym x int
+  #2 load #1 int
+  #3 const 1 int
+  #4 binop + #2 #3 int
+  #5 store #0 #4 int
+  #6 post #5 int
+  #18 exprstmt #6
+  #7 sym c@24:27 int
+  #8 load #7 int
+  br #8 B1 B2
+B1:
+  #9 const 1 int
+  #10 call v #9 void
+  #19 exprstmt #10
+  jmp B3
+B2:
+  #11 const 2 int
+  #12 call v #11 void
+  #20 exprstmt #12
+  jmp B3
+B3:
+  ret
+cfg: 4 blocks, 0 unreachable
+unit void_cond.c:28:1 func stmt_expr void(int)
+B0:
+  #0 sym c@28:20 int
+  #1 load #0 int
+  br #1 B1 B2
+B1:
+  #2 const 1 int
+  #3 call v #2 void
+  #11 exprstmt #3
+  jmp B3
+B2:
+  #4 const 2 int
+  #5 call v #4 void
+  #12 exprstmt #5
+  jmp B3
+B3:
+  ret
+cfg: 4 blocks, 0 unreachable
+unit void_cond.c:32:1 func stmt_expr_cast void(int)
+B0:
+  #0 sym c@32:25 int
+  #1 load #0 int
+  br #1 B1 B2
+B1:
+  #2 const 1 int
+  #3 call v #2 void
+  #13 exprstmt #3
+  jmp B3
+B2:
+  #4 const 2 int
+  #5 call v #4 void
+  #14 exprstmt #5
+  jmp B3
+B3:
+  ret
+cfg: 4 blocks, 0 unreachable
+unit void_cond.c:36:1 unsupported: value returned from void function
+unit void_cond.c:40:1 unsupported: value returned from void function
+unit void_cond.c:44:1 func nested void(int,  int)
+B0:
+  #0 sym c@44:17 int
+  #1 load #0 int
+  br #1 B1 B5
+B1:
+  #2 sym d@44:24 int
+  #3 load #2 int
+  br #3 B2 B3
+B2:
+  #4 const 1 int
+  #5 call v #4 void
+  #19 exprstmt #5
+  jmp B4
+B3:
+  #6 const 2 int
+  #7 call v #6 void
+  #20 exprstmt #7
+  jmp B4
+B4:
+  jmp B9
+B5:
+  #9 sym d@44:24 int
+  #10 load #9 int
+  br #10 B6 B7
+B6:
+  #11 const 3 int
+  #12 call v #11 void
+  #21 exprstmt #12
+  jmp B8
+B7:
+  #13 const 4 int
+  #14 call v #13 void
+  #22 exprstmt #14
+  jmp B8
+B8:
+  jmp B9
+B9:
+  ret
+cfg: 10 blocks, 0 unreachable
+unit void_cond.c:48:1 func nested_cast void(int,  int)
+B0:
+  #0 sym c@48:22 int
+  #1 load #0 int
+  br #1 B1 B5
+B1:
+  #2 sym d@48:29 int
+  #3 load #2 int
+  br #3 B2 B3
+B2:
+  #4 const 1 int
+  #5 call v #4 void
+  #16 exprstmt #5
+  jmp B4
+B3:
+  #6 const 2 int
+  #7 call v #6 void
+  #17 exprstmt #7
+  jmp B4
+B4:
+  jmp B6
+B5:
+  #10 const 3 int
+  #11 call v #10 void
+  #18 exprstmt #11
+  jmp B6
+B6:
+  ret
+cfg: 7 blocks, 0 unreachable
+unit void_cond.c:52:1 func loop_cond void(int,  int)
+B0:
+  jmp B1
+B1:
+  #0 sym c@52:20 int
+  #1 load #0 int
+  br #1 B2 B3
+B2:
+  #2 const 1 int
+  #3 call v #2 void
+  #25 exprstmt #3
+  jmp B4
+B3:
+  #4 const 2 int
+  #5 call v #4 void
+  #26 exprstmt #5
+  jmp B4
+B4:
+  #27 reg 0 int
+  #7 sym n@52:27 int
+  #8 sym n@52:27 int
+  #9 load #8 int
+  #10 const 1 int
+  #11 binop - #9 #10 int
+  #12 store #7 #11 int
+  #13 post #12 int
+  #28 store #27 #13 int
+  #29 exprstmt #28
+  #30 reg 0 int
+  #31 load #30 int
+  br #31 B5 B6
+B5:
+  #15 sym x int
+  #16 sym x int
+  #17 load #16 int
+  #18 const 1 int
+  #19 binop + #17 #18 int
+  #20 store #15 #19 int
+  #21 post #20 int
+  #22 exprstmt #21
+  jmp B1
+B6:
+  ret
+cfg: 7 blocks, 0 unreachable
+unit void_cond.c:57:1 func for_cond void(int,  int)
+B0:
+  jmp B1
+B1:
+  #1 sym c@57:19 int
+  #2 load #1 int
+  br #2 B2 B3
+B2:
+  #3 const 1 int
+  #4 call v #3 void
+  #30 exprstmt #4
+  jmp B4
+B3:
+  #5 const 2 int
+  #6 call v #5 void
+  #31 exprstmt #6
+  jmp B4
+B4:
+  #32 reg 0 int
+  #9 sym n@57:26 int
+  #10 load #9 int
+  #33 store #32 #10 int
+  #34 exprstmt #33
+  #35 reg 0 int
+  #36 load #35 int
+  br #36 B5 B7
+B5:
+  #20 sym x int
+  #21 sym x int
+  #22 load #21 int
+  #23 const 1 int
+  #24 binop + #22 #23 int
+  #25 store #20 #24 int
+  #26 post #25 int
+  #27 exprstmt #26
+  jmp B6
+B6:
+  #12 sym n@57:26 int
+  #13 sym n@57:26 int
+  #14 load #13 int
+  #15 const 1 int
+  #16 binop - #14 #15 int
+  #17 store #12 #16 int
+  #18 post #17 int
+  #19 exprstmt #18
+  jmp B1
+B7:
+  ret
+cfg: 8 blocks, 0 unreachable

@@ -267,7 +267,7 @@ static uint32_t rebuild(Cfg *L, uint32_t n)
 {
     TNode t = *nd(L, n);
     uint32_t nk = t.nkids, last = 0, i, *kk, id;
-    bool any = false;
+    bool any = false, none = false;
     kk = xmalloc((nk ? nk : 1) * sizeof *kk);
     for (i = 0; i < nk; i++) {
         uint32_t k = kid(L, n, i);
@@ -287,13 +287,15 @@ static uint32_t rebuild(Cfg *L, uint32_t n)
             kk[i] = v == in ? k : cfg_clone(L, et, &v, 1);
         } else {
             v = lx(L, k);
-            if (i + 1 < last)
+            if (v == TN)                        /* a void operand left nothing to compute: so does this operator */
+                none = true;
+            else if (i + 1 < last)
                 v = is_lv_op(nd(L, v)->op) ? spill_lv(L, v) : spill_val(L, v);
             kk[i] = v;
         }
         any |= kk[i] != k;
     }
-    id = any ? cfg_clone(L, t, kk, nk) : n;
+    id = none ? TN : any ? cfg_clone(L, t, kk, nk) : n;
     free(kk);
     return id;
 }
@@ -742,7 +744,7 @@ static void cfg_compact(Cfg *L)
     free(pl);
 }
 
-static void seen_tree(Cfg *L, uint32_t n, uint8_t *seen, unsigned *dup, unsigned *hid)
+static void seen_tree(Cfg *L, uint32_t n, uint8_t *seen, unsigned *dup, unsigned *hid, unsigned *tnk)
 {
     uint32_t j;
     int op = nd(L, n)->op;
@@ -753,8 +755,12 @@ static void seen_tree(Cfg *L, uint32_t n, uint8_t *seen, unsigned *dup, unsigned
     if (op == TO_LOGAND || op == TO_LOGOR || op == TO_COND || op == TO_ELVIS ||
         op == TO_STMTEXPR)
         ++*hid;
-    for (j = 0; j < nd(L, n)->nkids; j++)
-        seen_tree(L, kid(L, n, j), seen, dup, hid);
+    for (j = 0; j < nd(L, n)->nkids; j++) {
+        if (kid(L, n, j) == TN)     /* a void operand lowers to no node: the operator must have lowered to none too */
+            ++*tnk;
+        else
+            seen_tree(L, kid(L, n, j), seen, dup, hid, tnk);
+    }
 }
 
 /* Where block x may go next. */
@@ -918,17 +924,17 @@ static uint32_t *by_pos(Cfg *L)
 static void check(Cfg *L, FILE *out, const uint32_t *ord, const U32Vec *ij)
 {
     size_t i, k, stmts = 0;
-    unsigned dup = 0, hid = 0, stray = 0;
+    unsigned dup = 0, hid = 0, stray = 0, tnk = 0;
     uint8_t *seen = xcalloc(L->e->nodes.len ? L->e->nodes.len : 1, 1), *sp = xcalloc(L->e->nodes.len ? L->e->nodes.len : 1, 1);
     for (i = 0; i < L->npl; i++) {
         uint32_t b = ord[i];
         CBlk *x = &L->b.data[b];
         uint32_t tg[2], nt = 0;
         for (k = 0; k < x->st.len; k++)
-            seen_tree(L, x->st.data[k], seen, &dup, &hid);
+            seen_tree(L, x->st.data[k], seen, &dup, &hid, &tnk);
         stmts += x->st.len;
         if (x->val != TN)
-            seen_tree(L, x->val, seen, &dup, &hid);
+            seen_tree(L, x->val, seen, &dup, &hid, &tnk);
         if (x->term == TK_NONE)
             cbad(L, out, b, "no terminator");
         if (x->term == TK_JMP || x->term == TK_BR)
@@ -957,6 +963,8 @@ static void check(Cfg *L, FILE *out, const uint32_t *ord, const U32Vec *ij)
     }
     if (dup)
         cbad(L, out, ord[0], "%u node(s) placed twice", dup);
+    if (tnk)
+        cbad(L, out, ord[0], "%u node(s) with no-node as an operand", tnk);
     if (hid)
         cbad(L, out, ord[0], "%u node(s) with control flow hidden in an expression", hid);
     for (i = 0; i < L->e->nodes.len; i++)         /* a spec's tree is not walked above */

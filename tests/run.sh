@@ -1149,6 +1149,17 @@ else   # the prover's term DAG and solver pipe (docs/PROVER_DESIGN.md)
             if [ -s "$TMP/sc.base" ] && cmp -s "$TMP/sc.base" "$TMP/sc.flag"; then ok; else bad "prove/$sf: verdict lines under $fl differ from --prove alone"; fi
         done
     done
+    # a void ?: lowers to no node: no node of the graph keeps a no-node kid (call_void_cond.c exited 139 under each flag, 2026-12-14);
+    # the flags neither crash nor report a verifier finding, with and without --prove
+    for fl in --dump-cfg --verify-cfg --dump-asm; do
+        for pv in "" --prove; do
+            "$CEREAL" check --target=x86_64-linux-gnu $pv $fl call_void_cond.c >"$TMP/vc.out" 2>&1 </dev/null
+            st=$?
+            if [ $st -ge 128 ]; then bad "prove/call_void_cond.c $pv $fl: exit $st"
+            elif grep -q 'verify-cfg:' "$TMP/vc.out"; then bad "prove/call_void_cond.c $pv $fl: verifier finding"
+            else ok; fi
+        done
+    done
     # one solver per run, started by the first goal (y2): array_member's 18 functions spawn z3 once, a file with no goal never;
     # the wrapper counts starts (n) and earlier solvers still alive at a start (live)
     Z=$TMP/z3spawn
