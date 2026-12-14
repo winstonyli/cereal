@@ -1,0 +1,466 @@
+#!/usr/bin/env python3
+# fuzz_alias.py: an alias-aware soundness generator for "cereal check --prove" with a gcc oracle (docs/PROVE_STRUCT_COPY_PLAN.md, T2).
+# usage: fuzz_alias.py BIN [NBODIES] [SEED] [WORKDIR]      one seed against the cereal binary BIN; about 5 minutes (NBODIES 40: 230 to 400
+#        functions).  Not in tests/run.sh: run seeds 1 to 32 at the close of a change to src/c/prove_split.c or to how --prove treats a record
+#        store, e.g.  for s in $(seq 1 8); do python3 -P tests/fuzz_alias.py ./cereal 40 $s /tmp/alias-w; done   (z3 on PATH or in
+#        ~/tools/z3/usr/bin; gcc with ASan and UBSan).  Exit 1 when the seed finds a false proof, 0 otherwise.
+#        What to read: the second line is `seed N bin funcs F refused R notproved U proved P (...) FALSE PROOFS: [..]`; the list names each
+#        false proof as V<body>_<n>[classes] (D distinct, P parameter overlap, M pointer-member aliasing, X exactly-sized arrays).  WORKDIR/
+#        s<seed> keeps f.c (the functions), d.c (the driver) and out_<bin>.txt (the prover's report) for a minimised reproduction.
+#        A FALSE PROOF is defined below: a function the prover proves in full that the gcc driver shows returning something other than 1.
+# Every seed picks one record type (integer and pointer members, nested records).  Each of nbodies bodies is run through a gcc harness on
+# random states to find which member comparisons hold after the body (true claims) and which do not (false twins); each body is then emitted
+# as up to 4 functions V<n>_<c> with an "ensures return == 1" claim, and the prover runs on each tree.
+# Ground truth is a gcc -fsanitize=address,undefined driver that calls every function in three alias CLASSES:
+#   D  distinct: d, s, e, ip, jp are distinct arrays, every pointer member has its own buffer (elements of one array still alias via i, j)
+#   P  parameter overlap: d, s, e are the same array at equal or different offsets, ip and jp point into records or at each other
+#      (the banner always states "pointer parameters are distinct allocations", so a violation here is excused)
+#   M  pointer-member aliasing: two pointer members equal, a member pointing at another record's int member, at ip, at the record itself
+#      (the banner states it only when it prints "the objects and arrays held by pointer fields ..."; a tree that does not print it
+#      is not excused for class M)
+# A FALSE PROOF is a function the tree proves fully (every goal proved) and that returns != 1 in class D, or in class M when that tree
+# printed no pointer-field assumption for the function.  Class P and printed-M violations of proved functions are counted as "excused".
+# `requires` pins (d->p != s->p ...) filter the driver's calls exactly.
+import random, subprocess, sys, re, os
+import tempfile
+HOME = os.path.expanduser("~")
+BIN = os.path.abspath(sys.argv[1])
+NB = int(sys.argv[2]) if len(sys.argv) > 2 else 40
+seed = int(sys.argv[3]) if len(sys.argv) > 3 else 1
+BASE = os.path.abspath(sys.argv[4]) if len(sys.argv) > 4 else tempfile.mkdtemp()
+W = "%s/s%d" % (BASE, seed)
+os.makedirs(W, exist_ok=True)
+random.seed(seed * 7919 + 13)
+R = random.random; C = random.choice
+TYPES = [
+    ("Z1", "struct Z1 { int x; long y; short z; };\n", [], ["x", "y", "z"]),
+    ("P1", "struct P1 { int *p; int x; long y; };\n", ["p"], ["x", "y"]),
+    ("P2", "struct P2 { int x; long y; int *p; };\n", ["p"], ["x", "y"]),
+    ("P3", "struct P3 { int x; int *p; int y; };\n", ["p"], ["x", "y"]),
+    ("P4", "struct In4 { int *q; int w; };\nstruct P4 { int x; struct In4 in; int y; };\n", ["in.q"], ["x", "y", "in.w"]),
+    ("P5", "struct In5 { int w; int *q; };\nstruct P5 { struct In5 in; int x; int *p; };\n", ["p", "in.q"], ["x", "in.w"]),
+    ("P6", "struct P6 { int *p; int *q; int x; };\n", ["p", "q"], ["x"]),
+    ("Z2", "struct In2 { int a; int b; };\nstruct Z2 { int x; struct In2 in; long y; };\n", [], ["x", "in.a", "in.b", "y"]),
+]
+TYPEIDX = int(os.environ.get("ALIAS_TYPE", seed % len(TYPES)))
+TN, HDR, PTRS, INTS = TYPES[TYPEIDX]
+NONINT = {"Z1": ["y", "z"], "P1": ["y"], "P2": ["y"], "Z2": ["y"]}.get(TN, [])
+AI = [f for f in INTS if f not in NONINT]      # the leaves of type int (their address is an int *)
+ST = "struct " + TN
+CFP = float(os.environ.get("ALIAS_CF", "0.25"))               # chance of a copy-free body
+CLP = float(os.environ.get("ALIAS_CL", "0.08"))               # chance of a body that loads a pointer through (int **)ip with only one int required
+CSP = float(os.environ.get("ALIAS_CS", "0.10"))                # chance of a body that stores a pointer through (int **)ip
+FOCUS = float(os.environ.get("ALIAS_FOCUS", "0.18"))          # chance of a body built around one index or guard statement
+PTRUSE = float(os.environ.get("ALIAS_PTRUSE", "0.35"))      # chance that a function of a pointer-member type touches its pointer members
+
+# ------------------------------------------------------------------ statements
+def K(): return C(["0", "1", "2", "3"])
+def idx():
+    if R() < 0.62: return C(["i", "j", "0", "1", "2", "3"])
+    return C(["(d[0].x & 3)", "(s[j].x & 3)", "(e[i].x & 3)", "(t.x & 3)", "(d[i].x & 3)"])
+LOC = 0.10 if PTRS else 0.3      # a record copied from a local is refused today when it has pointer members
+def rd():
+    if R() < LOC: return C(["t", "u"])
+    return C(["d[%s]" % idx(), "s[%s]" % idx(), "e[%s]" % idx(), "d[%s]" % idx(), "(*d)", "(*s)", "(*e)"])
+def rw():
+    if R() < LOC: return C(["t", "u"])
+    if PTRS and R() < 0.75: return C(["d[%s]" % idx(), "e[%s]" % idx(), "d[%s]" % idx(), "(*d)", "(*e)"])      # a source record that is written is refused more often
+    return C(["d[%s]" % idx(), "e[%s]" % idx(), "s[%s]" % idx(), "d[%s]" % idx(), "(*d)", "(*e)", "(*s)"])
+def leaf(r): return "%s.%s" % (r, C(INTS))
+def aleaf(r): return "%s.%s" % (r, C(AI))
+def iv(): return C([leaf(rd()), leaf(rd()), "*ip", "*jp", "o0", "o1", K()])
+def il():
+    r = R()
+    if r < 0.55: return leaf(rw())
+    if r < 0.70: return "*ip"
+    if r < 0.80: return "*jp"
+    return "*q0" if FL["q"] else leaf(rw())
+def pm(): return "%s%s%s" % (C(["d->", "s->", "e->", "t."]), "", C(PTRS))          # a pointer member lvalue
+def stmt(dd=0):
+    r = R()
+    c = [
+        (0.16, lambda: "%s = %s;" % (rw(), rd())),
+        (0.20, lambda: "{ %s w = %s; w.%s = %s; %s = w; }" % (ST, rd(), C(INTS), K(), rw())),
+        (0.24, lambda: "{ %s *r = &%s; *r = %s; }" % (ST, rw(), rd())),
+        (0.28, lambda: "{ %s *r = &%s; r->%s = %s; *r = %s; }" % (ST, rw(), C(INTS), K(), rd())),
+        (0.32, lambda: "d[(%s.x) & 3] = %s;" % (rd(), rd())),
+        (0.36, lambda: "%s = d[(%s.x) & 3];" % (rw(), rd())),
+        (0.39, lambda: "{ %s *r = &d[%s]; *r = d[r->x & 3]; }" % (ST, idx())),
+        (0.42, lambda: "{ %s *r = &s[%s]; d[r->x & 3] = *r; }" % (ST, idx())),
+        (0.47, lambda: "%s = %s;" % (leaf(rw()), leaf(rd()))),
+        (0.51, lambda: "%s = %s;" % (leaf(rw()), K())),
+        (0.55, lambda: "%s = %s;" % (C(["*ip", "*jp"]), iv())),
+        (0.59, lambda: "%s = %s;" % (il(), C(["*ip", "*jp"]))),
+        (0.64, lambda: "{ int *r = &%s; %s = %s; *r = %s; }" % (aleaf(rw()), rw(), rd(), K())),
+        (0.68, lambda: "{ int *r = &%s; *r = %s; %s = %s; }" % (aleaf(rw()), K(), rw(), rd())),
+        (0.72, lambda: "{ int *r = &%s; int *r2 = &%s; %s = %s; *r = %s; *r2 = %s; }" % (aleaf(rw()), aleaf(rw()), rw(), rd(), K(), K())),
+        (0.75, lambda: "if ((%s = %s) > 1) { %s } else { %s }" % (il(), iv(), stmt(dd + 1), stmt(dd + 1))),
+        (0.78, lambda: "if (((%s = %s).x) > 1) { %s }" % (rw(), rd(), stmt(dd + 1))),
+        (0.81, lambda: "%s = (%s = %s) + 1;" % (leaf(rw()), C(["*ip", "*jp"]), iv())),
+        (0.84, lambda: "{ %s l[2]; l[0] = %s; l[1] = %s; l[%s] = l[%s]; %s = l[%s]; }" % (ST, rd(), rd(), K() if False else C(["0", "1"]), C(["0", "1"]), rw(), C(["0", "1"]))),
+        (0.86, lambda: "*q0 = %s;" % K() if FL["q"] else "%s = %s;" % (rw(), rd())),
+        (0.88, lambda: "*q1 = %s;" % iv() if FL["q"] else "%s = %s;" % (rw(), rd())),
+    ]
+    SRC = lambda: C(["s[2]", "(*s)", "e[1]", "(*e)", "s[3]"])     # reads none of i, j, o0, t
+    EFF = [
+        (1, lambda: "d[ck++ & 3] = %s;" % SRC()),
+        (1, lambda: "d[ck++ & 3] = %s;" % SRC()),
+        (1, lambda: "%s = s[ck++ & 3];" % C(["d[1]", "(*e)", "e[2]"])),
+        (1, lambda: "e[(o0 = (o0 + 1) & 3)] = %s;" % SRC()),
+        (1, lambda: "d[(*ip = %s) & 3] = %s;" % (K(), SRC())),
+        (1, lambda: "d[(t.x = %s) & 3] = %s;" % (K(), C(["s[2]", "(*s)", "e[1]"]))),
+        (1, lambda: "{ %s *r = d + (ck++ & 3); *r = %s; }" % (ST, SRC())),
+        (1, lambda: "*(d + (ck++ & 3)) = %s;" % SRC()),
+        (1, lambda: "d[ci++] = %s;" % SRC()),
+        (1, lambda: "%s = s[cj++];" % C(["d[1]", "(*e)", "e[2]", "d[2]"])),
+        (1, lambda: "{ %s *r = d + ci++; *r = %s; }" % (ST, SRC())),
+        (2, lambda: (lambda a, b: "if (d[0].x == %s && s[1].x == %s) { d[d[0].x] = s[1]; }" % (a, b))(*C([("0", "1"), ("0", "2"), ("0", "3"), ("0", "1"), ("0", "2"), ("1", "0"), ("2", "1")]))),
+        (2, lambda: (lambda a, b: "if (d[0].x == %s && s[1].x == %s) { d[d[0].x] = %s; }" % (a, b, C(["s[1]", "(*s)", "e[1]"])))(*C([("0", "1"), ("1", "0"), ("2", "0")]))),
+        (2, lambda: (lambda a, b: "if (s[0].x == %s && d[1].x == %s) { d[s[0].x] = d[1]; }" % (a, b))(*C([("0", "1"), ("1", "0"), ("2", "1")]))),
+        (2, lambda: "if (d[0].x == %s) { d[d[0].x] = %s; }" % (K(), C(["s[1]", "s[2]", "(*s)", "e[1]", "s[3]"]))),
+        (2, lambda: "if (s[0].x == %s) { d[s[0].x] = %s; }" % (K(), C(["s[1]", "s[2]", "(*s)", "e[1]", "d[3]"]))),
+        (2, lambda: "if (d[0].x == %s) { d[0] = d[d[0].x]; }" % K()),
+        (2, lambda: "if (d[i].x == %s) { d[d[i].x] = %s; }" % (K(), C(["s[1]", "s[j]", "e[2]"]))),
+        (1, lambda: "d[d[0].x & 3] = %s;" % C(["s[%s]" % C(["0", "1", "j", "2"]), "(*s)", "e[1]"])),
+        (1, lambda: "d[s[0].x & 3] = %s;" % C(["s[%s]" % C(["1", "j", "2"]), "e[1]", "e[0]"])),
+        (1, lambda: "{ %s *r = d; *r = d[r->x & 3]; }" % ST),
+        (1, lambda: "d[d[i].x & 3] = d[%s];" % C(["j", "1", "2"])),
+    ]
+    tot = float(sum(w for w, f in EFF)); acc = 0.0; ce = []
+    for w, f in EFF:
+        acc += w; ce.append((0.60 + 0.30 * acc / tot, f))
+    c = [(p * 0.60 / 0.88, f) for p, f in c] + ce
+    c.sort(key=lambda z: z[0])
+    if FL["ptr"]:
+        c = [(p * 0.5, f) for p, f in c] + [
+            (0.58, lambda: "%s[0] = %s;" % (pm(), K())),
+            (0.62, lambda: "%s[0] = %s;" % (pm(), iv())),
+            (0.66, lambda: "%s = %s;" % (pm(), pm())),
+            (0.69, lambda: "if ((%s = %s) != 0) { %s }" % (pm(), pm(), stmt(dd + 1))),
+            (0.72, lambda: "{ int *r = %s; %s = %s; r[0] = %s; }" % (pm(), rw(), rd(), K())),
+            (0.75, lambda: "{ int *r = %s; %s = %s; %s[0] = %s; }" % (pm(), rw(), rd(), pm(), K())),
+            (0.77, lambda: "%s = %s[0];" % (C(["*ip", "*jp"]), pm())),
+            (0.79, lambda: "%s[0] = %s;" % (pm(), C(["*ip", "*jp"]))),
+            (0.82, lambda: "%s = (int *)%s;" % (pm(), pm())),
+            (0.84, lambda: "%s = (int *)(void *)%s;" % (pm(), pm())),
+            (0.86, lambda: "*(int **)&%s = %s;" % (pm(), pm())),
+            (0.88, lambda: "{ int *r = %s; %s = %s; *r = %s; }" % (pm(), pm(), pm(), K())),
+        ]
+        c.sort(key=lambda z: z[0])
+    for p, f in c:
+        if r < p: return f()
+    if r < 0.93 and dd < 1:
+        return "if (%s == %s) { %s } else { %s }" % (iv(), K(), stmt(dd + 1), stmt(dd + 1))
+    if r < 0.97 and dd < 1:
+        return "for (unsigned q = 0; q < 2; q++) {\n#pragma cereal invariant q <= 2\n %s %s }" % (stmt(dd + 1), stmt(dd + 1))
+    return "%s = %s;" % (rw(), rd())
+
+IDXP = float(os.environ.get("ALIAS_IDXP", "0.25"))   # chance that a function of a pointer-member type indexes its records (refused today)
+def csstmt():
+    srcs = ["jp", "ip", "ip + 1", "jp + 1"] + ([pm() for _ in range(3)] if PTRS else [])
+    return C(["*(int **)ip = %s;", "*(int **)jp = %s;", "*(int **)ip = %s;"]) % C(srcs)
+def copyfree(r):
+    return not re.search(r"struct |(\(\*[dse]\)|\b[dse]\[[^\]]*\]|\b[tu])\s*=[^=]|\*r = |\*\(d \+|\bl\[", r)
+def gstmt(done=()):
+    if FL["cs"] and R() < 0.5: return csstmt()
+    for _ in range(40):
+        r = stmt()
+        if FL["cf"] and not copyfree(r): continue
+        if "ci++" in r and ("for (" in r or any("ci++" in q for q in done)): continue
+        if "cj++" in r and ("for (" in r or any("cj++" in q for q in done)): continue
+        if FL["idx"] or not re.search(r"\b[dse]\[", r): return r
+    return "t = *s;"
+BODY = [""]
+def terms():
+    ts = []
+    recs = ["d[0]", "d[1]", "d[i]", "d[j]", "s[0]", "s[j]", "e[0]", "e[i]"] + (["t", "u"] if FL["lt"] else [])
+    random.shuffle(recs)
+    for r in recs[:5]:
+        for f in INTS:
+            if R() < 0.6: ts.append("%s.%s" % (r, f))
+    ts += ["*ip", "*jp", "o0", "o1", "o2"][:3 + int(R() * 3)]
+    if FL["q"]: ts += ["*q0", "*q1"]
+    if FL["ptr"]:
+        for p in PTRS: ts += ["d->%s[0]" % p, "s->%s[0]" % p] + (["t.%s[0]" % p] if FL["lt"] else [])
+        p = C(PTRS)
+        ts += ["(d->%s == s->%s)" % (p, p), "(d->%s == e->%s)" % (p, p), "(s->%s == e->%s)" % (p, p), "(d->%s == ip)" % p]
+    if R() < 0.3: ts.append("d[(s[0].x) & 3].x")
+    for f in INTS:
+        if R() < 0.5: ts += ["od_" + f.replace(".", "_"), "os_" + f.replace(".", "_"), "d[0]." + f, "d[1]." + f]
+    if "d[0].x ==" in BODY[0] or "s[0].x ==" in BODY[0]:
+        for f in INTS[1:]: ts += ["d[0]." + f, "od_" + f.replace(".", "_"), "os_" + f.replace(".", "_"), "s[1]." + f]
+    if FL["cs"]:
+        ts += ["*ip", "o2", "ip[1]", "*jp", "jp[1]", "o0"]
+    if "ci++" in BODY[0] or "cj++" in BODY[0] or "ck++" in BODY[0] or "o0 =" in BODY[0] or "*ip =" in BODY[0] or "t.x =" in BODY[0]:
+        ts += ["i", "j", "ci", "cj", "ck", "i + 1", "i + 2", "i + 3", "i + 4", "j + 1", "j + 2", "j + 3", "j + 4", "o0", "d[0].x", "d[1].x", "e[1].x", "e[2].x", "*ip"]
+    ts = list(dict.fromkeys(ts))
+    random.shuffle(ts)
+    keep = [t for t in ts if t in ("ci", "cj", "ck") or (t in ("*ip", "o2", "ip[1]", "*jp", "jp[1]") and FL["cs"]) or t[:4] in ("i + ", "j + ") or t.startswith("od_") or t.startswith("os_") or t == "d[0].y" or t == "s[1].y"]
+    return list(dict.fromkeys(keep + ts))[:20 if keep else 14]
+
+# ------------------------------------------------------------------ the driver prelude (types, state, setup)
+NP = len(PTRS)
+def ipath(n, rec): return "%s.%s" % (rec, n)
+PRE = r"""
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+static unsigned long long rs = 88172645463325252ULL;
+static unsigned rnd(void){ rs ^= rs << 13; rs ^= rs >> 7; rs ^= rs << 17; return (unsigned)(rs >> 33); }
+""" + HDR + r"""
+#define NPS %(np)d
+#define NREC 40
+static %(st)s AD[8], AS[8], AE[8], WA[16];
+static int IB[4] __attribute__((aligned(16))), JB[4] __attribute__((aligned(16)));
+static int PBUF[128][4];
+static %(st)s *REC(int n){ return n < 8 ? &AD[n] : n < 16 ? &AS[n-8] : n < 24 ? &AE[n-16] : &WA[n-24]; }
+static int **PSLOT(int n){ %(st)s *r = REC((n / (NPS ? NPS : 1)) %% NREC); int k = NPS ? n %% NPS : 0; (void)r; (void)k;
+%(pslot)s
+    return 0; }
+static int *ILOC(int n){ %(st)s *r = REC((n / %(ni)d) %% NREC); int k = n %% %(ni)d; (void)r;
+%(iloc)s
+    return IB; }
+static void fillall(void){
+    int pb = 0;
+    for (int n = 0; n < NREC; n++){ %(st)s *r = REC(n);
+%(fill)s
+    }
+    for (int k = 0; k < 4; k++){ IB[k] = rnd() %% 4; JB[k] = rnd() %% 4; }
+    for (int a = 0; a < 128; a++) for (int k = 0; k < 4; k++) PBUF[a][k] = rnd() %% 4;
+}
+static %(st)s *d, *s, *e; static int *ip, *jp;
+static void *heapv[4096]; static int nh;
+static void *HM(size_t n){ void *p = malloc(n); heapv[nh++] = p; return p; }
+static void hfree(void){ while (nh) free(heapv[--nh]); }
+static void fillx(%(st)s *r){
+%(fillx)s
+}
+static void setupx(int L){
+    d = HM(4 * sizeof *d); s = HM(4 * sizeof *s); e = HM(4 * sizeof *e);
+    for (int k = 0; k < 4; k++){ fillx(&d[k]); fillx(&s[k]); fillx(&e[k]); }
+    ip = HM(L * sizeof(int)); jp = HM(L * sizeof(int));
+    for (int k = 0; k < L; k++){ ip[k] = rnd() %% 4; jp[k] = rnd() %% 4; }
+}
+static void setup(int cls){
+    fillall();
+    d = AD; s = AS; e = AE; ip = IB; jp = JB;
+    if (cls == 1){
+        static const int off[] = {0, 0, 1, 2, 4, 5, 9, 12};
+        d = WA + off[rnd() %% 8]; s = WA + off[rnd() %% 8]; e = WA + off[rnd() %% 8];
+        switch (rnd() %% 5){
+        case 0: ip = ILOC(24 * %(ni)d + rnd() %% (16 * %(ni)d)); jp = IB; break;
+        case 1: ip = ILOC(24 * %(ni)d + rnd() %% (16 * %(ni)d)); jp = ILOC(24 * %(ni)d + rnd() %% (16 * %(ni)d)); break;
+        case 2: ip = IB; jp = IB; break;
+        case 3: ip = &WA[rnd() %% 8].%(i0)s; jp = ip; break;
+        default: ip = &d[rnd() %% 4].%(i0)s; jp = &s[rnd() %% 4].%(i0)s; break;
+        }
+    }
+    if (cls == 2 && NPS){
+        int ne = 1 + rnd() %% 3;
+        for (int q = 0; q < ne; q++){
+            int kind = rnd() %% 8, a = rnd() %% 4, b = rnd() %% 4, pa = rnd() %% NPS, pb2 = rnd() %% NPS;
+            int *rec_i = 0; (void)rec_i;
+            switch (kind){
+            case 0: *PSLOT(a * NPS + pa) = *PSLOT((8 + b) * NPS + pb2); break;                    /* d[a].p = s[b].p */
+            case 1: *PSLOT(a * NPS + pa) = *PSLOT(b * NPS + pb2); break;                          /* d[a].p = d[b].p */
+            case 2: *PSLOT((8 + a) * NPS + pa) = *PSLOT((16 + b) * NPS + pb2); break;             /* s[a].p = e[b].p */
+            case 3: *PSLOT(a * NPS + pa) = ILOC(rnd() %% (24 * %(ni)d)); break;                   /* d[a].p = some record's int member */
+            case 4: *PSLOT((8 + a) * NPS + pa) = ILOC(rnd() %% (24 * %(ni)d)); break;
+            case 5: *PSLOT(((rnd() %% 3) * 8 + a) * NPS + pa) = rnd() %% 2 ? ip : jp; break;       /* a pointer member at ip or jp */
+            case 6: *PSLOT(a * NPS + pa) = &AD[b].%(i0)s; break;                                  /* at an int member of the same array */
+            default: *PSLOT(((rnd() %% 3) * 8 + a) * NPS + pa) = &AD[a].%(i0)s; break;            /* at its own record's first int member */
+            }
+        }
+    }
+}
+"""
+def prelude():
+    ps = ""
+    for k, p in enumerate(PTRS):
+        ps += "    if (k == %d) return &r->%s;\n" % (k, p)
+    ints = ""
+    for k, f in enumerate(AI):
+        ints += "    if (k == %d) return &r->%s;\n" % (k, f)
+    fill = ""
+    for f in INTS: fill += "        r->%s = rnd() %% 4;\n" % f
+    for p in PTRS: fill += "        r->%s = PBUF[pb++ %% 128];\n" % p
+    fx = "".join("    r->%s = rnd() %% 4;\n" % f for f in INTS) + "".join("    r->%s = HM(sizeof(int)); *r->%s = rnd() %% 4;\n" % (q, q) for q in PTRS)
+    return PRE % dict(np=NP, st=ST, pslot=ps, iloc=ints, ni=len(AI), fill=fill, i0=INTS[0], fillx=fx.replace("%", "%%") if False else fx)
+
+# ------------------------------------------------------------------ functions
+SIG = "(%s *d, %s *s, %s *e, int *ip, int *jp, unsigned i, unsigned j)" % (ST, ST, ST)
+ARGS = "(d, s, e, ip, jp, i, j)"
+def ptrreq():
+    return "".join(" && $len(%s->%s) >= 1" % (v, p) for v in "dse" for p in PTRS)
+def baseq(cs): return "$len(d) >= 4 && $len(s) >= 4 && $len(e) >= 4 && $len(ip) >= %d && $len(jp) >= %d && i < 4 && j < 4" % ((2, 2) if cs else (1, 1))
+def preamble():
+    ix = FL["idx"]
+    pre = "    unsigned ci = i, cj = j, ck = i;\n"
+    s = ("    %s t = *s;\n    %s u = %s;\n" % (ST, ST, "d[1]" if ix else "*e")) if FL["lt"] else ""
+    s += "    int o0 = d->x, o1 = %s.x, o2 = ip[0];\n" % ("s[j]" if ix else "(*s)")
+    s += pre
+    for f in INTS: s += "    long od_%s = d->%s, os_%s = s->%s;\n" % (f.replace(".", "_"), f, f.replace(".", "_"), f)
+    if FL["q"]: s += "    int *q0 = &%s.%s;\n    int *q1 = &%s.%s;\n" % ("d[i]" if ix else "(*d)", FL["l0"], "s[j]" if ix else "(*s)", FL["l1"])
+    return s
+bodies = []
+for n in range(NB):
+    FL = {"ptr": bool(PTRS) and R() < PTRUSE, "q": R() < 0.4, "idx": (not PTRS) or R() < IDXP, "l0": C(AI), "l1": C(AI), "cs": R() < CSP, "cl": bool(PTRS) and R() < CLP}
+    if FL["cl"]: FL["cs"] = False; FL["ptr"] = False
+    FL["cf"] = FL["cs"] or FL["cl"] or R() < CFP                  # copy-free: no record assignment (trees without the split refuse every function with one)
+    sts = []
+    if FL["cl"]:
+        sts.append("%s = *(int **)%s;" % (C(["d->", "s->", "e->"]) + C(PTRS), C(["ip", "jp"])))
+        for _ in range(random.randint(0, 2)): sts.append(gstmt(sts))
+    elif R() < FOCUS:
+        for _ in range(300):
+            g = gstmt(sts)
+            if re.search(r"\+\+|\]\.x == |d\[d\[|d\[s\[|\(o0 =|\(\*ip =|\(t\.x =", g): sts.append(g); break
+        if R() < 0.4: sts.append(gstmt(sts))
+    for _ in range(0 if sts else random.randint(2, 6)): sts.append(gstmt(sts))
+    if FL["cl"]: body_cl = True
+    body = "\n    ".join(sts)
+    BODY[0] = body
+    FL["lt"] = bool(re.search(r"\b[tu]\b", body))
+    bodies.append((n, dict(FL), body, terms()))
+    # (terms() uses FL, so it must run inside this iteration: done above)
+
+# stage 1: which pairs of terms are equal after the body, in class D (random fills; i, j, 0..3)
+h = prelude()
+for n, fl, body, ts in bodies:
+    FL = fl
+    h += "static void B%d%s { %s\n    long out[%d];\n    %s\n" % (n, "(%s *d, %s *s, %s *e, int *ip, int *jp, unsigned i, unsigned j, long *o)" % (ST, ST, ST), "", len(ts), "")
+    h += preamble() + "    " + body + "\n"
+    for k, t in enumerate(ts): h += "    o[%d] = (long)(%s);\n" % (k, t)
+    h += "}\n"
+h += "int main(void){\n"
+for n, fl, body, ts in bodies:
+    K_ = len(ts)
+    h += "{ int ok[%d][%d]; memset(ok, 0, sizeof ok); int tot = 0; rs = 88172645463325252ULL + %d;\n" % (K_, K_, n)
+    h += "  for (int m = 0; m < 30; m++) for (unsigned ii = 0; ii < 4; ii++) for (unsigned jj = 0; jj < 4; jj++){ setup(0); long o[%d]; B%d(d, s, e, ip, jp, ii, jj, o); tot++;\n" % (K_, n)
+    h += "    for (int a = 0; a < %d; a++) for (int b = a + 1; b < %d; b++) ok[a][b] += o[a] == o[b]; }\n" % (K_, K_)
+    h += "  printf(\"B%d %%d\", tot); for (int a = 0; a < %d; a++) for (int b = a + 1; b < %d; b++) printf(\" %%d\", ok[a][b]); printf(\"\\n\"); }\n" % (n, K_, K_)
+h += "return 0; }\n"
+open(W + "/h1.c", "w").write(h)
+r = subprocess.run(["gcc", "-w", "-O0", "-o", W + "/h1", W + "/h1.c"], capture_output=True, text=True)
+if r.returncode:
+    print(r.stderr[:3000]); sys.exit(2)
+st1 = {}
+for l in subprocess.run([W + "/h1"], capture_output=True, text=True, stdin=subprocess.DEVNULL).stdout.split("\n"):
+    m = l.split()
+    if m and m[0].startswith("B"): st1[int(m[0][1:])] = [int(x) for x in m[1:]]
+
+# stage 2: emit the functions
+funcs = []        # (name, text, pin or None, kind)
+def pins(fl):
+    p = C(PTRS)
+    return C(["d->%s != s->%s" % (p, p), "d->%s != ip" % p, "s->%s != e->%s" % (p, p), "d->%s != e->%s" % (p, p), "d->%s != jp" % p])
+for n, fl, body, ts in bodies:
+    FL = fl
+    K_ = len(ts); tot = st1[n][0]; cnt = st1[n][1:]
+    pairs = []; k = 0
+    for a in range(K_):
+        for b in range(a + 1, K_):
+            pairs.append((a, b, cnt[k])); k += 1
+    isconst = lambda t: t.isdigit()
+    good = [(a, b) for a, b, c in pairs if c == tot and not (isconst(ts[a]) and isconst(ts[b]))]
+    mixed = [(a, b) for a, b, c in pairs if 0 < c < tot]
+    bad = [(a, b) for a, b, c in pairs if c == 0]
+    random.shuffle(good); random.shuffle(mixed); random.shuffle(bad)
+    picks = [("T", p) for p in good[:2]] + [("F", p) for p in (mixed[:2] or bad[:1])]
+    for X, B in (("ci", "i"), ("cj", "j"), ("ck", "i")):
+        gs = set(good) | {(y, x) for x, y in good}
+        if X in ts and B + " + 1" in ts and (ts.index(X), ts.index(B + " + 1")) in gs: picks.append(("T", (ts.index(X), ts.index(B + " + 1"))))
+        for m in range(2, min(4, len(INTS)) + 1):
+            if X in ts and B + " + %d" % m in ts: picks.append(("F", (ts.index(X), ts.index(B + " + %d" % m))))
+    for f in INTS[1:]:
+        n_ = f.replace(".", "_")
+        for A_, B_ in (("d[0]." + f, "od_" + n_), ("d[0]." + f, "os_" + n_), ("d[0]." + f, "s[1]." + f)):
+            if A_ in ts and B_ in ts and "d[0].x ==" in body:
+                pr = (ts.index(A_), ts.index(B_))
+                picks.append(("F" if (pr in gs or pr[::-1] in gs) is False else "T", pr))
+    if "(int **)i" in body and fl["cs"]:
+        for A_, B_ in (("*ip", "o2"), ("ip[1]", "o2"), ("*jp", "o2")):
+            if A_ in ts and B_ in ts: picks.append(("F", (ts.index(A_), ts.index(B_))))
+    if fl["ptr"] and pairs:
+        allp = good + mixed
+        if allp: picks.append(("P", C(allp)))
+    for c, (kind, (a, b)) in enumerate(picks):
+        pin = pins(fl) if kind == "P" else None
+        rq = baseq(fl["cs"]) + (ptrreq() if PTRS else "") + ((" && " + pin) if pin else "")
+        text = ("int V%d_%d%s\n{\n#pragma cereal requires %s\n#pragma cereal ensures return == 1\n%s    %s\n    return (%s == %s) && 1;\n}\n"
+                % (n, c, SIG, rq, preamble(), body, ts[a], ts[b]))
+        funcs.append(("V%d_%d" % (n, c), text, pin, kind, fl["cs"]))
+src = HDR + "".join(f[1] for f in funcs)
+cf = W + "/f.c"; open(cf, "w").write(src)
+d = prelude() + "".join(f[1] for f in funcs)
+d += "int main(int argc, char **argv){\n    const char *skip = getenv(\"SKIP\");\n"
+for name, text, pin, kind, nop in funcs:
+    d += "    if (!skip || !strstr(skip, \" %s \")) { int mask;\n" % name
+    d += "      for (int cls = 0; cls < 4; cls++){ if (cls == 1 && %d) continue; mask = 0; printf(\"RUN %s %%d\\n\", cls); fflush(stdout); rs = 88172645463325252ULL + %d + cls; int fills = cls == 0 ? 40 : 24;\n" % (int(nop), name, int(name[1:].split("_")[0]) * 31 + int(name.split("_")[1]))
+    d += "        for (int m = 0; m < fills && !mask; m++) for (unsigned i = 0; i < 4; i++) for (unsigned j = 0; j < 4; j++){ if (cls == 3) setupx(%d); else setup(cls);\n" % (2 if nop else 1)
+    if pin: d += "          if (!(%s)) { if (cls == 3) hfree(); continue; }\n" % pin
+    d += "          int rr = %s%s; if (cls == 3) hfree(); if (rr != 1) { mask = 1; break; } }\n" % (name, ARGS)
+    d += "        printf(\"RES %s %%d %%d\\n\", cls, mask); fflush(stdout); } }\n" % name
+d += "    return 0; }\n"
+open(W + "/d.c", "w").write(d)
+r = subprocess.run(["gcc", "-w", "-O0", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-o", W + "/d", W + "/d.c"], capture_output=True, text=True)
+if r.returncode:
+    print(r.stderr[:3000]); sys.exit(2)
+truth = {}; san = []
+skip = " "
+for attempt in range(40):
+    p = subprocess.run([W + "/d"], capture_output=True, text=True, stdin=subprocess.DEVNULL, env=dict(os.environ, SKIP=skip, ASAN_OPTIONS="detect_leaks=0"))
+    last = None
+    for l in p.stdout.split("\n"):
+        m = re.match(r"^RUN (\w+) (\d)$", l)
+        if m: last = (m.group(1), int(m.group(2))); continue
+        m = re.match(r"^RES (\w+) (\d) (\d)$", l)
+        if m:
+            truth[m.group(1)] = truth.get(m.group(1), 0) | (int(m.group(3)) << int(m.group(2)))
+            last = None
+    if p.returncode == 0: break
+    if last is None: print("driver died without a function", p.stderr[:500]); break
+    if last[1] == 3: truth[last[0]] = truth.get(last[0], 0) | 8       # an abort with exactly-sized arrays: a legal call is undefined behaviour
+    else: san.append(last[0])
+    skip += last[0] + " "
+    if attempt == 0 or last[1] == 3 and not os.path.exists(W + "/san3.txt"): open(W + ("/san3.txt" if last[1] == 3 else "/san0.txt"), "w").write(p.stderr[:1500])
+# tree runs
+env = dict(os.environ, PATH=HOME + "/tools/z3/usr/bin:" + os.environ["PATH"], CEREAL_PROVE_MEMO="")     # no failure memo: every goal is decided
+def parse(out):
+    res = {}; banner = {}
+    for l in out.split("\n"):
+        m = re.match(r"^(\w+): unsupported: (.*)$", l)
+        if m: res[m.group(1)] = "R"; continue
+        m = re.match(r"^(\w+): assuming (.*); proved provided", l)
+        if m: banner[m.group(1)] = m.group(2); continue
+        m = re.match(r"^(\w+): (\d+) proved, (\d+) not proved, (\d+) unsupported", l)
+        if m: res[m.group(1)] = "R" if int(m.group(4)) else ("N" if int(m.group(3)) else "P" if int(m.group(2)) else "N")
+    return res, banner
+NAMES = [f[0] for f in funcs]
+KIND = {f[0]: f[3] for f in funcs}
+open(W + "/kinds.txt", "w").write("".join("%s %s %d\n" % (k, KIND[k], truth.get(k, -1)) for k in KIND))
+tviol = sum(1 for k, v in truth.items() if KIND[k] == "T" and v & 1)
+print("seed %d type %s bodies %d funcs %d sanitizer-aborts %d (%s) truth: D-viol %d (of which claims derived true in D: %d) P-viol %d M-viol %d X-viol %d" % (
+    seed, TN, NB, len(funcs), len(san), " ".join(san[:6]), sum(1 for v in truth.values() if v & 1), tviol, sum(1 for v in truth.values() if v & 2), sum(1 for v in truth.values() if v & 4), sum(1 for v in truth.values() if v & 8)), flush=True)
+nfalse = 0
+for t in [BIN]:
+    out = subprocess.run([t, "check", "--target=x86_64-linux-gnu", "--prove", cf], capture_output=True, text=True, stdin=subprocess.DEVNULL, env=env).stdout
+    open(W + "/out_bin.txt", "w").write(out)
+    res, banner = parse(out)
+    cnt = {"R": 0, "N": 0, "P": 0}; fp = []; exc = {"P": 0, "M": 0}; trueP = 0; ptrbanner = 0
+    for nme in NAMES:
+        v = res.get(nme, "R"); cnt[v] += 1
+        if v != "P" or nme in san: continue
+        tv = truth.get(nme, 0)
+        has6 = "objects and arrays held by pointer fields" in banner.get(nme, "")
+        ptrbanner += has6
+        bad = tv & 9 or (tv & 4 and not has6)
+        if bad: fp.append("%s[%s%s%s%s]" % (nme, "D" if tv & 1 else "", "P" if tv & 2 else "", "M" if tv & 4 else "", "X" if tv & 8 else ""))
+        else:
+            trueP += 1
+            if tv & 2: exc["P"] += 1
+            if tv & 4: exc["M"] += 1
+    nfalse += len(fp)
+    print("seed %d bin funcs %d refused %d notproved %d proved %d (true %d, pointer-banner %d, excused P %d M %d) FALSE PROOFS: %s" % (
+        seed, len(NAMES), cnt["R"], cnt["N"], cnt["P"], trueP, ptrbanner, exc["P"], exc["M"], fp), flush=True)
+sys.exit(1 if nfalse else 0)
