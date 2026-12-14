@@ -956,7 +956,9 @@ static void check(Cfg *L, FILE *out, const uint32_t *ord, const U32Vec *ij)
     for (i = 0; i < L->e->nodes.len; i++)         /* a spec's tree is not walked above */
         if (seen[i] && L->e->nodes.data[i].op == TO_SPEC)
             placed_mark(L, sp, (uint32_t)i);
-    for (i = 0; i < L->e->nodes.len; i++)         /* what lowering left behind was overwritten (cfg_compact) */
+    /* What lowering left behind was overwritten (cfg_compact). This walk (seen_tree) and cfg_compact's
+     * (placed_mark) are kept separate on purpose: the count checks one against the other. */
+    for (i = 0; i < L->e->nodes.len; i++)
         stray += !seen[i] && !sp[i] && L->e->nodes.data[i].op != TO_NOP;
     if (stray)
         cbad(L, out, ord[0], "%u node(s) neither placed nor a no-op", stray);

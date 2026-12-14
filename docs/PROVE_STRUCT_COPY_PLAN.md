@@ -155,7 +155,9 @@ trees under `~/g2r4/rv/e1/n`.
 - **T1 Overwrite, on HEAD, before the split; two commits.** First N2 with `tests/prove/dead_window.c`
   (evidence `fix.diff`; the test passes before and after and fails once N1 lands without N2; no golden
   changes). Then N1, N3 and the deletions of End-state fit, as `n/ovw/h3` less the switch clause and the
-  root-tag clearing (neither changes an output), with `unseq_reg` regenerated. `r0f` to `r4f`
+  root-tag clearing (no verdict or goal list changes; without the switch clause 20 corpus functions with a
+  switch name "a switch, computed goto or open block" as their refusal instead of an earlier one, so later
+  text comparisons use `out/x_t1`), with `unseq_reg` regenerated. `r0f` to `r4f`
   (evidence `probes/ovw_v/v4.c`) join `unseq_reg.c` as pins of banner entry 7, expected proved. Checks that
   can fail: Measured T1's suite, corpus (`out/n_ovw_v_h3`) and eval-sweep results reproduce. Docs: the
   "Dead-clone hazard" paragraph of `docs/PROVE_CALLRES_PLAN.md` and line 85 of `docs/PROVE_UNSEQ_PLAN.md` get
