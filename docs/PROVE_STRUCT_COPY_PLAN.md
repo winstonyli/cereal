@@ -1,5 +1,5 @@
 ---
-status: draft
+status: active
 ---
 
 # `--prove`: a struct assigned by value is a store per leaf
@@ -14,7 +14,7 @@ the pointer's integer arrays" and the last "a call, store or read through a poin
 that is not an integer"; a struct stored by value is the first refusal of 96 of the 100 definitions in the g3
 survey. Before that, lowering stops leaving nodes that never run (T1), a fix of HEAD on its own.
 
-## Decided (2026-12-13)
+## Decided (2026-12-13 and 14)
 
 - **Mechanism: the split before the prover** (l1). The prove consumer first rewrites each record store
   statement into one store per leaf; the prover gains no rule. Lost to it: the in-prover copy (`sc2`: it
@@ -26,8 +26,11 @@ survey. Before that, lowering stops leaving nodes that never run (T1), a fix of 
   of lowering, so no consumer sees one and the prover's `live` set is deleted. Lost to it: scans that skip
   non-live nodes (same verdicts, keeps the set and nine filtered loops) and overwriting only the split's own
   store (leaves lowering's dead clones).
-- **Open** (Decide groups o and p in the hand-over of 2026-12-14): a call result as the source (T3; T1, T2 and
-  T4 do not depend on it), and whether T1 may widen banner entry 7 (Measured).
+- **A call result as the source is built, with one declaration path** (o1): a declaration takes the
+  assignment's temporary and leaf stores. Lost to it: refusing a call that names the declared local (two
+  paths, +2 functions whose translation was not checked) and parking the source.
+- **T1 may widen banner entry 7** (p1): the shapes are pinned as known false proofs and parked; a refusal for
+  calls whose argument held control flow would leave the plain form false.
 
 ## Measured (2026-12-12 to 14, prototypes in WSL scratch `~/g2r4`; nothing built in the repo)
 
@@ -152,7 +155,7 @@ trees under `~/g2r4/rv/e1/n`.
 - **T1 Overwrite, on HEAD, before the split; two commits.** First N2 with `tests/prove/dead_window.c`
   (evidence `fix.diff`; the test passes before and after and fails once N1 lands without N2; no golden
   changes). Then N1, N3 and the deletions of End-state fit, as `n/ovw/h3` less the switch clause and the
-  root-tag clearing (neither changes an output), with `unseq_reg` regenerated. Per Decide p, `r0f` to `r4f`
+  root-tag clearing (neither changes an output), with `unseq_reg` regenerated. `r0f` to `r4f`
   (evidence `probes/ovw_v/v4.c`) join `unseq_reg.c` as pins of banner entry 7, expected proved. Checks that
   can fail: Measured T1's suite, corpus (`out/n_ovw_v_h3`) and eval-sweep results reproduce. Docs: the
   "Dead-clone hazard" paragraph of `docs/PROVE_CALLRES_PLAN.md` and line 85 of `docs/PROVE_UNSEQ_PLAN.md` get
@@ -179,7 +182,7 @@ trees under `~/g2r4/rv/e1/n`.
   `out/n_comb_c1`, except where `int :0` is now refused and an empty record translates; `fuzz_alias.py` seeds
   1 to 32 with no false proof, and at least one on each of the two hoist mutants (run at close and on a change
   to `prove_split.c`, about 5 minutes a seed, not in the suite).
-- **T3 Call result** (per Decide o), as `n/comb/c2` with the declaration path of `callres_t4_vs_t3.diff`: C1,
+- **T3 Call result**, as `n/comb/c2` with the declaration path of `callres_t4_vs_t3.diff`: C1,
   `tests/prove/struct_call.c` (evidence `callres/struct_call.c`, 45 cases, regenerated on the result, plus
   `x01`, `x02`, `y3`, `y4` of `callres/v3.c` and `v4.c` and probe `r2` of `callres/p8.c`, which fails
   `stores_first`). `fuzz_alias.py` gains the body shapes of `callres/gen4.py` and `gen7.py` (record-returning
@@ -190,7 +193,7 @@ trees under `~/g2r4/rv/e1/n`.
 - **T4 Close.** `PARKED.md`: trim the struct-copy clauses of "Struct fields `--prove` does not model", "Local
   objects beyond L1" and "Array members `--prove` still refuses"; add rows, each with a trigger: a copy inside
   an expression; the pointer-store rule (evidence `gen3_vs_fb.diff`, +77 -1; open: the value-used assignment,
-  no aliased-target probe); a compound literal as the source (and the call result if T3 is not built);
+  no aliased-target probe); a compound literal as the source;
   `memset` and `memcpy` of a record; an array member in a copied record; a comma in a split address; banner
   entry 7 reaching calls with `?:` arguments; the segfault on `tests/prove/call_void_cond.c` under the three
   dump flags (HEAD too). Rules to `docs/PROVE_OBLIGATIONS_DESIGN.md`; Measured to `docs/PROVE_CORPUS.md`, with
