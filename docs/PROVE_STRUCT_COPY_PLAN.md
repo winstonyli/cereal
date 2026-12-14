@@ -244,6 +244,18 @@ passed, 0 failed", verify dg 2 / c-c++-common 1 / cpp 0 differ, san "2749 passed
 (`rf_vol_record_member_refused`, `rf_packed_member_refused`, `reg_empty_*`, `va_empty_refused`, `discard_*`), the rest are the deletion
 candidates listed there. Left to the main session: the whole-branch review and `status: done`.
 
+Re-run after the whole-branch review fix (`d9d663c`), the void `?:` fix and the `prove_split.c` cleanups (q5, 2026-12-14, tree `71ac75a`):
+suite 2759 passed, 0 failed (run `2026-12-14-q5-suite`; 2752 plus the `tests/cfg/void_cond.c` golden and the six `call_void_cond.c` flag
+rows); corpus `out/x_q5` against `out/x_t4fix`: 3777 functions, (1360, 1152, 375, 4189, 6116), `cmpdir` 0 changes of any kind (refusal
+text included); `fuzz_alias.py` seeds 1 to 32 on the final binary (run `2026-12-14-q5-fuzz`): 31 seeds ran, 14,180 functions, 1,119 fully
+proved (50 of them call-result bodies), no false proof; seed 11 did not run: the generator emits two `int cv` declarations in one body
+(`h1.c:2022: redefinition of 'cv'`, the `cq` shapes of `466a351`, `tests/fuzz_alias.py` lines 223 and 231), so gcc rejects its harness
+(parked below); the mutation sample above was re-run on the current code (the table's rows are current); gate `2026-12-14-q5-gate`:
+globals "37 mutable globals, all allowed", run "2759 passed, 0 failed", verify dg 2 / c-c++-common 1 / cpp 0 differ, san "2756 passed,
+0 failed" and "findings 0", callgrind 3,800,805,670, exit 0 (another session's `prove` jobs were running on the machine during it).
+Unpinned (found by the sample): the register test in `sp_plain_args` fails no golden and no fuzz seed tried (4, 7, 8, 15), so it is a
+deletion candidate only a new case or a proof of redundancy can settle.
+
 ## Review log
 
 Five rounds of Sonnet reviewers, a cut-only or consistency reviewer in rounds 1 to 3 and 5; between rounds 4
