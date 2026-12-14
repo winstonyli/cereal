@@ -277,4 +277,4 @@ the re-measure on the built tree (x_t3fix), by the shapes probed on 2026-12-14:
 - a record with a pointer leaf copied to a local: "a pointer read after the function may have re-pointed it" (44 first refusals
   after T3, 40 after T2); "a pointer put into a local object by its initializer" is 15 (25 after T2).
 Counts of the last two are first refusals of any cause, not only of copies. Scripts and probes:
-`%LOCALAPPDATA%\claude-runs\cereal\2026-12-13-struct-copy-protos`; the counter is `fr.py` (WSL `~/g2r4/x/t4`).
+`%LOCALAPPDATA%\claude-runs\cereal\2026-12-13-struct-copy-protos`; the counter is `t4/fr.py` in that folder.
