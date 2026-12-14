@@ -186,3 +186,55 @@ My calls (change on a word): distinctness of pointer parameters is an assumption
 - **W8 Overlap.** For a callee with a contract, two arguments refuse when they are the same allocation (as now) or when one
   lies under the other's bytes: `path_under` gains a window clause over the home's byte range, tested both ways as now, which
   covers a window beside its home, two windows that meet, and a window beside a pointer field under it.
+
+## 13. A record stored by value, and nodes that never run (built 2026-12-14, `docs/PROVE_STRUCT_COPY_PLAN.md`)
+
+The prover has no rule for a record store: the prove consumer first rewrites each record store statement into one store per
+leaf (`src/c/prove_split.c`, called first in `run_prove`). Tests: `tests/prove/struct_copy.c`, `struct_call.c`,
+`dead_window.c`, the flag-independence row of `tests/run.sh`, and the generator `tests/fuzz_alias.py` (run at close and on a
+change to `prove_split.c`, about 5 minutes a seed, not in the suite). Measured effect: `docs/PROVE_CORPUS.md`, "After a record stored by value is split".
+
+- **N1 Unplaced nodes are no-ops.** At the end of lowering (`tast_cfg`, after the mark, before every consumer)
+  each node no placed block reaches is overwritten: `TO_NOP`, no kids; ids stay. The split, which adds nodes
+  after lowering, is followed by the same overwrite. Every scan and walk over `e->nodes` is then over nodes
+  that run, and the prover keeps no live set.
+- **N2 A refusal waits for the fixpoint.** "a pointer register with no single allocation" is decided once,
+  after the `make_addr`/`resolve_ptrs` loop in `scan_nodes`, never inside `resolve_ptrs`.
+- **N3 Mid-body entry is read from the graph.** `nobind` is "the function has a label" (`labs.len > 0`); the
+  pre-pass over label, case and default nodes goes. Those nodes are never placed, so N1 blanks them, and with
+  the pre-pass kept `nobind_skip` is proved falsely. A switch needs no clause: the prover refuses every one.
+- **S1 What is split.** A block statement that is a store of record type whose right side is a load of an
+  lvalue, or a record local whose one initialiser is such a load. A copy that is an operand (cast to void,
+  `?:`, a chained assignment, an initialiser list element) is not a statement and is left alone, as is one
+  with an lvalue rooted in a register. The record is complete, not a union, packed or variably modified, and
+  every member at any depth is an integer, a pointer, or such a record; no bit-field, named or not (test
+  `FF_BITFIELD`, not `width`: `int :0` has width 0); no member, and neither lvalue's type, is `volatile` or
+  `_Atomic` (tested before recursing). Anything else is left as it is and refused as today.
+- **S2 One store per leaf.** `dst.leaf = src.leaf` in member order, pointers included, no temporaries and no
+  cap: each leaf is its own array, read once and written once, and C allows only exact overlap or none
+  (6.5.16.1p3; a cast view that overlaps partly is refused as today), so `a[i] = a[j]` and `*p = *p` need no
+  ordering rule. A pointer leaf is the pointer-field store: the cell goes stale and a later load through it
+  is refused. An empty record is zero stores, so the copy drops the bounds goals of its two addresses.
+- **S3 Addresses are evaluated once.** In either address, a subtree with a side effect (a `va_arg` is one),
+  and an integer-typed read of memory (a load of anything but a register or a plain symbol), is hoisted to a
+  fresh register before the first store: the destination's first, then the source's, each in operand order;
+  only that subtree, since a register holding a whole address is a pointer register, which the prover refuses
+  after a call. The rest is cloned per leaf (the prover refuses a node with two evaluated parents), with any
+  number of operands (a vector, no `alloca`); a pointer-typed read stays in the clone, because only a
+  pointer-leaf store changes a pointer cell and a read through that cell is then refused. The statement is
+  left alone if either address holds a comma outside a subtree hoisted whole: a hoist would move an effect
+  before the comma's left operand.
+- **S4 Bookkeeping.** The pass appends nodes and replaces statements in the block vectors; it edits no
+  existing node. Each statement it pushes takes the replaced statement's position, root register and sequence
+  flag; a hoist is tagged with its own register, unsequenced. A local initialiser becomes the declaration
+  without its initialiser, then the stores. `check` runs before the prove consumer, so nothing verifies the
+  graph's statement count (`adj`) after the split, and the pass does not maintain it.
+- **C1 A call result as the source.** `dst = f(args)` and `struct T t = f(args)`, the call being the
+  whole source: the call stays as an expression statement, its result is a fresh record local the call leaves
+  free, and S2 copies it into the destination; a declaration becomes the declaration without its initialiser,
+  the call, the stores. An assignment is left alone when the destination holds a memory read other than a
+  local or symbol load, an effect, `?:`, a comma or `va_arg` (the callee may run before or after it), or an
+  argument holds a store, an increment, an intrinsic, asm, a statement expression, `?:`, `&&`, `||`, a comma
+  or `va_arg` (HEAD owes an unsequenced goal there); both forms for the records S1 leaves alone. A call that
+  is indirect, unprototyped or variadic is refused by the call rule as today. A record call as a statement
+  (`mk(x);`) is accepted as a discarded result.
