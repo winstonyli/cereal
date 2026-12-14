@@ -28,42 +28,54 @@ static bool sp_q(Cfg *L, TypeId t)
 }
 
 /* The leaves of record type rty at byte offset base, in order: counted in *n, and written to lf when it is not NULL (count first,
- * then emit).  NULL, or why not. */
-static const char *sp_leaves(Cfg *L, TypeId rty, uint32_t base, SpLeaf *lf, unsigned *n)
+ * then emit).  false: the record cannot be split. */
+static bool sp_leaves(Cfg *L, TypeId rty, uint32_t base, SpLeaf *lf, unsigned *n)
 {
     TypeTable *tt = &L->e->c->tt;
     const Record *r = type_record(tt, rty);
     uint32_t i;
     if (!r || !(r->flags & RF_COMPLETE) || (r->flags & (RF_UNION | RF_PACKED | RF_VLA | RF_VMOD)))
-        return "rec";
+        return false;
     for (i = 0; i < r->nfields; i++) {
         const Field *f = &tt->fields.data[r->fields + i];
         uint32_t off = base + (uint32_t)(f->off_bits / 8);
-        const char *why;
         if (f->flags & FF_BITFIELD)
-            return "bitfield";
+            return false;
         if (type_is_record(tt, f->ty)) {
-            if (sp_q(L, f->ty))
-                return "qual";
-            if ((why = sp_leaves(L, type_record(tt, f->ty)->ty, off, lf, n)))
-                return why;
+            if (sp_q(L, f->ty) || !sp_leaves(L, type_record(tt, f->ty)->ty, off, lf, n))
+                return false;
             continue;
         }
         if (!(type_is_integer(tt, f->ty) || type_ckind(tt, f->ty) == TY_PTR) || sp_q(L, f->ty))
-            return "nonint";
+            return false;
         if (lf) {
             lf[*n].off = off;
             lf[*n].ty = f->ty;
         }
         (*n)++;
     }
-    return NULL;
+    return true;
+}
+
+/* The leaves of record type ty in a new array (the caller frees it); their count, 0 (and no array): the record is not split, or has
+ * none (no store would carry the addresses' goals). */
+static unsigned sp_leaf_list(Cfg *L, TypeId ty, SpLeaf **lf)
+{
+    TypeId rty = type_record(&L->e->c->tt, ty)->ty;
+    unsigned n = 0;
+    *lf = NULL;
+    if (!sp_leaves(L, rty, 0, NULL, &n) || !n)
+        return 0;
+    *lf = xcalloc(n, sizeof **lf);
+    n = 0;
+    sp_leaves(L, rty, 0, *lf, &n);
+    return n;
 }
 
 /* A side effect (a va_arg is one: it advances the list). */
 static bool sp_effect(int op)
 {
-    return op == TO_CALL || op == TO_STORE || op == TO_POST || op == TO_INTRIN || op == TO_ASM || op == TO_STMTEXPR || op == TO_VA;
+    return op == TO_CALL || op == TO_STORE || op == TO_POST || op == TO_INTRIN || op == TO_ASM || op == TO_VA;
 }
 
 /* An integer read from memory (not a register or a whole object) that an earlier leaf store may change, so it is read once, first.
@@ -134,6 +146,19 @@ static void sp_push(Sp *s, uint32_t n)
     cfg_tag(s->L, n, s->r1, s->seq);
 }
 
+/* One statement `dst.leaf = src.leaf` per leaf, in order; each side is a fresh copy of its tree. */
+static void sp_stores(Sp *s, uint32_t dst, uint32_t src, const SpLeaf *lf, unsigned nl, SrcLoc loc)
+{
+    unsigned j;
+    for (j = 0; j < nl; j++) {
+        uint32_t ka[2], st, f = sp_leaf_lv(s, src, &lf[j], loc);
+        ka[0] = sp_leaf_lv(s, dst, &lf[j], loc);
+        ka[1] = cfg_newn(s->L, TO_LOAD, lf[j].ty, loc, 0, &f, 1);
+        st = cfg_newn(s->L, TO_STORE, lf[j].ty, loc, 0, ka, 2);
+        sp_push(s, cfg_newn(s->L, TO_EXPRSTMT, 0, loc, 0, &st, 1));
+    }
+}
+
 /* An lvalue held in a register is not one the leaf walk can name. */
 static bool sp_in_reg(Cfg *L, uint32_t n)
 {
@@ -158,31 +183,22 @@ static uint32_t sp_decl(Sp *s, const TNode *decl)
 static bool sp_copy(Sp *s, uint32_t dst, uint32_t v, TypeId ty, SrcLoc loc, const TNode *decl)
 {
     Cfg *L = s->L;
-    uint32_t src, j;
+    uint32_t src;
     SpLeaf *lf;
-    unsigned nl = 0;
+    unsigned nl;
     if (nd(L, v)->op != TO_LOAD || sp_q(L, ty) || sp_q(L, nd(L, kid(L, v, 0))->ty))
         return false;
     src = kid(L, v, 0);
     if (sp_in_reg(L, src) || (dst != TN && (sp_q(L, nd(L, dst)->ty) || sp_in_reg(L, dst))))
         return false;
-    if (sp_leaves(L, type_record(&L->e->c->tt, ty)->ty, 0, NULL, &nl) || !nl)    /* an empty record: no store would carry the addresses' goals */
+    if (!(nl = sp_leaf_list(L, ty, &lf)))
         return false;
-    lf = xcalloc(nl, sizeof *lf);
-    nl = 0;
-    sp_leaves(L, type_record(&L->e->c->tt, ty)->ty, 0, lf, &nl);
     if (dst != TN)
         dst = sp_rebuild(s, dst, true);
     src = sp_rebuild(s, src, true);
     if (decl)
         dst = sp_decl(s, decl);
-    for (j = 0; j < nl; j++) {
-        uint32_t ka[2], st, f = sp_leaf_lv(s, src, &lf[j], loc);
-        ka[0] = sp_leaf_lv(s, dst, &lf[j], loc);
-        ka[1] = cfg_newn(L, TO_LOAD, lf[j].ty, loc, 0, &f, 1);
-        st = cfg_newn(L, TO_STORE, lf[j].ty, loc, 0, ka, 2);
-        sp_push(s, cfg_newn(L, TO_EXPRSTMT, 0, loc, 0, &st, 1));
-    }
+    sp_stores(s, dst, src, lf, nl, loc);
     free(lf);
     return !s->fail;
 }
@@ -191,14 +207,14 @@ static bool sp_copy(Sp *s, uint32_t dst, uint32_t v, TypeId ty, SrcLoc loc, cons
  * destination's address must be the same in both.  n reads no memory the callee could write (a plain symbol: the prover refuses a
  * global, a static and an address-taken int local, so the callee cannot reach one), has no effect and no control flow.  A pointer read
  * counts too: the split's clone of it would run after the call.  A register is not plain: a `?:`, `&&`, `||` or statement expression
- * is one after lowering, and the statements that fill it are roots of their own, sharing nothing with the call, that hold the memory
- * read or the effect these tests refuse. */
+ * is one after lowering (no such operator is left in a placed tree), and the statements that fill it are roots of their own,
+ * sharing nothing with the call, that hold the memory read or the effect these tests refuse. */
 static bool sp_inert(Cfg *L, uint32_t n)
 {
     const TNode *t = nd(L, n);
     uint32_t j;
     switch (t->op) {
-    case TO_COND: case TO_ELVIS: case TO_LOGAND: case TO_LOGOR: case TO_COMMA: case TO_VA:
+    case TO_COMMA:
         return false;
     case TO_LOAD: {
         int k = nd(L, kid(L, n, 0))->op;
@@ -218,15 +234,14 @@ static bool sp_inert(Cfg *L, uint32_t n)
 
 /* The call's arguments assign nothing and hold no control flow: an assignment or an increment (a TO_POST wraps its store, so the
  * store is what is found) there is unsequenced with a read in the destination's address (`d[i] = mk(i++)`), which the split would
- * otherwise stop the prover from seeing (a call in an argument is not one).  A register read is not plain either (see sp_inert): the
- * assignment or increment sits in the statements that fill it. */
+ * otherwise stop the prover from seeing (a call in an argument is not one).  A register read is not plain either (see sp_inert, which
+ * says why no `?:`, `&&`, `||` or statement expression is tested): the assignment or increment sits in the statements that fill it. */
 static bool sp_plain_args(Cfg *L, uint32_t n)
 {
     const TNode *t = nd(L, n);
     uint32_t j;
     if ((t->op == TO_LOAD && nd(L, kid(L, n, 0))->op == TO_REG) || t->op == TO_STORE || t->op == TO_INTRIN || t->op == TO_ASM ||
-        t->op == TO_STMTEXPR || t->op == TO_COND || t->op == TO_ELVIS ||
-        t->op == TO_LOGAND || t->op == TO_LOGOR || t->op == TO_COMMA || t->op == TO_VA)
+        t->op == TO_COMMA || t->op == TO_VA)
         return false;
     for (j = 0; j < t->nkids; j++)
         if (!sp_plain_args(L, kid(L, n, j)))
@@ -241,18 +256,17 @@ static bool sp_plain_args(Cfg *L, uint32_t n)
 static bool sp_callres(Sp *s, uint32_t dst, uint32_t call, TypeId ty, SrcLoc loc, const TNode *decl)
 {
     Cfg *L = s->L;
-    unsigned nl = 0, j;
+    unsigned nl;
     SpLeaf *lf;
     TNode d, sy;
     CSym cs;
-    uint32_t es;
-    if (nd(L, call)->op != TO_CALL || nd(L, call)->pun || sp_q(L, ty) || sp_leaves(L, type_record(&L->e->c->tt, ty)->ty, 0, NULL, &nl) || !nl)
+    uint32_t es, tmp;
+    if (nd(L, call)->op != TO_CALL || nd(L, call)->pun || sp_q(L, ty))
         return false;
     if (!decl && (sp_in_reg(L, dst) || sp_q(L, nd(L, dst)->ty) || !sp_inert(L, dst) || !sp_plain_args(L, call)))
         return false;
-    lf = xcalloc(nl, sizeof *lf);
-    nl = 0;
-    sp_leaves(L, type_record(&L->e->c->tt, ty)->ty, 0, lf, &nl);
+    if (!(nl = sp_leaf_list(L, ty, &lf)))
+        return false;
     if (decl)
         dst = sp_decl(s, decl);
     memset(&cs, 0, sizeof cs);
@@ -270,13 +284,8 @@ static bool sp_callres(Sp *s, uint32_t dst, uint32_t call, TypeId ty, SrcLoc loc
     sp_push(s, cfg_clone(L, d, NULL, 0));
     es = cfg_newn(L, TO_EXPRSTMT, 0, loc, 0, &call, 1);
     sp_push(s, es);
-    for (j = 0; j < nl; j++) {
-        uint32_t ka[2], st, b = cfg_clone(L, sy, NULL, 0), f = cfg_newn(L, TO_FIELD, lf[j].ty, loc, (int64_t)lf[j].off, &b, 1);
-        ka[0] = sp_leaf_lv(s, dst, &lf[j], loc);
-        ka[1] = cfg_newn(L, TO_LOAD, lf[j].ty, loc, 0, &f, 1);
-        st = cfg_newn(L, TO_STORE, lf[j].ty, loc, 0, ka, 2);
-        sp_push(s, cfg_newn(L, TO_EXPRSTMT, 0, loc, 0, &st, 1));
-    }
+    tmp = cfg_clone(L, sy, NULL, 0);
+    sp_stores(s, dst, tmp, lf, nl, loc);
     free(lf);
     return !s->fail;
 }
