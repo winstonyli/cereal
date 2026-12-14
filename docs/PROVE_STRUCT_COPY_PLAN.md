@@ -124,7 +124,8 @@ trees under `~/g2r4/rv/e1/n`.
   after a call. The rest is cloned per leaf (the prover refuses a node with two evaluated parents), with any
   number of operands (a vector, no `alloca`); a pointer-typed read stays in the clone, because only a
   pointer-leaf store changes a pointer cell and a read through that cell is then refused. The statement is
-  left alone if either address holds a comma: a hoist would move an effect before the comma's left operand.
+  left alone if either address holds a comma outside a subtree hoisted whole: a hoist would move an effect
+  before the comma's left operand.
 - **S4 Bookkeeping.** The pass appends nodes and replaces statements in the block vectors; it edits no
   existing node. Each statement it pushes takes the replaced statement's position, root register and sequence
   flag; a hoist is tagged with its own register, unsequenced. A local initialiser becomes the declaration
@@ -175,7 +176,8 @@ trees under `~/g2r4/rv/e1/n`.
   member the copy writes (`a[a[0].i & 3] = *s`, `p[p->n] = *s`, a local array, an array member); a member read
   at another width before and after; a pointer member first, middle, last and alone; a load through a copied
   pointer, through a window and at a loop head (refused); an alias bound before the copy (proves); a pointer
-  read in each address that the copy overwrites (refused); a comma in an address, `cm1` and `cm2` of evidence
+  read in each address that the copy overwrites (the source side is refused; the destination side proves
+  under the distinct-objects banner); a comma in an address, `cm1` and `cm2` of evidence
   `probes/rev5/cm.c` (refused); `va_arg` and a record-typed call in an address (refused by the prover); each
   operand form of S1 and a register-rooted lvalue (left alone); every record refusal of S1 including `int :0`,
   `volatile` two records deep and `int *volatile`. `tests/fuzz_alias.py` (evidence `alias/alias.py`). Checks
@@ -202,13 +204,18 @@ trees under `~/g2r4/rv/e1/n`.
   an expression; the pointer-store rule (evidence `gen3_vs_fb.diff`, +77 -1; open: the value-used assignment,
   no aliased-target probe); a compound literal as the source;
   `memset` and `memcpy` of a record; an array member in a copied record; a comma in a split address; banner
-  entry 7 reaching calls with `?:` arguments; the segfault on `tests/prove/call_void_cond.c` under the three
-  dump flags (HEAD too). Rules to `docs/PROVE_OBLIGATIONS_DESIGN.md`; Measured to `docs/PROVE_CORPUS.md`, with
+  entry 7 reaching calls with `?:` arguments (the row of 45fb898 covers it). The segfault on
+  `tests/prove/call_void_cond.c` under the three dump flags (HEAD too) gets no row: it is fixed after this
+  plan closes (request q5, 2026-12-14). Rules to `docs/PROVE_OBLIGATIONS_DESIGN.md`; Measured to `docs/PROVE_CORPUS.md`, with
   the next first refusals under the split (`memset`/`memcpy` of a record 130, a call result 104, by value 17,
-  compound literal 16, pointer leaf 15). Mutation sample, each failing a named `struct_copy.c` case: the whole
-  address hoisted; the comma refusal removed; each `volatile` test removed; the statement test and the
-  register-root test removed; the split run for a packed record and for a bit-field; the overwrite after the
-  split removed (fails `path_refuse` and `pp_store`). Gate through `run.ps1`; one whole-branch review;
+  compound literal 16, pointer leaf 15). Mutation sample, each failing a named `struct_copy.c` or `struct_call.c` case by verdict:
+  the whole address hoisted; the comma refusal removed; each `volatile` test removed; the statement test and
+  the register-root test removed; the split run for a bit-field; the overwrite after the split removed (fails
+  `path_refuse` and `pp_store`); the destination-inert and plain-arguments tests of C1 removed; the
+  declaration without leaf stores. Known unpinned (review of T2): the non-integer test in `sp_leaves` and
+  `TO_VA` in `sp_effect` fail no golden, and the packed and union tests fail only on refusal text; T4 adds a
+  case for each or records why none can exist. An empty-record copy emits no stores, so it drops the bounds
+  goals of its addresses (note in the design doc). Gate through `run.ps1`; one whole-branch review;
   `status: done`.
 
 ## Review log
