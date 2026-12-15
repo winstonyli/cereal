@@ -15,6 +15,13 @@
 # callees' bodies (callees()) exist only in the gcc driver and satisfy their contracts (PROTOS, what the prover sees).  Where C leaves the
 # order of the callee and the destination's operands open, the driver runs the statement three ways (expand(): as written, call first,
 # destination's address first) and a claim any of them violates is false.  The summary line counts the call-result functions proved.
+# Result-pointer bodies (env ALIAS_NR, default NB/2, after the call-result bodies): a callee returns a pointer (gi: an int *, gr: a record *)
+# that the driver points, at random per call, at its argument, into the caller's arrays (d, s, e, ip, jp) or at an object of its own; the
+# prover sees only `ensures $len(return) >= 1`, so a proof must hold wherever the result lies (pstmt(): loads, stores and record copies
+# through it, and stores to its pointer members; for a type with a nested record, gn returns a pointer to one, which may be a member of
+# the caller's records).  A call result may be any object, so where it lies is never an excuse: a violation in class D, M or X is a false
+# proof as for any other body.  They draw from a random stream of their own, so the bodies and claims before them are what they were
+# without them.  The summary counts them too.
 # Every seed picks one record type (integer and pointer members, nested records).  Each of nbodies bodies is run through a gcc harness on
 # random states to find which member comparisons hold after the body (true claims) and which do not (false twins); each body is then emitted
 # as up to 4 functions V<n>_<c> with an "ensures return == 1" claim, and the prover runs on each tree.
@@ -194,7 +201,11 @@ def gstmt(done=()):
 # the call).  The driver runs all three; a claim any of them violates is false (truth is the union).
 CALLN = int(os.environ.get("ALIAS_NC", str(NB // 2)))        # extra bodies built around a call result (after the NB of the rest, so those do not change)
 PROTOS = ("%(st)s ca(int x);\n#pragma cereal ensures p->x == 0\n%(st)s cz(%(st)s *p, int x);\n#pragma cereal ensures return.x == 5\n"
-          "%(st)s cr(int x);\n%(st)s cb(%(st)s *p, int x);\n#pragma cereal ensures p->x == 0 && q->x == 3\n%(st)s cq(%(st)s *p, %(st)s *q, int x);\n") % dict(st=ST)
+          "%(st)s cr(int x);\n%(st)s cb(%(st)s *p, int x);\n#pragma cereal ensures p->x == 0 && q->x == 3\n%(st)s cq(%(st)s *p, %(st)s *q, int x);\n"
+          "#pragma cereal ensures $len(return) >= 1\nint *gi(int *p, int x);\n#pragma cereal ensures $len(return) >= 1\n%(st)s *gr(%(st)s *p, int x);\n") % dict(st=ST)
+INNER = {"P4": "struct In4", "P5": "struct In5"}.get(TN)      # the nested record of the type (it holds the pointer member in.q and the int in.w)
+if INNER: PROTOS += "#pragma cereal ensures $len(return) >= 1\n%s *gn(%s *p, int x);\n" % (INNER, ST)
+PRETN = int(os.environ.get("ALIAS_NR", str(NB // 2)))        # extra bodies built around a returned pointer (after the call-result bodies, so those do not change)
 def callees():
     fill = "".join("    r.%s = (x + gcn + %d) & 3;\n" % (f, k) for k, f in enumerate(INTS))
     fill += "".join("    r.%s = PBUF[(gcn + %d) %% 128];\n" % (p, k) for k, p in enumerate(PTRS))
@@ -202,7 +213,14 @@ def callees():
             "static @ST cz(@ST *p, int x){ @ST r = ca(x); p->x = 0; return r; }\n"
             "static @ST cr(int x){ @ST r = ca(x); r.x = 5; return r; }\n"
             "static @ST cb(@ST *p, int x){ @ST r = ca(x); p->x += 1; return r; }\n"
-            "static @ST cq(@ST *p, @ST *q, int x){ @ST r = ca(x); p->x = 0; q->x = 3; return r; }\n").replace("@ST", ST)
+            "static @ST cq(@ST *p, @ST *q, int x){ @ST r = ca(x); p->x = 0; q->x = 3; return r; }\n"
+            # the pointer-returning callees: where the result lies is drawn per call from a generator of their own (the driver's rnd() stream stays as it was)
+            "static int GIB[4]; static @ST GRB;\n"
+            "static unsigned grn(void){ gs ^= gs << 13; gs ^= gs >> 7; gs ^= gs << 17; return (unsigned)(gs >> 33); }\n"
+            "static int *gi(int *p, int x){ switch (grn() % 6){ case 0: return p; case 1: return ip; case 2: return jp; case 3: return &d[x & 3].@I0; case 4: return &s[grn() & 3].@I1; default: return GIB; } }\n"
+            "static @ST *gr(@ST *p, int x){ switch (grn() % 5){ case 0: return p; case 1: return &d[x & 3]; case 2: return &s[grn() & 3]; case 3: return &e[grn() & 3]; default: GRB = s[1]; return &GRB; } }\n"
+            + ("static @IN GNB;\nstatic @IN *gn(@ST *p, int x){ switch (grn() % 4){ case 0: return &p->in; case 1: return &d[x & 3].in; case 2: return &s[grn() & 3].in; default: GNB = e[1].in; return &GNB; } }\n".replace("@IN", INNER) if INNER else "")
+            ).replace("@ST", ST).replace("@I0", AI[0]).replace("@I1", AI[-1])
 def mark(dst, call): return "\x01%s\x02%s\x03" % (dst, call)
 def expand(body, mode):
     def one(m):
@@ -241,10 +259,29 @@ def cstmt(done=()):
     if r < 0.99 and not any("ci++" in q or "int cv" in q for q in done):
         return "int cv = d[i & 3].x; " + mark("d[ci & 3]", "ca(%s)" % C(["(i & 1) ? ci++ : 0", "(i & 1) && (ci = 3)", "({ ci++; })"]))     # an unsequenced access behind the register
     return "%s = %s.%s;" % (leaf(rw()), ccall(), C(INTS))
+# ---- a returned pointer used (the callees gi and gr above)
+def gparg(): return C(["ip", "jp", "ip", ("&d[%s].%s" % (C(["0", "i", "j"]), C(AI))) if FL["idx"] else "&d->%s" % C(AI), "&s->%s" % C(AI), "&t.%s" % C(AI)])
+def grarg(): return cptr() if FL["idx"] else C(["d", "e", "s", "d", "s", "&t", "&u"])
+def pstmt(done=()):
+    has = {v: any(" *%s = " % v in q for q in done) for v in ("cp", "cg", "cn")}
+    decl = {"cp": lambda: "int *cp = gi(%s, %s);" % (gparg(), carg()), "cg": lambda: "%s *cg = gr(%s, %s);" % (ST, grarg(), carg()),
+            "cn": lambda: "%s *cn = gn(%s, %s);" % (INNER, grarg(), carg())}
+    left = [v for v in (("cp", "cg", "cn", "cn") if INNER else ("cp", "cg")) if not has[v]]
+    if left and (not any(has.values()) or R() < 0.25): return decl[C(left)]()
+    uses = []
+    if has["cp"]: uses += ["*cp = %s;" % iv(), "*cp = %s;" % K(), "%s = *cp;" % il(), "cp[0] += 1;", "%s = *cp + 1;" % il()]
+    if has["cg"]:
+        uses += ["cg->%s = %s;" % (C(INTS), iv()), "%s = cg->%s;" % (il(), C(INTS)), "*cg = %s;" % rd(), "%s = *cg;" % rw(), "cg->%s = %s;" % (C(AI), K())]
+        if PTRS: uses += ["cg->%s = %s;" % (C(PTRS), C(["ip", "jp", pm()])), "cg->%s[0] = %s;" % (C(PTRS), K()), "%s = cg->%s[0];" % (il(), C(PTRS)), "%s = cg->%s;" % (pm(), C(PTRS))]
+    if has["cn"]:
+        uses += ["cn->q = %s;" % C(["ip", "jp", pm()]), "cn->q[0] = %s;" % K(), "%s = cn->q[0];" % il(), "cn->w = %s;" % iv(), "%s = cn->q;" % pm(), "%s = cn->w;" % il(),
+                 "%sin.q = %s;" % (C(["d->", "s->", "e->"]), C(["ip", "jp"]))]
+    if PTRS and (has["cg"] or has["cn"]): uses.append("%s = %s;" % (pm(), C(["ip", "jp"])))      # a pointer member re-pointed through the caller's own record
+    return C(uses)
 BODY = [""]
 def terms():
     ts = []
-    recs = ["d[0]", "d[1]", "d[i]", "d[j]", "s[0]", "s[j]", "e[0]", "e[i]"] + (["t", "u"] if FL["lt"] else [])
+    recs = ["d[0]", "d[1]", "d[i]", "d[j]", "s[0]", "s[j]", "e[0]", "e[i]"] + ([v for v in "tu" if v in FL.get("loc", "tu")] if FL["lt"] else [])
     random.shuffle(recs)
     for r in recs[:5]:
         for f in INTS:
@@ -252,7 +289,7 @@ def terms():
     ts += ["*ip", "*jp", "o0", "o1", "o2"][:3 + int(R() * 3)]
     if FL["q"]: ts += ["*q0", "*q1"]
     if FL["ptr"]:
-        for p in PTRS: ts += ["d->%s[0]" % p, "s->%s[0]" % p] + (["t.%s[0]" % p] if FL["lt"] else [])
+        for p in PTRS: ts += ["d->%s[0]" % p, "s->%s[0]" % p] + (["t.%s[0]" % p] if FL["lt"] and "t" in FL.get("loc", "tu") else [])
         p = C(PTRS)
         ts += ["(d->%s == s->%s)" % (p, p), "(d->%s == e->%s)" % (p, p), "(s->%s == e->%s)" % (p, p), "(d->%s == ip)" % p]
     if R() < 0.3: ts.append("d[(s[0].x) & 3].x")
@@ -270,9 +307,16 @@ def terms():
         if "cz(d, cc++)" in BODY[0]: ts += ["0", "d[0].x"]
         if "cq(e, d" in BODY[0]: ts += ["3", "d[0].x"]
         if "ca(ci++)" in BODY[0] or "ci = 3)" in BODY[0] or "? ci++ : 0" in BODY[0] or "{ ci++; }" in BODY[0]: ts += ["cv", "d[ci & 3].x", "d[(i + 1) & 3].x", "d[i & 3].x"]
+    if FL["pret"]:
+        ts += ["d[0].x", "d[1].x", "s[1].x", "e[0].x", "*ip", "*jp", "o0", "o1"]
+        if "int *cp = " in BODY[0]: ts += ["*cp", "*cp"]
+        if " *cg = " in BODY[0]:
+            ts += ["cg->%s" % f for f in INTS]
+            for p in PTRS: ts += ["cg->%s[0]" % p, "d->%s[0]" % p, "s->%s[0]" % p, "(cg->%s == d->%s)" % (p, p), "(cg->%s == ip)" % p]
+        if " *cn = " in BODY[0]: ts += ["cn->w", "cn->q[0]", "d->in.q[0]", "s->in.q[0]", "d->in.w", "(cn->q == d->in.q)", "(cn->q == s->in.q)", "(cn->q == ip)"]
     ts = list(dict.fromkeys(ts))
     random.shuffle(ts)
-    keep = [t for t in ts if (FL["call"] and t in ("0", "3", "5", "d[0].x", "e[0].x", "cw.x", "cv", "d[i & 3].x", "d[ci & 3].x", "d[(i + 1) & 3].x")) or t in ("ci", "cj", "ck") or (t in ("*ip", "o2", "ip[1]", "*jp", "jp[1]") and FL["cs"]) or t[:4] in ("i + ", "j + ") or t.startswith("od_") or t.startswith("os_") or t == "d[0].y" or t == "s[1].y"]
+    keep = [t for t in ts if (FL["pret"] and re.match(r"\(?\*?c[gpn]\b", t)) or (FL["call"] and t in ("0", "3", "5", "d[0].x", "e[0].x", "cw.x", "cv", "d[i & 3].x", "d[ci & 3].x", "d[(i + 1) & 3].x")) or t in ("ci", "cj", "ck") or (t in ("*ip", "o2", "ip[1]", "*jp", "jp[1]") and FL["cs"]) or t[:4] in ("i + ", "j + ") or t.startswith("od_") or t.startswith("os_") or t == "d[0].y" or t == "s[1].y"]
     return list(dict.fromkeys(keep + ts))[:20 if keep else 14]
 
 # ------------------------------------------------------------------ the driver prelude (types, state, setup)
@@ -291,6 +335,7 @@ static %(st)s AD[8], AS[8], AE[8], WA[16];
 static int IB[4] __attribute__((aligned(16))), JB[4] __attribute__((aligned(16)));
 static int PBUF[128][4];
 static int gcn;
+static unsigned long long gs;   /* the pointer-returning callees' own generator: set from rs at each setup, so a function's runs repeat */
 static int IPMIX, VIEWMIX;      /* per function: its body reads or writes a pointer through (int **)ip or jp; casts a pointer cell to (int **)& */
 static %(st)s *REC(int n){ return n < 8 ? &AD[n] : n < 16 ? &AS[n-8] : n < 24 ? &AE[n-16] : &WA[n-24]; }
 static int **PSLOT(int n){ %(st)s *r = REC((n / (NPS ? NPS : 1)) %% NREC); int k = NPS ? n %% NPS : 0; (void)r; (void)k;
@@ -301,7 +346,7 @@ static int *ILOC(int n){ %(st)s *r = REC((n / %(ni)d) %% NREC); int k = n %% %(n
     return IB; }
 static void fillall(void){
     int pb = 0;
-    gcn = 0;
+    gcn = 0; gs = rs ^ 0x9E3779B97F4A7C15ULL; if (!gs) gs = 1;
     for (int n = 0; n < NREC; n++){ %(st)s *r = REC(n);
 %(fill)s
     }
@@ -316,7 +361,7 @@ static void fillx(%(st)s *r){
 %(fillx)s
 }
 static void setupx(int L){
-    gcn = 0;
+    gcn = 0; gs = rs ^ 0x9E3779B97F4A7C15ULL; if (!gs) gs = 1;
     d = HM(4 * sizeof *d); s = HM(4 * sizeof *s); e = HM(4 * sizeof *e);
     for (int k = 0; k < 4; k++){ fillx(&d[k]); fillx(&s[k]); fillx(&e[k]); }
     ip = HM(L * sizeof(int)); jp = HM(L * sizeof(int));
@@ -389,23 +434,32 @@ def preamble():
     ix = FL["idx"]
     pre = "    unsigned ci = i, cj = j, ck = i;\n"
     s = ("    %s t = *s;\n    %s u = %s;\n" % (ST, ST, "d[1]" if ix else "*e")) if FL["lt"] else ""
+    if FL["pret"]:       # only the local the body names, set member by member (two whole-record copies of a pointer-member type are refused today)
+        s = "".join("    %s %s;%s\n" % (ST, v, "".join(" %s.%s = %s->%s;" % (v, f, src, f) for f in INTS + PTRS)) for v, src in (("t", "s"), ("u", "e")) if v in FL["loc"])
     s += "    int o0 = d->x, o1 = %s.x, o2 = ip[0];\n" % ("s[j]" if ix else "(*s)")
     s += pre
     for f in INTS: s += "    long od_%s = d->%s, os_%s = s->%s;\n" % (f.replace(".", "_"), f, f.replace(".", "_"), f)
     if FL["q"]: s += "    int *q0 = &%s.%s;\n    int *q1 = &%s.%s;\n" % ("d[i]" if ix else "(*d)", FL["l0"], "s[j]" if ix else "(*s)", FL["l1"])
     return s
 bodies = []
-for n in range(NB + CALLN):
+for n in range(NB + CALLN + PRETN):
+    if n == NB + CALLN: rstate = random.getstate(); random.seed(seed * 104729 + 71)      # the result-pointer bodies draw from their own stream
     FL = {"ptr": bool(PTRS) and R() < PTRUSE, "q": R() < 0.4, "idx": (not PTRS) or R() < IDXP, "l0": C(AI), "l1": C(AI), "cs": R() < CSP, "cl": bool(PTRS) and R() < CLP}
     if FL["cl"]: FL["cs"] = False; FL["ptr"] = False
-    FL["call"] = n >= NB                                           # a body built around a call result (the NB before it are as they were without calls)
+    FL["call"] = NB <= n < NB + CALLN                              # a body built around a call result (the NB before it are as they were without calls)
+    FL["pret"] = n >= NB + CALLN                                   # a body built around a returned pointer
     if FL["call"]: FL["cl"] = FL["cs"] = False; FL["idx"] = True
-    FL["cf"] = FL["cs"] or FL["cl"] or (not FL["call"] and R() < CFP)      # copy-free: no record assignment (trees without the split refuse every function with one)
+    if FL["pret"]: FL["cl"] = FL["cs"] = False                     # indexed or not as the type's other bodies are: an indexed element of a pointer-member type is refused today
+    FL["cf"] = FL["cs"] or FL["cl"] or (not FL["call"] and not FL["pret"] and R() < CFP) or (FL["pret"] and R() < 0.6)      # copy-free: no record assignment (trees without the split refuse every function with one)
     sts = []
     if FL["call"]:
         for _ in range(random.randint(0, 2)): sts.append(gstmt(sts))
         for _ in range(random.randint(1, 2)): sts.append(cstmt(sts))
         if R() < 0.5: sts.append(gstmt(sts))
+    elif FL["pret"]:
+        for _ in range(random.randint(0, 1)): sts.append(gstmt(sts))
+        sts.append(pstmt(sts))
+        for _ in range(random.randint(2, 4)): sts.append(pstmt(sts) if R() < 0.7 else gstmt(sts))
     elif FL["cl"]:
         sts.append("%s = *(int **)%s;" % (C(["d->", "s->", "e->"]) + C(PTRS), C(["ip", "jp"])))
         for _ in range(random.randint(0, 2)): sts.append(gstmt(sts))
@@ -419,9 +473,11 @@ for n in range(NB + CALLN):
     body = "\n    ".join(sts)
     BODY[0] = body
     FL["lt"] = bool(re.search(r"\b[tu]\b", body))
+    if FL["pret"]: FL["loc"] = [v for v in "tu" if re.search(r"\b%s\b" % v, body)]
     bodies.append((n, dict(FL), body, terms()))
     # (terms() uses FL, so it must run inside this iteration: done above)
 
+if PRETN: random.setstate(rstate)
 # stage 1: which pairs of terms are equal after the body, in class D (random fills; i, j, 0..3)
 h = prelude()
 for n, fl, body, ts in bodies:
@@ -451,6 +507,7 @@ for l in subprocess.run([W + "/h1"], capture_output=True, text=True, stdin=subpr
 funcs = []        # (name, text, pin or None, kind, cs)
 dvar = []         # the same functions with the order of a call-result store changed (expand modes 1 and 2), run by the driver only
 callf = set()     # names of the functions of the bodies built around a call result
+pretf = set()     # and of those built around a returned pointer
 def pins(fl):
     p = C(PTRS)
     return C(["d->%s != s->%s" % (p, p), "d->%s != ip" % p, "s->%s != e->%s" % (p, p), "d->%s != e->%s" % (p, p), "d->%s != jp" % p])
@@ -466,6 +523,9 @@ for n, fl, body, ts in bodies:
     mixed = [(a, b) for a, b, c in pairs if 0 < c < tot]
     bad = [(a, b) for a, b, c in pairs if c == 0]
     random.shuffle(good); random.shuffle(mixed); random.shuffle(bad)
+    if fl["pret"]:       # claims that read through the result first
+        thru = lambda pr: not any(re.match(r"\(?\*?c[gpn]\b", ts[k]) for k in pr)
+        good.sort(key=thru); mixed.sort(key=thru)
     picks = [("T", p) for p in good[:2]] + [("F", p) for p in (mixed[:2] or bad[:1])]
     for X, B in (("ci", "i"), ("cj", "j"), ("ck", "i")):
         gs = set(good) | {(y, x) for x, y in good}
@@ -497,6 +557,7 @@ for n, fl, body, ts in bodies:
         if "\x01" in body:       # the orders C leaves open: the driver runs the call first, and the destination's address first, under the same name's truth
             dvar += [(nm + "_m%d" % m, mkf(nm + "_m%d" % m, m), pin, kind, fl["cs"]) for m in (1, 2)]
         if fl["call"]: callf.add(nm)
+        if fl["pret"]: pretf.add(nm)
 src = HDR + PROTOS + "".join(f[1] for f in funcs)
 cf = W + "/f.c"; open(cf, "w").write(src)
 d = prelude() + "".join(f[1] for f in funcs + dvar)
@@ -517,7 +578,7 @@ if r.returncode:
 truth = {}; san = []
 skip = " "
 bs = lambda nm: re.sub(r"_m\d$", "", nm)       # a reordered variant's truth belongs to the function it varies
-for attempt in range(40):
+for attempt in range(len(funcs) + len(dvar) + 1):      # one more run per function the sanitizer stops in
     p = subprocess.run([W + "/d"], capture_output=True, text=True, stdin=subprocess.DEVNULL, env=dict(os.environ, SKIP=skip, ASAN_OPTIONS="detect_leaks=0"))
     last = None
     for l in p.stdout.split("\n"):
@@ -534,6 +595,9 @@ for attempt in range(40):
     else: san.append(bs(last[0]))
     skip += last[0] + " "
     if attempt == 0 or last[1] == 3 and not os.path.exists(W + "/san3.txt"): open(W + ("/san3.txt" if last[1] == 3 else "/san0.txt"), "w").write(p.stderr[:1500])
+notruth = [f[0] for f in funcs if f[0] not in truth and f[0] not in san]
+if notruth:
+    print("seed %d: the driver gave no truth for %d functions (%s ...): no verdict" % (seed, len(notruth), " ".join(notruth[:6]))); sys.exit(2)
 # tree runs
 env = dict(os.environ, PATH=HOME + "/tools/z3/usr/bin:" + os.environ["PATH"], CEREAL_PROVE_MEMO="")     # no failure memo: every goal is decided
 def parse(out):
@@ -557,10 +621,11 @@ for t in [BIN]:
     out = subprocess.run([t, "check", "--target=x86_64-linux-gnu", "--prove", cf], capture_output=True, text=True, stdin=subprocess.DEVNULL, env=env).stdout
     open(W + "/out_bin.txt", "w").write(out)
     res, banner = parse(out)
-    cnt = {"R": 0, "N": 0, "P": 0}; fp = []; exc = {"P": 0, "m": 0}; trueP = 0; ptrbanner = 0; ncall = 0
+    cnt = {"R": 0, "N": 0, "P": 0}; fp = []; exc = {"P": 0, "m": 0}; trueP = 0; ptrbanner = 0; ncall = 0; npret = 0
     for nme in NAMES:
         v = res.get(nme, "R"); cnt[v] += 1
         ncall += v == "P" and nme in callf
+        npret += v == "P" and nme in pretf
         if v != "P" or nme in san: continue
         tv = truth.get(nme, 0)
         has6 = "objects and arrays held by pointer fields" in banner.get(nme, "")
@@ -572,6 +637,6 @@ for t in [BIN]:
             if tv & 2: exc["P"] += 1
             if tv & 16: exc["m"] += 1
     nfalse += len(fp)
-    print("seed %d bin funcs %d refused %d notproved %d proved %d (true %d, pointer-banner %d, excused P %d Mmixed %d, call-result bodies: %d funcs, %d proved) FALSE PROOFS: %s" % (
-        seed, len(NAMES), cnt["R"], cnt["N"], cnt["P"], trueP, ptrbanner, exc["P"], exc["m"], len(callf), ncall, fp), flush=True)
+    print("seed %d bin funcs %d refused %d notproved %d proved %d (true %d, pointer-banner %d, excused P %d Mmixed %d, call-result bodies: %d funcs, %d proved, result-pointer bodies: %d funcs, %d proved) FALSE PROOFS: %s" % (
+        seed, len(NAMES), cnt["R"], cnt["N"], cnt["P"], trueP, ptrbanner, exc["P"], exc["m"], len(callf), ncall, len(pretf), npret, fp), flush=True)
 sys.exit(1 if nfalse else 0)
