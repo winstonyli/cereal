@@ -1,0 +1,16 @@
+win: unsupported: a pointer read after the function may have re-pointed it
+winrev: unsupported: a pointer read after the function may have re-pointed it
+two: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  cell_member.c:40:1  proved                 ensures
+two: 1 proved, 0 not proved, 0 unsupported
+unrel: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  cell_member.c:54:8  proved                 bounds write getu()@51:23
+  cell_member.c:50:1  proved                 ensures
+unrel: 2 proved, 0 not proved, 0 unsupported
+sib: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  cell_member.c:67:11  proved                 bounds write k->e
+  cell_member.c:65:1  proved                 ensures
+sib: 2 proved, 0 not proved, 0 unsupported
+sibv: unsupported: a pointer read after the function may have re-pointed it
+anon: unsupported: a pointer read after the function may have re-pointed it
+exit 1

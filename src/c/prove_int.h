@@ -28,8 +28,8 @@ typedef struct Val {
 
 /* A state slot, by kind: an integer local or parameter (SK_INT, sym; param: a parameter), an integer register of the lowering (SK_REG:
  * sym is the register number), or the offset of a pointer local (SK_PTR) or pointer register (SK_PREG) that holds allocation al (an
- * integer slot has al -1), or a pointer cell (SK_CELL): the pointers at byte offset off of each element of allocation al, which the
- * function stores to.  A cell's term is only present or absent (stale, 0): a store makes it stale and a stale cell refuses to load
+ * integer slot has al -1), or a pointer cell (SK_CELL): the pointers at byte offset off of each element of allocation al, or, when a
+ * free object may hold them, at offset off of every object of record sym (al -1; cell_key), which the function stores to.  A cell's term is only present or absent (stale, 0): a store makes it stale and a stale cell refuses to load
  * (docs/PROVE_POINTEE_C1_PLAN.md, W), except a fresh store, which leaves it present; or an attribute of path allocation al (SK_LEN; off 0: its length, else its slot or base in one class, obj_slot), which
  * a fresh store re-makes (docs/PROVE_READBACK_PLAN.md). */
 enum { SK_INT, SK_REG, SK_PTR, SK_PREG, SK_CELL, SK_LEN };
@@ -147,7 +147,7 @@ PsT mem_put(Ctx *x, PsT m, Addr a, PsT v);
 void class_build(Ctx *x);
 int farr_sort(Ctx *x, size_t i);
 int farr_rep(Ctx *x, size_t i);
-int cell_owner(Ctx *x, int al);
+TypeId cell_key(Ctx *x, int *al, uint32_t *off);
 bool field_chain(Ctx *x, uint32_t fld, uint32_t *deref, uint32_t *off, const char **why);
 const char *qual_why(Ctx *x, TypeId ty, bool field);
 bool is_const0(Ctx *x, PsT t);

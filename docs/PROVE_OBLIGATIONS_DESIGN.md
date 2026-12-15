@@ -275,8 +275,12 @@ the generator `tests/fuzz_alias.py`. What the model still assumes is banner entr
   `SIZE_MAX`, so the banner gains no sentence.
 - **A5 One alignment check.** `aaddr` refuses "an integer not aligned to its width" when the leaf offset, the stride or the
   pointee type's alignment (`Alloc.align`) is not a multiple of the width (`slot_align.c`).
-- **A6 Pointer cells stay keyed by record and offset** (`cell_owner`): struct objects of one record share their cells when
-  one of them is free, and a read of a cell a store may have re-pointed refuses the function.
+- **A6 Pointer cells are keyed by record and offset** (`cell_key`, 2026-12-15). A cell is a flag, so it cannot take a
+  symbolic base: objects that may be one share it. Typed objects overlap only when one is the other or its inline member, so
+  the key is the innermost record on the access's way down to the member that is some object's own record, and the offset
+  there, whenever a free object holds that record (a free `struct R` may be the member `r` of a parameter's `struct Q`, and
+  the reverse); otherwise the home allocation and its offset. A read of a cell a store may have re-pointed refuses the
+  function (`tests/prove/cell_member.c`). Not covered: a `T **` element that is a record's member (`PARKED.md`).
 - **A7 A call discharges the callee's entry [0].** A call is refused ("aliased pointer arguments") when two of its pointer
   arguments include a free root, whatever their widths (`prove_call.c`). Two fixed roots pass under the caller's own
   entry [0].

@@ -618,7 +618,8 @@ int fresh_store(Ctx *x, uint32_t st)
 {
     uint32_t tg, vn, d, off;
     const char *why;
-    uint32_t ho = 0;
+    uint32_t ho;
+    TypeId hk;
     int h, hh, P;
     size_t i;
     if (nd(x->L, st)->op != TO_STORE)
@@ -637,11 +638,14 @@ int fresh_store(Ctx *x, uint32_t st)
     if (h < 0 || !x->al.data[h].rec || (P = path_at(x, h, off)) < 0)
         return -1;
     hh = h;
-    home(x, &hh, &ho);
+    ho = off;
+    hk = cell_key(x, &hh, &ho);
     for (i = 0; i < x->al.len; i++) {
-        int a = (int)i;
-        home(x, &a, &ho);
-        if (x->al.data[i].parent == P || (a != hh && cell_owner(x, a) == cell_owner(x, hh) && path_at(x, (int)i, off) >= 0))      /* (e) another struct object that shares the holder's cells (it may be the holder) has a path there: the new object is not the only one */
+        int a = x->al.data[i].parent;
+        uint32_t ao = x->al.data[i].poff;
+        if (a == P)
+            return -1;
+        if (hk && (int)i != P && a >= 0 && !x->al.data[i].win && cell_key(x, &a, &ao) == hk && ao == ho)      /* (e) another path shares the holder's cell (its holder may be this one): the new object is not the only one */
             return -1;
     }
     for (i = 0; i < x->lb.len; i++)
@@ -666,6 +670,7 @@ static void scan_cells(Ctx *x)
         const char *why;
         int al, a;
         Slot sl;
+        TypeId rec;
         if (e->nodes.data[i].op != TO_STORE)
             continue;
         tg = e->kids.data[e->nodes.data[i].kid0];
@@ -690,7 +695,7 @@ static void scan_cells(Ctx *x)
         if (cell_find(x, al, off) >= 0)
             continue;
         memset(&sl, 0, sizeof sl);
-        sl.sym = SYM_NONE; sl.w = 64; sl.kind = SK_CELL; sl.al = cell_owner(x, al); sl.off = off;
+        sl.w = 64; sl.kind = SK_CELL; sl.sym = (rec = cell_key(x, &al, &off)) ? rec : SYM_NONE; sl.al = al; sl.off = off;
         vec_push(&x->sl, sl);
     }
     for (i = 0; i < e->nodes.len; i++) {
