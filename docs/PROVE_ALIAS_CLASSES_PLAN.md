@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 ---
 
 # `--prove`: objects that may alias share one memory
@@ -215,3 +215,14 @@ Rows go to `PARKED.md` in the commit that makes each true; this list only names 
   a pin blessed before its rule, a file count the commit order breaks).
 - Round 4 (one adversarial reader, read-only): round 3's fixes landed; 2 more of the same kind (T2 is red
   until the classes commit and each commit blesses with its own binary; the probe scripts were not located).
+
+## Outcome (2026-12-15)
+
+Landed as 56c8035..38b251d on `main` (T1 walks and printer; T2 classes, call rule, banner; T3 fuzzer oracle; T4 lint,
+section 14 of `PROVE_OBLIGATIONS_DESIGN.md`, PARKED). Corpus (3777, 1360, 1152, 375, 4213, 6161), 91 verdict lines against
+c6a4758, as the candidate predicted (`PROVE_CORPUS.md`); hand probes 72 to 10 false proofs, random sets 246 to 0; memo on
+equals memo off (run `2026-12-15-alias-memo-probes`). Whole-branch review: one critical finding, fixed in cf24612 (a fresh
+store kept the old object's slot and base; `tests/prove/slot_fresh.c`), one parked (PARKED "A free struct that is a member
+of another record"). Gate on the final tree: suite 2773 passed, sanitizer 2770 passed with 0 findings, callgrind 3.802 G
+(run `2026-12-15-alias-final-gate`; its verify stage printed `KeyError: 'g'` for gcc.dg under load and gave 2 / 1 / 0 when
+rerun alone). Leftovers are the PARKED rows that cite this plan.
