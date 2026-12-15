@@ -5,7 +5,8 @@
 #        store, e.g.  for s in $(seq 1 8); do python3 -P tests/fuzz_alias.py ./cereal 40 $s /tmp/alias-w; done   (z3 on PATH or in
 #        ~/tools/z3/usr/bin; gcc with ASan and UBSan).  Exit 1 when the seed finds a false proof, 0 otherwise.
 #        What to read: the second line is `seed N bin funcs F refused R notproved U proved P (...) FALSE PROOFS: [..]`; the list names each
-#        false proof as V<body>_<n>[classes] (D distinct, P parameter overlap, M pointer-member aliasing, X exactly-sized arrays).  WORKDIR/
+#        false proof as V<body>_<n>[classes] (D distinct, P parameter overlap, M pointer-member aliasing of one integer width, m pointer-member
+#        aliasing seen through another view, X exactly-sized arrays).  WORKDIR/
 #        s<seed> keeps f.c (the functions), d.c (the driver) and out_<bin>.txt (the prover's report) for a minimised reproduction.
 #        A FALSE PROOF is defined below: a function the prover proves in full that the gcc driver shows returning something other than 1.
 # Call-result bodies (docs/PROVE_STRUCT_COPY_PLAN.md, C1; env ALIAS_NC, default NB/2, more bodies after the NB): a record-returning callee's
@@ -21,11 +22,21 @@
 #   D  distinct: d, s, e, ip, jp are distinct arrays, every pointer member has its own buffer (elements of one array still alias via i, j)
 #   P  parameter overlap: d, s, e are the same array at equal or different offsets, ip and jp point into records or at each other
 #      (the banner always states "pointer parameters are distinct allocations", so a violation here is excused)
-#   M  pointer-member aliasing: two pointer members equal, a member pointing at another record's int member, at ip, at the record itself
-#      (the banner states it only when it prints "the objects and arrays held by pointer fields ..."; a tree that does not print it
-#      is not excused for class M)
-# A FALSE PROOF is a function the tree proves fully (every goal proved) and that returns != 1 in class D, or in class M when that tree
-# printed no pointer-field assumption for the function.  Class P and printed-M violations of proved functions are counted as "excused".
+#   M  pointer-member aliasing that makes two integer accesses of the SAME width reach the same aligned bytes ("M-same"): two pointer members
+#      equal, a pointer member at an int member of a record, at ip or jp, at the first int member of a record (the pointee is an int, so
+#      is every access)
+#   m  pointer-member aliasing seen only through another view ("M-mixed"): a pointer member at its own record (a store through it can
+#      overwrite a pointer cell), at a pointer cell of a record, at a member of another width (long y), and, in a function whose body
+#      stores or loads a pointer through (int **)ip or jp, at ip or jp (the same bytes read as an int and as a pointer); a function whose
+#      body casts a pointer cell to (int **)& has its M-same scenarios run as class m.  A scenario that cannot be classified statically is
+#      class m.  The sanitizer aborting in class m counts as a class m violation (not as a driver failure).
+#   X  exactly-sized arrays
+#      the prover still assumes (the banner prints "objects and arrays held by pointer fields") that a call does not re-point a pointer
+#      field, that a pointer field is changed only by a store through its own struct type, and that one memory is not accessed as integers
+#      of two widths: so class m is excused when the banner prints it.  Same-width aliasing is modelled and is never excused.
+# A FALSE PROOF is a function the tree proves fully (every goal proved) and that returns != 1 in class D, M (M-same) or X, or in class m when
+# that tree printed no pointer-field assumption for the function.  Class P and printed-m violations of proved functions are counted as
+# "excused".
 # `requires` pins (d->p != s->p ...) filter the driver's calls exactly.
 import random, subprocess, sys, re, os
 import tempfile
@@ -280,6 +291,7 @@ static %(st)s AD[8], AS[8], AE[8], WA[16];
 static int IB[4] __attribute__((aligned(16))), JB[4] __attribute__((aligned(16)));
 static int PBUF[128][4];
 static int gcn;
+static int IPMIX, VIEWMIX;      /* per function: its body reads or writes a pointer through (int **)ip or jp; casts a pointer cell to (int **)& */
 static %(st)s *REC(int n){ return n < 8 ? &AD[n] : n < 16 ? &AS[n-8] : n < 24 ? &AE[n-16] : &WA[n-24]; }
 static int **PSLOT(int n){ %(st)s *r = REC((n / (NPS ? NPS : 1)) %% NREC); int k = NPS ? n %% NPS : 0; (void)r; (void)k;
 %(pslot)s
@@ -324,11 +336,16 @@ static void setup(int cls){
         default: ip = &d[rnd() %% 4].%(i0)s; jp = &s[rnd() %% 4].%(i0)s; break;
         }
     }
-    if (cls == 2 && NPS){
+    if ((cls == 2 || cls == 4) && NPS){
         int ne = 1 + rnd() %% 3;
         for (int q = 0; q < ne; q++){
             int kind = rnd() %% 8, a = rnd() %% 4, b = rnd() %% 4, pa = rnd() %% NPS, pb2 = rnd() %% NPS;
             int *rec_i = 0; (void)rec_i;
+            if (cls == 4) switch (kind %% %(nmix)d){
+%(mix)s
+            }
+            else {
+            if (kind == 5 && IPMIX) kind = 1;                /* a pointer at ip read both as an int and as a pointer is class m */
             switch (kind){
             case 0: *PSLOT(a * NPS + pa) = *PSLOT((8 + b) * NPS + pb2); break;                    /* d[a].p = s[b].p */
             case 1: *PSLOT(a * NPS + pa) = *PSLOT(b * NPS + pb2); break;                          /* d[a].p = d[b].p */
@@ -338,6 +355,7 @@ static void setup(int cls){
             case 5: *PSLOT(((rnd() %% 3) * 8 + a) * NPS + pa) = rnd() %% 2 ? ip : jp; break;       /* a pointer member at ip or jp */
             case 6: *PSLOT(a * NPS + pa) = &AD[b].%(i0)s; break;                                  /* at an int member of the same array */
             default: *PSLOT(((rnd() %% 3) * 8 + a) * NPS + pa) = &AD[a].%(i0)s; break;            /* at its own record's first int member */
+            }
             }
         }
     }
@@ -354,7 +372,12 @@ def prelude():
     for f in INTS: fill += "        r->%s = rnd() %% 4;\n" % f
     for p in PTRS: fill += "        r->%s = PBUF[pb++ %% 128];\n" % p
     fx = "".join("    r->%s = rnd() %% 4;\n" % f for f in INTS) + "".join("    r->%s = HM(sizeof(int)); *r->%s = rnd() %% 4;\n" % (q, q) for q in PTRS)
-    return PRE % dict(np=NP, st=ST, pslot=ps, iloc=ints, ni=len(AI), fill=fill, i0=INTS[0], fillx=fx.replace("%", "%%") if False else fx) + callees()
+    mc = ["*PSLOT(a * NPS + pa) = (int *)&AD[b]; break;                                   /* a pointer member at its own record, so at a pointer cell */",
+          "*PSLOT(((rnd() % 3) * 8 + a) * NPS + pa) = (int *)PSLOT(b * NPS + pb2); break;       /* at a pointer cell of a record */",
+          "*PSLOT(((rnd() % 3) * 8 + a) * NPS + pa) = IPMIX ? (rnd() % 2 ? ip : jp) : (int *)&AD[a]; break;     /* at ip or jp, read as an int and stored as a pointer */"]
+    if NONINT: mc.append("*PSLOT(a * NPS + pa) = (int *)&AD[b].%s; break;                                /* at a member of another width */" % NONINT[0])
+    mix = "".join("            case %d: %s\n" % (k, c) for k, c in enumerate(mc))
+    return PRE % dict(nmix=len(mc), mix=mix, np=NP, st=ST, pslot=ps, iloc=ints, ni=len(AI), fill=fill, i0=INTS[0], fillx=fx.replace("%", "%%") if False else fx) + callees()
 
 # ------------------------------------------------------------------ functions
 SIG = "(%s *d, %s *s, %s *e, int *ip, int *jp, unsigned i, unsigned j)" % (ST, ST, ST)
@@ -480,11 +503,12 @@ d = prelude() + "".join(f[1] for f in funcs + dvar)
 d += "int main(int argc, char **argv){\n    const char *skip = getenv(\"SKIP\");\n"
 for name, text, pin, kind, nop in funcs + dvar:
     d += "    if (!skip || !strstr(skip, \" %s \")) { int mask;\n" % name
-    d += "      for (int cls = 0; cls < 4; cls++){ if (cls == 1 && %d) continue; mask = 0; printf(\"RUN %s %%d\\n\", cls); fflush(stdout); rs = 88172645463325252ULL + %d + cls; int fills = cls == 0 ? 40 : 24;\n" % (int(nop), name, int(name[1:].split("_")[0]) * 31 + int(name.split("_")[1]))
+    d += "      IPMIX = %d; VIEWMIX = %d;\n" % (int("(int **)i" in text or "(int **)j" in text), int("(int **)&" in text))
+    d += "      for (int cls = 0; cls < 5; cls++){ if (cls == 1 && %d) continue; if (cls == 4 && !NPS) continue; mask = 0; printf(\"RUN %s %%d\\n\", cls); fflush(stdout); rs = 88172645463325252ULL + %d + cls; int fills = cls == 0 ? 40 : 24;\n" % (int(nop), name, int(name[1:].split("_")[0]) * 31 + int(name.split("_")[1]))
     d += "        for (int m = 0; m < fills && !mask; m++) for (unsigned i = 0; i < 4; i++) for (unsigned j = 0; j < 4; j++){ if (cls == 3) setupx(%d); else setup(cls);\n" % (2 if nop else 1)
     if pin: d += "          if (!(%s)) { if (cls == 3) hfree(); continue; }\n" % pin
     d += "          int rr = %s%s; if (cls == 3) hfree(); if (rr != 1) { mask = 1; break; } }\n" % (name, ARGS)
-    d += "        printf(\"RES %s %%d %%d\\n\", cls, mask); fflush(stdout); } }\n" % name
+    d += "        printf(\"RES %s %%d %%d\\n\", cls == 2 && VIEWMIX ? 4 : cls, mask); fflush(stdout); } }\n" % name
 d += "    return 0; }\n"
 open(W + "/d.c", "w").write(d)
 r = subprocess.run(["gcc", "-w", "-O0", "-g", "-fsanitize=address,undefined", "-fno-sanitize-recover=all", "-o", W + "/d", W + "/d.c"], capture_output=True, text=True)
@@ -506,6 +530,7 @@ for attempt in range(40):
     if p.returncode == 0: break
     if last is None: print("driver died without a function", p.stderr[:500]); break
     if last[1] == 3: truth[bs(last[0])] = truth.get(bs(last[0]), 0) | 8       # an abort with exactly-sized arrays: a legal call is undefined behaviour
+    elif last[1] == 4: truth[bs(last[0])] = truth.get(bs(last[0]), 0) | 16   # an abort with pointer members aliased through another view: a violation of class m
     else: san.append(bs(last[0]))
     skip += last[0] + " "
     if attempt == 0 or last[1] == 3 and not os.path.exists(W + "/san3.txt"): open(W + ("/san3.txt" if last[1] == 3 else "/san0.txt"), "w").write(p.stderr[:1500])
@@ -525,14 +550,14 @@ NAMES = [f[0] for f in funcs]
 KIND = {f[0]: f[3] for f in funcs}
 open(W + "/kinds.txt", "w").write("".join("%s %s %d\n" % (k, KIND[k], truth.get(k, -1)) for k in KIND))
 tviol = sum(1 for k, v in truth.items() if KIND[k] == "T" and v & 1)
-print("seed %d type %s bodies %d funcs %d sanitizer-aborts %d (%s) truth: D-viol %d (of which claims derived true in D: %d) P-viol %d M-viol %d X-viol %d" % (
-    seed, TN, NB, len(funcs), len(san), " ".join(san[:6]), sum(1 for v in truth.values() if v & 1), tviol, sum(1 for v in truth.values() if v & 2), sum(1 for v in truth.values() if v & 4), sum(1 for v in truth.values() if v & 8)), flush=True)
+print("seed %d type %s bodies %d funcs %d sanitizer-aborts %d (%s) truth: D-viol %d (of which claims derived true in D: %d) P-viol %d M-viol %d m-viol %d X-viol %d" % (
+    seed, TN, NB, len(funcs), len(san), " ".join(san[:6]), sum(1 for v in truth.values() if v & 1), tviol, sum(1 for v in truth.values() if v & 2), sum(1 for v in truth.values() if v & 4), sum(1 for v in truth.values() if v & 16), sum(1 for v in truth.values() if v & 8)), flush=True)
 nfalse = 0
 for t in [BIN]:
     out = subprocess.run([t, "check", "--target=x86_64-linux-gnu", "--prove", cf], capture_output=True, text=True, stdin=subprocess.DEVNULL, env=env).stdout
     open(W + "/out_bin.txt", "w").write(out)
     res, banner = parse(out)
-    cnt = {"R": 0, "N": 0, "P": 0}; fp = []; exc = {"P": 0, "M": 0}; trueP = 0; ptrbanner = 0; ncall = 0
+    cnt = {"R": 0, "N": 0, "P": 0}; fp = []; exc = {"P": 0, "m": 0}; trueP = 0; ptrbanner = 0; ncall = 0
     for nme in NAMES:
         v = res.get(nme, "R"); cnt[v] += 1
         ncall += v == "P" and nme in callf
@@ -540,13 +565,13 @@ for t in [BIN]:
         tv = truth.get(nme, 0)
         has6 = "objects and arrays held by pointer fields" in banner.get(nme, "")
         ptrbanner += has6
-        bad = tv & 9 or (tv & 4 and not has6)
-        if bad: fp.append("%s[%s%s%s%s]" % (nme, "D" if tv & 1 else "", "P" if tv & 2 else "", "M" if tv & 4 else "", "X" if tv & 8 else ""))
+        bad = tv & 13 or (tv & 16 and not has6)
+        if bad: fp.append("%s[%s%s%s%s%s]" % (nme, "D" if tv & 1 else "", "P" if tv & 2 else "", "M" if tv & 4 else "", "m" if tv & 16 else "", "X" if tv & 8 else ""))
         else:
             trueP += 1
             if tv & 2: exc["P"] += 1
-            if tv & 4: exc["M"] += 1
+            if tv & 16: exc["m"] += 1
     nfalse += len(fp)
-    print("seed %d bin funcs %d refused %d notproved %d proved %d (true %d, pointer-banner %d, excused P %d M %d, call-result bodies: %d funcs, %d proved) FALSE PROOFS: %s" % (
-        seed, len(NAMES), cnt["R"], cnt["N"], cnt["P"], trueP, ptrbanner, exc["P"], exc["M"], len(callf), ncall, fp), flush=True)
+    print("seed %d bin funcs %d refused %d notproved %d proved %d (true %d, pointer-banner %d, excused P %d Mmixed %d, call-result bodies: %d funcs, %d proved) FALSE PROOFS: %s" % (
+        seed, len(NAMES), cnt["R"], cnt["N"], cnt["P"], trueP, ptrbanner, exc["P"], exc["m"], len(callf), ncall, fp), flush=True)
 sys.exit(1 if nfalse else 0)
