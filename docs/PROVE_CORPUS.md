@@ -278,3 +278,17 @@ the re-measure on the built tree (x_t3fix), by the shapes probed on 2026-12-14:
   after T3, 40 after T2); "a pointer put into a local object by its initializer" is 15 (25 after T2).
 Counts of the last two are first refusals of any cause, not only of copies. Scripts and probes:
 `%LOCALAPPDATA%\claude-runs\cereal\2026-12-13-struct-copy-protos`; the counter is `t4/fr.py` in that folder.
+
+## After objects that may alias share one memory (classes plan, built 2026-12-15, `docs/PROVE_ALIAS_CLASSES_PLAN.md`; corpus `~/g2r4/out/x_cls` against `x_s2`)
+
+| Build | translated, reaching, fully proved, proved goals, goals |
+|---|---|
+| Before (c6a4758) | 1360, 1152, 375, 4189, 6116 |
+| After classes, call rule and banner (6075702) | 1360, 1152, 375, 4213, 6161 |
+
+3777 functions in both. 91 verdict lines change: 46 new "unsequenced access" goals (two accesses whose slots the solver must
+now tell apart), 43 count lines, and 2 goals lost in one function, `srcmgr_add_linemap` (under contracts alone `realloc`'s
+result may be the object `f->nlinemap` is read from). No corpus call to a contract callee has two pointer arguments, so the
+call rule (section 14, A7) changes nothing here. Runs: `2026-12-15-alias-classes-corpus-suite`,
+`2026-12-15-alias-banner-corpus-suite`. Against the plan's candidate tree the verdict lines are identical; 9 files differ in
+witness values only (the slot and base variables are now made on first use, which changes the model z3 returns).
