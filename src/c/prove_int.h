@@ -30,7 +30,7 @@ typedef struct Val {
  * sym is the register number), or the offset of a pointer local (SK_PTR) or pointer register (SK_PREG) that holds allocation al (an
  * integer slot has al -1), or a pointer cell (SK_CELL): the pointers at byte offset off of each element of allocation al, which the
  * function stores to.  A cell's term is only present or absent (stale, 0): a store makes it stale and a stale cell refuses to load
- * (docs/PROVE_POINTEE_C1_PLAN.md, W), except a fresh store, which leaves it present; or the length of path allocation al (SK_LEN), which
+ * (docs/PROVE_POINTEE_C1_PLAN.md, W), except a fresh store, which leaves it present; or an attribute of path allocation al (SK_LEN; off 0: its length, else its slot or base in one class, obj_slot), which
  * a fresh store re-makes (docs/PROVE_READBACK_PLAN.md). */
 enum { SK_INT, SK_REG, SK_PTR, SK_PREG, SK_CELL, SK_LEN };
 typedef struct Slot { uint32_t sym; uint8_t w, kind; bool sgn, param; int al; uint32_t off; } Slot;
@@ -140,7 +140,7 @@ Val mkv(int k, PsT t, unsigned w, bool sgn);
 bool int_ty(Ctx *x, TypeId t, unsigned *w, bool *sgn);
 bool ptr_compatible(Ctx *x, int al, TypeId ty, bool *sgn);
 int farr_of(Ctx *x, int al, uint32_t off);
-Addr aaddr(Ctx *x, Val p, uint32_t off);
+Addr aaddr(Ctx *x, const St *s, Val p, uint32_t off);
 PsT class_fit(Ctx *x, int al);
 PsT mem_sel(Ctx *x, PsT m, Addr a);
 PsT mem_put(Ctx *x, PsT m, Addr a, PsT v);
@@ -170,7 +170,8 @@ int bnd(Ctx *x, int al);   /* the allocation whose length bounds an index into a
 int win_find(Ctx *x, int parent, uint32_t poff, TypeId mty, bool arr);
 bool win_opq(Ctx *x, int al);   /* a value-only window: the address of a member the model holds neither as a record nor as an integer */
 int cell_find(Ctx *x, int al, uint32_t off);
-int len_slot(Ctx *x, int al);
+int obj_slot(Ctx *x, int al, uint32_t at);
+void obj_remake(Ctx *x, St *s, int al, PsT len);
 PsT alen(Ctx *x, const struct St *s, int al);
 bool path_under(Ctx *x, int al, int anc);
 bool path_key(Ctx *x, uint32_t fld, int *parent, uint32_t *poff, const char **why);

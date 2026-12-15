@@ -152,8 +152,8 @@ static Val ev_slice(Ctx *x, St *s, uint32_t n)
     k = ps_fresh(&x->ps, PS_BV, 64);
     v[0].t = op2(x, PS_BVADD, lo, k);       /* the element the forall's k names, in each slice */
     v[3].t = op2(x, PS_BVADD, lo2, k);
-    a = mem_sel(x, s->mem[farr_of(x, v[0].al, 0)], aaddr(x, v[0], 0));
-    b = mem_sel(x, s->mem[farr_of(x, v[3].al, 0)], aaddr(x, v[3], 0));
+    a = mem_sel(x, s->mem[farr_of(x, v[0].al, 0)], aaddr(x, s, v[0], 0));
+    b = mem_sel(x, s->mem[farr_of(x, v[3].al, 0)], aaddr(x, s, v[3], 0));
     eq = ps_forall(&x->ps, k, op2(x, PS_IMP, op2(x, PS_BVULT, k, d), op2(x, PS_EQ, a, b)));
     return mkv(V_BOOL, andq(x, bound, eq), 0, false);
 }
@@ -422,7 +422,7 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
         if (nd(x->L, n)->ty && !ptr_compatible(x, p.al, nd(x->L, n)->ty, &sg))
             return unsup(x, "an access of another element type");
         access(x, s, p, nd(x->L, lv)->loc, false);
-        ad = aaddr(x, p, 0);
+        ad = aaddr(x, s, p, 0);
         seq_check(x, s, nd(x->L, lv)->loc, &lo, &hi, 1, logacc(x, s, (int)x->sl.len + f, ad, false));
         return mkv(V_BV, mem_sel(x, seq_pois(x, n, (int)x->sl.len + f, s->mem[f]), ad), a->w, sg);
     } else if (t->op == TO_FIELD) {
@@ -437,7 +437,7 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
         p = field_access(x, s, lv, &f, &foff, false);
         hi = ACCN(x);
         int_ty(x, nd(x->L, lv)->ty, &fw, &fsg);     /* the field's own sign: its array may be the class's, made for another field */
-        ad = aaddr(x, p, foff);
+        ad = aaddr(x, s, p, foff);
         seq_check(x, s, nd(x->L, lv)->loc, &lo, &hi, 1, logacc(x, s, (int)x->sl.len + f, ad, false));
         return mkv(V_BV, mem_sel(x, seq_pois(x, n, (int)x->sl.len + f, s->mem[f]), ad), fw, fsg);
     }
@@ -532,7 +532,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
                 return unsup(x, "a call result stored into a field of an indexed element");
             /* the new object's length is the call result's where the two count in one element size (docs/PROVE_STORED_LEN_PLAN.md, S3), else unknown */
             if (!dead) {
-                s->loc[len_slot(x, pi)] = v.k == V_PTR && x->al.data[v.al].elem_bytes == x->al.data[pi].elem_bytes ? alen(x, s, v.al) : ps_fresh(&x->ps, PS_BV, 64);
+                obj_remake(x, s, pi, v.k == V_PTR && x->al.data[v.al].elem_bytes == x->al.data[pi].elem_bytes ? alen(x, s, v.al) : ps_fresh(&x->ps, PS_BV, 64));
                 s->loc[k] = ps_fresh(&x->ps, PS_BV, 64);
             }
             v = mkv(V_PTR, zero64(x), 64, false);       /* the store's value is the field's allocation, so the refusals for an argument beside a field of it see it */
@@ -543,7 +543,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
             s->loc[k] = 0;
         return v;
     }
-    ad = aaddr(x, p, off);
+    ad = aaddr(x, s, p, off);
     seq_check(x, s, loc, lo, hi, 2, logacc(x, s, k, ad, true));
     if (!dead)
         s->mem[k - (int)x->sl.len] = seq_pois(x, n, k, mem_put(x, s->mem[k - (int)x->sl.len], ad, v.t));

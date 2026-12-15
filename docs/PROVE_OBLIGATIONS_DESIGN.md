@@ -263,7 +263,9 @@ the generator `tests/fuzz_alias.py`. What the model still assumes is banner entr
 - **A2 An address is a slot and a unit offset.** A class array has sort `(Array slot32 (Array idx64 bv_w))` (`PS_ARR2`).
   `aaddr` gives an access its `Addr {slot, idx}`: `idx = base + leaf_offset/w + element * (stride/w)` mod 2^64. `mem_sel` and
   `mem_put` are the only readers and writers of a field array (lint `j_arrayterms` in `tests/run.sh`). A window is its
-  home's address plus an offset, so the two agree by construction.
+  home's address plus an offset, so the two agree by construction. The slot and base of an object a fresh store re-makes
+  are state, beside its length (`obj_slot`, `obj_remake`): the new object lies anywhere, whatever the path learned of the
+  old one (`tests/prove/slot_fresh.c`).
 - **A3 Fixed roots have constant slots; free roots choose.** A fixed root's slot is its allocation number and it has no
   base. A free root gets, on first use, a free slot `as<alloc>_<w>` and a free base `ab<alloc>_<w>`: which object it is, or
   overlaps, is the solver's choice, and no disjointness is stated. Argued, not mechanised: given entry [0] and aligned

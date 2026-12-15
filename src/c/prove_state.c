@@ -160,10 +160,37 @@ int farr_rep(Ctx *x, size_t i)
  * then reach one (slot, index), and two to different bytes of real objects never do (equal widths cannot half-overlap, and a real
  * object's bytes span under 2^64 units), so only different widths over one memory stay out of reach.  Outside a class it is the element
  * index (slot 0), the array being the field's alone. */
-Addr aaddr(Ctx *x, Val p, uint32_t off)
+/* The slot and base of allocation al in the class of width w, as the function is entered: made on first use. */
+static PsT *aroot(Ctx *x, int al, unsigned w)
+{
+    PsT *b = &x->abase[((size_t)al * 4 + wix(w)) * 2];
+    char nm[48];
+    if (b[0])
+        return b;
+    if (AFREE(&x->al.data[al])) {       /* it may be any element of any slot: a part of one fixed object or of a free one (a base below 0 is a place before the other's start), but one object, so one spanning two fixed ones is not modelled (banner entry 0) */
+        snprintf(nm, sizeof nm, "as%d_%u", al, w);
+        b[0] = ps_var(&x->ps, nm, PS_BV, PS_SLOTW);
+        snprintf(nm, sizeof nm, "ab%d_%u", al, w);
+        b[1] = ps_var(&x->ps, nm, PS_BV, 64);
+    } else                              /* a parameter, local object or string literal: its own slot and no base, so no two share an element and nothing is assumed of them */
+        b[0] = ps_bvc(&x->ps, PS_SLOTW, (uint64_t)al);
+    return b;
+}
+
+/* A fresh store puts a new object behind path allocation al: its length is len, and where it lies is unknown again (the old object's slot
+ * and base, and whatever the path learned of them, are not the new one's). */
+void obj_remake(Ctx *x, St *s, int al, PsT len)
+{
+    size_t i;
+    for (i = 0; i < x->sl.len; i++)
+        if (x->sl.data[i].kind == SK_LEN && x->sl.data[i].al == al)
+            s->loc[i] = x->sl.data[i].off ? ps_fresh(&x->ps, PS_BV, x->sl.data[i].w) : len;
+}
+
+Addr aaddr(Ctx *x, const St *s, Val p, uint32_t off)
 {
     const FArr *f;
-    int al = p.al, h;
+    int al = p.al, h, at;
     uint32_t o = off, wb;
     uint64_t k;
     PsT *b, t;
@@ -180,17 +207,8 @@ Addr aaddr(Ctx *x, Val p, uint32_t off)
     k = x->al.data[h].elem_bytes;       /* the bytes one step of p's index spans */
     if (o % wb || k % wb || x->al.data[al].align % wb)      /* natural alignment gives none: a field packed by pragma or attribute, an array of packed records, a pointee type aligned below the width (the object may start mid-unit of another allocation's) */
         unsup(x, "an integer not aligned to its width");
-    b = &x->abase[((size_t)al * 4 + wix(f->w)) * 2];        /* the object's slot and base in this class, made on first use */
-    if (!b[0]) {
-        char nm[48];
-        if (AFREE(&x->al.data[al])) {       /* it may be any element of any slot: a part of one fixed object or of a free one (a base below 0 is a place before the other's start), but one object, so one spanning two fixed ones is not modelled (banner entry 0) */
-            snprintf(nm, sizeof nm, "as%d_%u", al, f->w);
-            b[0] = ps_var(&x->ps, nm, PS_BV, PS_SLOTW);
-            snprintf(nm, sizeof nm, "ab%d_%u", al, f->w);
-            b[1] = ps_var(&x->ps, nm, PS_BV, 64);
-        } else                              /* a parameter, local object or string literal: its own slot and no base, so no two share an element and nothing is assumed of them */
-            b[0] = ps_bvc(&x->ps, PS_SLOTW, (uint64_t)al);
-    }
+    at = obj_slot(x, al, 1 + 2 * wix(f->w));
+    b = at >= 0 ? &s->loc[at] : aroot(x, al, f->w);         /* the object's slot and base in this class: the state's when a fresh store may re-make it */
     a.slot = b[0];
     t = p.t;
     if (k / wb != 1)
@@ -422,12 +440,13 @@ int cell_find(Ctx *x, int al, uint32_t off)
     return -1;
 }
 
-/* The length slot of path allocation al (one a fresh store re-makes); -1 when it has none. */
-int len_slot(Ctx *x, int al)
+/* The slot of attribute at of path allocation al, an object a fresh store re-makes: its length (0), or its slot (1 + 2 * wix) and base (2 + 2 * wix)
+ * in the class of one width; -1 when it has none. */
+int obj_slot(Ctx *x, int al, uint32_t at)
 {
     size_t i;
     for (i = 0; i < x->sl.len; i++)
-        if (x->sl.data[i].kind == SK_LEN && x->sl.data[i].al == al)
+        if (x->sl.data[i].kind == SK_LEN && x->sl.data[i].al == al && x->sl.data[i].off == at)
             return (int)i;
     return -1;
 }
@@ -446,7 +465,7 @@ PsT alen(Ctx *x, const St *s, int al)
 {
     int i;
     al = bnd(x, al);
-    i = len_slot(x, al);
+    i = obj_slot(x, al, 0);
     return i >= 0 ? s->loc[i] : x->al.data[al].len0;
 }
 
@@ -607,7 +626,7 @@ void st_entries(Ctx *x)
     for (i = 0; i < x->sl.len; i++) {
         const Slot *sl = &x->sl.data[i];
         if (sl->kind == SK_LEN)         /* the entry length; not marked stored: a region starts with it unless a fresh store may have run (stale_cells) */
-            x->cell[i].entry = x->al.data[sl->al].len0;
+            x->cell[i].entry = sl->off ? aroot(x, sl->al, 8u << (sl->off - 1) / 2)[(sl->off - 1) % 2] : x->al.data[sl->al].len0;
         if (!sl->param)
             continue;
         snprintf(nm, sizeof nm, "p%zu_%.14s", i, sym_name(x, sl->sym));

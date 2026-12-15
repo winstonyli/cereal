@@ -1,0 +1,20 @@
+fresh_loc_f: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  slot_fresh.c:12:12  proved                 bounds write p->nx
+  slot_fresh.c:13:6  proved                 bounds write a
+  slot_fresh.c:14:16  proved                 bounds read p->nx
+  slot_fresh.c:11:1  not proved (sat)       ensures
+      with $len(a) = 2305843009213693952, $len(p) = 18446744073709551615, $len(p->nx) = 8, $len(mkn()@15:16) = 2
+  slot_fresh.c:16:6  proved                 bounds write a
+  slot_fresh.c:17:12  proved                 bounds write p->nx
+  slot_fresh.c:18:10  proved                 bounds read a
+fresh_loc_f: 6 proved, 1 not proved, 0 unsupported
+fresh_loc_t: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  slot_fresh.c:25:12  proved                 bounds write p->nx
+  slot_fresh.c:26:6  proved                 bounds write a
+  slot_fresh.c:27:16  proved                 bounds read p->nx
+  slot_fresh.c:24:1  proved                 ensures
+  slot_fresh.c:29:6  proved                 bounds write a
+  slot_fresh.c:30:12  proved                 bounds write p->nx
+  slot_fresh.c:31:16  proved                 bounds read p->nx
+fresh_loc_t: 7 proved, 0 not proved, 0 unsupported
+exit 1

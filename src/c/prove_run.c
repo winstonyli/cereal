@@ -465,7 +465,7 @@ static void stale_cells(Ctx *x, St *s, uint32_t head)
     for (n = 0; n < e->nodes.len; n++) {
         int k;
         if (in[n] && (k = fresh_store(x, n)) >= 0) {
-            s->loc[len_slot(x, k)] = ps_fresh(&x->ps, PS_BV, 64);
+            obj_remake(x, s, k, ps_fresh(&x->ps, PS_BV, 64));
             continue;
         }
         if (in[n] && e->nodes.data[n].op == TO_STORE && (k = store_cell(x, e->kids.data[e->nodes.data[n].kid0])) >= 0 && (size_t)k < x->sl.len && x->sl.data[k].kind == SK_CELL)

@@ -696,11 +696,17 @@ static void scan_cells(Ctx *x)
     for (i = 0; i < e->nodes.len; i++) {
         int P = fresh_store(x, (uint32_t)i);
         Slot sl;
-        if (P < 0 || len_slot(x, P) >= 0)
+        uint32_t at;
+        if (P < 0 || obj_slot(x, P, 0) >= 0)
             continue;
         memset(&sl, 0, sizeof sl);
         sl.sym = SYM_NONE; sl.w = 64; sl.kind = SK_LEN; sl.al = P;
         vec_push(&x->sl, sl);
+        for (at = 1; at <= 8; at++)         /* and, per class, its slot and base (aaddr reads the pair as neighbours) */
+            if (x->cmask >> (at - 1) / 2 & 1) {
+                sl.off = at; sl.w = at % 2 ? PS_SLOTW : 64;
+                vec_push(&x->sl, sl);
+            }
     }
 }
 
