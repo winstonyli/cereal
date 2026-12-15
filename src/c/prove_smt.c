@@ -100,23 +100,34 @@ PsT ps_store(Ps *ps, PsT arr, PsT idx, PsT val) { return mk(ps, PS_STORE, PS_ARR
 PsT ps_forall(Ps *ps, PsT var, PsT body) { return mk(ps, PS_FORALL, PS_BOOL, 0, var, body, 0, 0); }
 PsT ps_ite(Ps *ps, PsT c, PsT a, PsT b) { return mk(ps, PS_ITE, ps_at(ps, a)->sort, ps_at(ps, a)->w, c, a, b, 0); }
 
-PsT ps_subst(Ps *ps, PsT t, PsT var, PsT repl)
+/* t with var replaced; memo maps a node to its replacement, so a shared node is rebuilt once */
+static PsT subst(Ps *ps, PsSet *memo, PsT t, PsT var, PsT repl)
 {
     PsNode n = *ps_at(ps, t);               /* a copy: building nodes may move the arena */
-    PsT a, b, c;
+    PsT a, b, c, r;
     uint64_t vk = ps_at(ps, var)->k;
     if (n.op == PS_VAR) return n.k == vk ? repl : t;
     if (!n.a) return t;                     /* a constant */
+    if ((r = *ps_set_at(memo, t))) return r;
     if (n.op == PS_FORALL) {
-        if (ps_at(ps, n.a)->k == vk) return t;      /* shadowed; repl must not mention the bound variable */
-        b = ps_subst(ps, n.b, var, repl);
-        return b == n.b ? t : ps_forall(ps, n.a, b);
+        if (ps_at(ps, n.a)->k == vk) r = t;                 /* shadowed; repl must not mention the bound variable */
+        else { b = subst(ps, memo, n.b, var, repl); r = b == n.b ? t : ps_forall(ps, n.a, b); }
+    } else {
+        a = subst(ps, memo, n.a, var, repl);
+        b = n.b ? subst(ps, memo, n.b, var, repl) : 0;
+        c = n.c ? subst(ps, memo, n.c, var, repl) : 0;
+        r = a == n.a && b == n.b && c == n.c ? t : mk(ps, n.op, n.sort, n.w, a, b, c, n.k);
     }
-    a = ps_subst(ps, n.a, var, repl);
-    b = n.b ? ps_subst(ps, n.b, var, repl) : 0;
-    c = n.c ? ps_subst(ps, n.c, var, repl) : 0;
-    if (a == n.a && b == n.b && c == n.c) return t;
-    return mk(ps, n.op, n.sort, n.w, a, b, c, n.k);
+    *ps_set_at(memo, t) = r;
+    return r;
+}
+
+PsT ps_subst(Ps *ps, PsT t, PsT var, PsT repl)
+{
+    PsSet memo = {0};
+    PsT r = subst(ps, &memo, t, var, repl);
+    ps_set_free(&memo);
+    return r;
 }
 
 /* ---- value ranges ---- */
@@ -439,41 +450,37 @@ static bool fetch_model(PsSolver *s, const Ps *ps)
     return ok;
 }
 
-/* Declares, in text, the free variables of t that the pipe has not seen.  A variable a quantifier binds is not free. */
-static void declare(PsSolver *s, const Ps *ps, PsT t, StrBuf *sb)
+typedef struct DeclCx { PsSolver *s; StrBuf *sb; } DeclCx;
+
+/* Declares, in text, the free variables of a node that the pipe has not seen.  A variable a quantifier binds is not free. */
+static bool declare_fn(void *u, const PsNode *n, PsT t)
 {
-    const PsNode *n = ps_at(ps, t);
-    if (n->op == PS_VAR) {
-        while (s->declared.len < ps->v.len) vec_push(&s->declared, 0);
-        if (!s->declared.data[n->k]) {
-            s->declared.data[n->k] = 1;
-            char fb[24];
-            sb_printf(sb, "(declare-const %s ", ps_name(ps, n->k, fb));
-            ps_put_sort(sb, n->sort, n->w);
-            sb_puts(sb, ")\n");
-        }
-        return;
+    DeclCx *c = u;
+    PsSolver *s = c->s;
+    (void)t;
+    if (n->op != PS_VAR) return true;
+    while (s->declared.len < s->ps->v.len) vec_push(&s->declared, 0);
+    if (!s->declared.data[n->k]) {
+        char fb[24];
+        s->declared.data[n->k] = 1;
+        sb_printf(c->sb, "(declare-const %s ", ps_name(s->ps, n->k, fb));
+        ps_put_sort(c->sb, n->sort, n->w);
+        sb_puts(c->sb, ")\n");
     }
-    if (n->op == PS_FORALL) { declare(s, ps, n->b, sb); return; }
-    if (n->a) declare(s, ps, n->a, sb);
-    if (n->b) declare(s, ps, n->b, sb);
-    if (n->c) declare(s, ps, n->c, sb);
+    return true;
 }
 
 /* A bound variable is declared by the pass above too (it is a PS_VAR in the body); undeclare it by never emitting a
  * declaration that a quantifier shadows: the declaration is harmless, so the caller marks quantified names up front. */
-static void mark_bound(PsSolver *s, const Ps *ps, PsT t)
+static bool mark_bound_fn(void *u, const PsNode *n, PsT t)
 {
-    const PsNode *n = ps_at(ps, t);
+    PsSolver *s = u;
+    (void)t;
     if (n->op == PS_FORALL) {
-        while (s->declared.len < ps->v.len) vec_push(&s->declared, 0);
-        s->declared.data[ps_at(ps, n->a)->k] = 1;       /* never declared as a constant */
-        mark_bound(s, ps, n->b);
-        return;
+        while (s->declared.len < s->ps->v.len) vec_push(&s->declared, 0);
+        s->declared.data[ps_at(s->ps, n->a)->k] = 1;    /* never declared as a constant */
     }
-    if (n->a) mark_bound(s, ps, n->a);
-    if (n->b) mark_bound(s, ps, n->b);
-    if (n->c) mark_bound(s, ps, n->c);
+    return true;
 }
 
 /* ---- the instantiation tier ----
@@ -541,17 +548,14 @@ static int valid_inst(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, 
     return r;
 }
 
-/* Does t need more than quantifier-free arrays of bit-vectors: a quantifier, or an Int term? */
-static bool beyond_abv(const Ps *ps, PsT t)
-{
-    const PsNode *n = ps_at(ps, t);
-    if (n->op == PS_FORALL || n->sort == PS_INT) return true;
-    return (n->a && beyond_abv(ps, n->a)) || (n->b && beyond_abv(ps, n->b)) || (n->c && beyond_abv(ps, n->c));
-}
+/* Does a node need more than quantifier-free arrays of bit-vectors: a quantifier, or an Int term? */
+static bool is_beyond_abv(const Ps *ps, const PsNode *n, int arg) { (void)ps; (void)arg; return n->op == PS_FORALL || n->sort == PS_INT; }
 
 static int valid_q(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, unsigned long rlimit)
 {
     StrBuf q = {0}, key = {0};
+    PsSet seen = {0};
+    DeclCx dc = { s, &q };
     bool full, pure_int;
     const char *a;
     size_t i;
@@ -563,16 +567,21 @@ static int valid_q(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, uns
     free(s->model);
     s->model = NULL;
     if (s->hung) return PS_TIMEOUT;
-    full = beyond_abv(ps, goal);
-    for (i = 0; i < n && !full; i++) full = beyond_abv(ps, hyps[i]);
+    full = ps_any(ps, &seen, goal, is_beyond_abv, 0);
+    for (i = 0; i < n && !full; i++) full = ps_any(ps, &seen, hyps[i], is_beyond_abv, 0);
+    ps_set_free(&seen);
     sb_puts(&q, full ? "(reset)\n(set-option :produce-models true)\n(set-logic ALL)\n"
                      : "(reset)\n(set-option :produce-models true)\n(set-logic QF_ABV)\n");
     s->ps = ps;
     s->declared.len = 0;
-    for (i = 0; i < n; i++) mark_bound(s, ps, hyps[i]);
-    mark_bound(s, ps, goal);
-    for (i = 0; i < n; i++) declare(s, ps, hyps[i], &q);
-    declare(s, ps, goal, &q);
+    seen = (PsSet){0};
+    for (i = 0; i < n; i++) ps_walk(ps, &seen, hyps[i], mark_bound_fn, s);
+    ps_walk(ps, &seen, goal, mark_bound_fn, s);
+    ps_set_free(&seen);
+    seen = (PsSet){0};
+    for (i = 0; i < n; i++) ps_walk(ps, &seen, hyps[i], declare_fn, &dc);
+    ps_walk(ps, &seen, goal, declare_fn, &dc);
+    ps_set_free(&seen);
     sb_printf(&q, "(set-option :rlimit %lu)\n", rlimit);
     for (i = 0; i < n; i++) {
         sb_puts(&q, "(assert ");
@@ -781,21 +790,22 @@ int ps_valid_int(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, unsig
     return valid_int(s, ps, hyps, n, goal, rlimit);
 }
 
-/* Does t multiply two things neither of which is a constant?  Those are the goals bit-vectors cannot answer (S8). */
-static bool var_mul(const Ps *ps, PsT t)
+/* Does a node multiply two things neither of which is a constant?  Those are the goals bit-vectors cannot answer (S8). */
+static bool is_var_mul(const Ps *ps, const PsNode *n, int arg)
 {
-    const PsNode *n = ps_at(ps, t);
-    if ((n->op == PS_BVMUL && ps_at(ps, n->a)->op != PS_BVC && ps_at(ps, n->b)->op != PS_BVC) ||
-        (n->op == PS_IMUL && ps_at(ps, n->a)->op != PS_INTC && ps_at(ps, n->b)->op != PS_INTC)) return true;
-    return (n->a && var_mul(ps, n->a)) || (n->b && var_mul(ps, n->b)) || (n->c && var_mul(ps, n->c));
+    (void)arg;
+    return (n->op == PS_BVMUL && ps_at(ps, n->a)->op != PS_BVC && ps_at(ps, n->b)->op != PS_BVC) ||
+           (n->op == PS_IMUL && ps_at(ps, n->a)->op != PS_INTC && ps_at(ps, n->b)->op != PS_INTC);
 }
 
 int ps_prove(PsSolver *s, Ps *ps, const PsT *hyps, size_t n, PsT goal, unsigned long rlimit)
 {
-    bool mul = var_mul(ps, goal);
+    PsSet seen = {0};
+    bool mul = ps_any(ps, &seen, goal, is_var_mul, 0);
     size_t i;
     int r;
-    for (i = 0; i < n && !mul; i++) mul = var_mul(ps, hyps[i]);
+    for (i = 0; i < n && !mul; i++) mul = ps_any(ps, &seen, hyps[i], is_var_mul, 0);
+    ps_set_free(&seen);
     s->hung = false;
     /* Over a multiply the bit-vector query spends its whole budget to no answer, so the Int tier goes first. */
     if (mul && valid_int(s, ps, hyps, n, goal, rlimit) == PS_VALID) return PS_VALID;

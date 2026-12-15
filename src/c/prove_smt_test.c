@@ -492,6 +492,23 @@ int prove_selftest(void)
         expect(&failures, "r*r < 2^64 from r < 2^32", ps_valid_int(s, &ps, (PsT[]){ult(&ps, r, ps_bvc(&ps, 64, UINT64_C(1) << 32))}, 1,
                ps_op(&ps, PS_ILT, ps_op(&ps, PS_IMUL, ru, ru), two64), 10000000), PS_VALID);
     }
+
+    /* a write chain through one array shares: each store's value reads the array it writes into, so 40 links are 2^40 nodes as
+     * a tree.  The walks and the printer take the DAG: the text is linear, no walk lags, and the solver proves the chain's value. */
+    {
+        PsT m0 = ps_var(&ps, "M0", PS_ARR, 8), m = m0, g;
+        int link;
+        for (link = 0; link < 40; link++)
+            m = ps_store(&ps, m, i, ps_op(&ps, PS_BVADD, ps_op(&ps, PS_SEL, m, i), ps_bvc(&ps, 8, 1)));
+        ps_print(&ps, m, &sb);
+        if (sb.len > 20000) { fprintf(stderr, "prove selftest: a 40-link chain prints %zu bytes\n", sb.len); failures++; }
+        sb_free(&sb);
+        expect(&failures, "no quantifier in the chain", ps_has(&ps, m, PS_FORALL), 0);
+        g = ps_op(&ps, PS_EQ, ps_op(&ps, PS_SEL, m, i), ps_op(&ps, PS_BVADD, ps_op(&ps, PS_SEL, m0, i), ps_bvc(&ps, 8, 40)));
+        expect(&failures, "40 increments of one cell", ps_valid(s, &ps, NULL, 0, g, 0), PS_VALID);
+        g = ps_op(&ps, PS_EQ, ps_op(&ps, PS_SEL, m, i), ps_op(&ps, PS_BVADD, ps_op(&ps, PS_SEL, m0, i), ps_bvc(&ps, 8, 41)));
+        expect(&failures, "not 41", ps_valid(s, &ps, NULL, 0, g, 0), PS_INVALID);
+    }
     ps_close(s);
     ps_free(&ps);
     return failures != 0;
