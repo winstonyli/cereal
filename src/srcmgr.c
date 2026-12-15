@@ -366,14 +366,15 @@ void srcmgr_mark_system(SrcFile *f, uint32_t line, bool sys)
 void srcmgr_add_linemap(SrcFile *f, uint32_t from, int32_t delta,
                         const char *name)
 {
-    LineMapEnt *v = realloc(f->linemap, (f->nlinemap + 1) * sizeof *v);
+    uint32_t n = f->nlinemap;       /* read once: to --prove, v may be any object, the one holding f->nlinemap included */
+    LineMapEnt *v = realloc(f->linemap, (n + 1) * sizeof *v);
     if (!v)
         return;
     f->linemap = v;
-    v[f->nlinemap].from = from;
-    v[f->nlinemap].delta = delta;
-    v[f->nlinemap].name = name;
-    f->nlinemap++;
+    v[n].from = from;
+    v[n].delta = delta;
+    v[n].name = name;
+    f->nlinemap = n + 1;
 }
 
 uint32_t srcmgr_presumed(const SrcFile *f, uint32_t phys, const char **name)
