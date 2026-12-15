@@ -1,4 +1,4 @@
-/* a getter returning a pointer field: banner entry 7 does not say the result is distinct from the objects held by pointer fields */
+/* a getter returning a pointer field: the banner (then entry 7) did not say the result is distinct from the objects held by pointer fields */
 struct C { int nn; int *nodes; };
 int *getbuf2(struct C *c);
 int via_getter(struct C *c)

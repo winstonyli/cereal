@@ -191,4 +191,3 @@ static void put(PsPr *p, PsT t, bool def)
     if (n->c) { sb_putc(sb, ' '); put(p, n->c, false); }
     sb_putc(sb, ')');
 }
-
