@@ -94,3 +94,62 @@ int anon(struct QA *q, int *p2)         /* the member lies in an unnamed struct:
     if (a == b) return 1;
     return 0;
 }
+/* The last level of a cell is its pointer type: an object of pointer elements (a `T **`'s pointee) may be any `T *` member, so with a
+ * free one on either side the two share a cell (pp, ppfree), qualifiers aside (ppq).  Two parameters stay apart while no free object
+ * holds a `T *` (ppfix), and so does a pointer of another type (ppty). */
+#pragma cereal ensures $len(return) >= 1
+int **getpp(void);
+int pp(int **pp, int *p2)
+{
+#pragma cereal requires $len(p2) >= 1 && $len(pp) >= 1
+#pragma cereal ensures return == 1
+    struct R *f = get();
+    int *a = f->ptr;
+    *pp = p2;
+    int *b = f->ptr;
+    if (a == b) return 1;
+    return 0;
+}
+int ppfree(struct R *r, int *p2)
+{
+#pragma cereal requires $len(p2) >= 1
+#pragma cereal ensures return == 1
+    int **g = getpp();
+    int *a = r->ptr;
+    *g = p2;
+    int *b = r->ptr;
+    if (a == b) return 1;
+    return 0;
+}
+int ppq(const int **pp, const int *p2)
+{
+#pragma cereal requires $len(p2) >= 1 && $len(pp) >= 1
+#pragma cereal ensures return == 1
+    struct R *f = get();
+    int *a = f->ptr;
+    *pp = p2;
+    int *b = f->ptr;
+    if (a == b) return 1;
+    return 0;
+}
+int ppfix(int **pp, struct R *r, int *p2)
+{
+#pragma cereal requires $len(p2) >= 1 && $len(pp) >= 1
+#pragma cereal ensures return == 1
+    int *a = r->ptr;
+    *pp = p2;
+    int *b = r->ptr;
+    if (a == b) return 1;
+    return 0;
+}
+int ppty(long **pp, long *p2)
+{
+#pragma cereal requires $len(p2) >= 1 && $len(pp) >= 1
+#pragma cereal ensures return == 1
+    struct R *f = get();
+    int *a = f->ptr;
+    *pp = p2;
+    int *b = f->ptr;
+    if (a == b) return 1;
+    return 0;
+}

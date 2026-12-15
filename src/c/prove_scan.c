@@ -193,6 +193,7 @@ static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t pof
     if (is_ptr(x->c, pt)) {                     /* pointers (a `T **`'s pointee, or an inline array of them): no integer array; an element is loaded as its load site's path */
         bool ok;
         a.elem_bytes = (uint32_t)type_size(&x->c->tt, pt, &ok);
+        a.mty = TYPE_UNQUAL(type_canon(&x->c->tt, pt));
         vec_push(&x->al, a);
         return;
     }

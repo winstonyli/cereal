@@ -407,10 +407,38 @@ int win_find(Ctx *x, int parent, uint32_t poff, TypeId mty, bool arr)
     return -1;
 }
 
-/* The innermost record on the way from record rec down to the member at byte offset *off that is some object's own record (a
+/* Are pointer types a and b one, qualifiers aside at every depth? */
+static bool ptr_same(Ctx *x, TypeId a, TypeId b)
+{
+    TypeTable *tt = &x->c->tt;
+    for (;;) {
+        a = TYPE_UNQUAL(type_canon(tt, a));
+        b = TYPE_UNQUAL(type_canon(tt, b));
+        if (a == b)
+            return true;
+        if (!is_ptr(x->c, a) || !is_ptr(x->c, b))
+            return false;
+        a = pointee(x->c, a);
+        b = pointee(x->c, b);
+    }
+}
+
+/* The level of a pointer of type ty: the element type (Alloc.mty) of the first object of pointer elements of that type (a `T **`'s
+ * pointee or an array of pointers; a window's bytes are its home's), 0 when there is none. */
+static TypeId ptr_level(Ctx *x, TypeId ty)
+{
+    size_t j;
+    for (j = 0; j < x->al.len; j++)
+        if (!x->al.data[j].win && !x->al.data[j].rec && x->al.data[j].mty && ptr_same(x, x->al.data[j].mty, ty))
+            return x->al.data[j].mty;
+    return 0;
+}
+
+/* The innermost level on the way from record rec down to the pointer member at byte offset *off that is some object's own type (a
  * parameter's, a local's, a result's or a path's: only such an object can lie at that level of another), with *off made the offset
- * there; 0 when none is.  An array member counts by its element; an unnamed struct is walked through like any member (it is no object's
- * record, so it never names a cell). */
+ * there; 0 when none is.  The last level is the pointer itself, the type of an object of pointer elements (ptr_level; offset 0), the
+ * ones above it are records.  An array member counts by its element; an unnamed struct is walked through like any member (it is no
+ * object's record, so it never names a cell). */
 static TypeId cell_rec(Ctx *x, TypeId rec, uint32_t *off)
 {
     TypeTable *tt = &x->c->tt;
@@ -427,6 +455,10 @@ static TypeId cell_rec(Ctx *x, TypeId rec, uint32_t *off)
             continue;
         while (tkind(x->c, ty) == TY_ARRAY)
             ty = type_canon(tt, type_base(tt, ty));
+        if (is_ptr(x->c, ty) && (in = ptr_level(x, ty)) != 0) {
+            *off = 0;
+            return in;
+        }
         if (!type_is_record(tt, ty) || !(esz = type_size(tt, ty, &ok)))
             continue;
         o = (uint32_t)((*off - lo) % esz);
@@ -441,8 +473,8 @@ static TypeId cell_rec(Ctx *x, TypeId rec, uint32_t *off)
     return 0;
 }
 
-/* Does an object of record outer hold one of record rec (itself, or an inline member at any depth)?  seen: the records already found
- * not to (each is walked once, however often it is a member). */
+/* Does an object of record outer hold one of level rec (a record: itself or an inline member at any depth; a pointer type: a member
+ * of it)?  seen: the records already found not to (each is walked once, however often it is a member). */
 static bool rec_holds(Ctx *x, TypeId outer, TypeId rec, U32Vec *seen)
 {
     TypeTable *tt = &x->c->tt;
@@ -459,6 +491,8 @@ static bool rec_holds(Ctx *x, TypeId outer, TypeId rec, U32Vec *seen)
         TypeId ty = type_canon(tt, tt->fields.data[r->fields + i].ty);
         while (tkind(x->c, ty) == TY_ARRAY)
             ty = type_canon(tt, type_base(tt, ty));
+        if (is_ptr(x->c, ty) && ptr_same(x, ty, rec))
+            return true;
         if (type_is_record(tt, ty) && rec_holds(x, type_record(tt, ty)->ty, rec, seen))
             return true;
     }
@@ -467,10 +501,10 @@ static bool rec_holds(Ctx *x, TypeId outer, TypeId rec, U32Vec *seen)
 
 /* The key of the pointer cell at byte offset *off of allocation *al, home first.  A pointer cell is a flag (present or stale), not an
  * array, so it cannot take a symbolic base: objects that may be one share a cell.  Typed objects overlap only when one is the other or
- * its inline member, so two accesses of one pointer member's bytes pass through the record of the inner object at one offset: the bytes are
- * named by the innermost record on the access's way down that is some object's own (cell_rec) and the offset there.  When a free object
- * (a result or a path: it may be any other, or lie in or around it) holds that record, the key is the record (returned, with *al -1
- * and *off the offset in it), whatever object or window the access came through; else 0 and the home allocation's own offset. */
+ * its inline member, so two accesses of one pointer's bytes pass through the innermost level that is some object's own type (cell_rec;
+ * an object of pointer elements is its own level, ptr_level) at one offset.  When a free object (a result or a path: it may be any
+ * other, or lie in or around it) holds that level, the key is its type (returned, with *al -1 and *off the offset in it), whatever
+ * object or window the access came through; else 0 and the home allocation's own offset. */
 TypeId cell_key(Ctx *x, int *al, uint32_t *off)
 {
     U32Vec seen = {0};
@@ -478,17 +512,23 @@ TypeId cell_key(Ctx *x, int *al, uint32_t *off)
     TypeId rec;
     size_t j;
     home(x, al, off);
-    if (*al < 0 || !x->al.data[*al].rec)
+    if (*al < 0 || (!x->al.data[*al].rec && !x->al.data[*al].mty))
         return 0;
-    ro = *off;
-    rec = cell_rec(x, x->al.data[*al].rec, &ro);
-    for (j = 0; j < x->al.len; j++) {
+    ro = 0;
+    if (x->al.data[*al].rec) {
+        ro = *off;
+        rec = cell_rec(x, x->al.data[*al].rec, &ro);
+    } else
+        rec = ptr_level(x, x->al.data[*al].mty);
+    for (j = 0; rec && j < x->al.len; j++) {
         const Alloc *c = &x->al.data[j];
-        if (c->rec && !c->win && AFREE(c) && rec_holds(x, c->rec, rec, &seen))
+        if (c->win || !AFREE(c))
+            continue;
+        if (c->rec ? rec_holds(x, c->rec, rec, &seen) : c->mty && ptr_same(x, c->mty, rec))
             break;
     }
     vec_free(&seen);
-    if (j == x->al.len)
+    if (!rec || j == x->al.len)
         return 0;
     *al = -1;
     *off = ro;

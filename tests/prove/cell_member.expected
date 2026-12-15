@@ -13,4 +13,17 @@ sib: assuming pointer parameters are distinct allocations, struct-pointer parame
 sib: 2 proved, 0 not proved, 0 unsupported
 sibv: unsupported: a pointer read after the function may have re-pointed it
 anon: unsupported: a pointer read after the function may have re-pointed it
+pp: unsupported: a pointer read after the function may have re-pointed it
+ppfree: unsupported: a pointer read after the function may have re-pointed it
+ppq: unsupported: a pointer read after the function may have re-pointed it
+ppfix: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  cell_member.c:140:5  proved                 bounds write pp
+  cell_member.c:138:1  proved                 ensures
+ppfix: 2 proved, 0 not proved, 0 unsupported
+ppty: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  cell_member.c:150:17  proved                 valid pointer for get()@149:22
+  cell_member.c:151:5  proved                 bounds write pp
+  cell_member.c:152:17  proved                 valid pointer for get()@149:22
+  cell_member.c:148:1  proved                 ensures
+ppty: 4 proved, 0 not proved, 0 unsupported
 exit 1

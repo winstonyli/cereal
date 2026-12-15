@@ -280,7 +280,12 @@ the generator `tests/fuzz_alias.py`. What the model still assumes is banner entr
   the key is the innermost record on the access's way down to the member that is some object's own record, and the offset
   there, whenever a free object holds that record (a free `struct R` may be the member `r` of a parameter's `struct Q`, and
   the reverse); otherwise the home allocation and its offset. A read of a cell a store may have re-pointed refuses the
-  function (`tests/prove/cell_member.c`). Not covered: a `T **` element that is a record's member (`PARKED.md`).
+  function (`tests/prove/cell_member.c`). The last level is the pointer itself: an object of pointer elements (a `T **`'s
+  pointee, an array of pointers) is an object of type `T *`, so when one exists a `T *` member's cell is keyed by that
+  pointer type (qualifiers aside at every depth) at offset 0, and shared when a free object holds a `T *` (the functions
+  `pp*` of the test). `void *` is a type like any other here (`PARKED.md`). Cost on the corpus: 4 functions that store
+  through a call's result array of `T *` (`body_array`, `index_visible`) or a `T **` out-parameter (`include_name`,
+  `plan_workers`) and read a `T *` member or element of a free object after (run `2026-12-15-leafcell-spike2`).
 - **A7 A call discharges the callee's entry [0].** A call is refused ("aliased pointer arguments") when two of its pointer
   arguments include a free root, whatever their widths (`prove_call.c`). Two fixed roots pass under the caller's own
   entry [0].
