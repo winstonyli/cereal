@@ -85,9 +85,9 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
     uint32_t na = t->nkids, j;
     Val *a, r;
     PsT *keep;
-    uint32_t *lo, *hi, a0 = ACCN(x);
+    uint32_t *lo, *hi, a0 = ACCN(x), ho = 0;
     bool vd, usable, noret, sg = false;
-    int ral;
+    int ral, aj;
     unsigned w = 0;
     size_t i;
     const char *name;
@@ -133,12 +133,19 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
         for (j = 0; j < na; j++) {
             if (a[j].k != V_PTR)
                 continue;
-            for (i = 0; i < j; i++)
-                if (a[i].k == V_PTR && a[i].al == a[j].al)
-                    return unsup(x, "aliased pointer arguments");
             for (i = 0; i < na; i++)
                 if (i != j && a[i].k == V_PTR && path_under(x, a[j].al, a[i].al))
                     return unsup(x, "a pointer argument beside a pointer field of it");
+            aj = a[j].al;
+            home(x, &aj, &ho);
+            for (i = 0; i < j; i++) {       /* the callee's contract was proved under banner entry 0, so the call must show its pointer arguments distinct: two fixed roots (parameters, local objects, string literals) are, by the caller's own entry 0; a free root (a call result, or an object a pointer field or element holds) may be any other object, of any width */
+                int ai = a[i].al;
+                if (a[i].k != V_PTR)
+                    continue;
+                home(x, &ai, &ho);
+                if (a[i].al == a[j].al || (ai >= 0 && AFREE(&x->al.data[ai])) || (aj >= 0 && AFREE(&x->al.data[aj])))
+                    return unsup(x, "aliased pointer arguments");
+            }
             if (!ptr_compatible(x, a[j].al, pointee(x->c, nd(x->L, kid(x->L, n, j))->ty), NULL))
                 return unsup(x, "an argument of another element type");
         }
