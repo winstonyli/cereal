@@ -174,7 +174,7 @@ Val prove_call(Ctx *x, St *s, uint32_t n)
         for (i = 0; i < k->ens.len; i++)
             ens_goals(x, s, t->loc, name, k, k->ens.data[i], a);
     for (i = 0; i < x->fa.len; i++)             /* the callee may store to anything it can reach: every field array is fresh */
-        s->mem[i] = ps_fresh(&x->ps, PS_ARR, x->fa.data[i].w);
+        s->mem[i] = ps_fresh(&x->ps, farr_sort(x, i), x->fa.data[i].w);
     if (vd) {
         r = mkv(V_VOID, 0, 0, false);
     } else if (ral >= 0) {

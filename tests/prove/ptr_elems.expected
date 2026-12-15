@@ -56,7 +56,7 @@ check_then_deref: assuming pointer parameters are distinct allocations, struct-p
 check_then_deref: 0 proved, 1 not proved, 0 unsupported
 kid_chain: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
   ptr_elems.c:49:49  not proved (sat)       valid pointer for a pointer element
-      with $len(q) = 18446744073709551615, $len(a pointer element) = 0
+      with $len(q) = 18446744073709551615, $len(a pointer element) = 0, $len(a pointer element) = 2863311531
   ptr_elems.c:49:58  not proved (sat)       bounds read a pointer element
       with $len(q) = 18446744073709551615, $len(a pointer element) = 18446744073709551615, $len(a pointer element) = 0
 kid_chain: 0 proved, 2 not proved, 0 unsupported
@@ -65,8 +65,9 @@ alias_param: assuming pointer parameters are distinct allocations, struct-pointe
   ptr_elems.c:58:19  not proved (sat)       bounds write a pointer element
       with $len(a) = 18446744073692774399, $len(p) = 18446744073709551615, $len(a pointer element) = 0, $len(a pointer element) = 0
   ptr_elems.c:59:13  proved                 bounds read a
-  ptr_elems.c:59:29  proved                 bounds read a
-alias_param: 3 proved, 1 not proved, 0 unsupported
+  ptr_elems.c:59:29  not proved (sat)       bounds read a
+      with $len(a) = 38, $len(p) = 18446744073709551615, $len(a pointer element) = 0, $len(a pointer element) = 18446744073709551615
+alias_param: 2 proved, 2 not proved, 0 unsupported
 copy_in: unsupported: a call with a pointer result
 copy_struct: unsupported: a field that is not one of the pointer's integer arrays
 copy_then_load: unsupported: a field that is not one of the pointer's integer arrays

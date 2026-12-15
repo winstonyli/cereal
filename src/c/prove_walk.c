@@ -90,6 +90,7 @@ void ps_put_sort(StrBuf *sb, int sort, unsigned w)
     case PS_BOOL: sb_puts(sb, "Bool"); break;
     case PS_INT: sb_puts(sb, "Int"); break;
     case PS_BV: sb_printf(sb, "(_ BitVec %u)", w); break;
+    case PS_ARR2: sb_printf(sb, "(Array (_ BitVec %u) (Array (_ BitVec 64) (_ BitVec %u)))", PS_SLOTW, w); break;
     default: sb_printf(sb, "(Array (_ BitVec 64) (_ BitVec %u))", w); break;
     }
 }

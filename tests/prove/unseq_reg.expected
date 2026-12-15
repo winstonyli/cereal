@@ -172,33 +172,38 @@ clone_direct: assuming pointer parameters are distinct allocations, calls are mo
       with $len(lookup()@250:18) = 0, c = 0
 clone_direct: 0 proved, 1 not proved, 0 unsupported
 r0f: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  unseq_reg.c:267:6  proved                 bounds write one()@265:17
   unseq_reg.c:268:6  proved                 bounds write one()@266:17
-  unseq_reg.c:269:6  proved                 bounds write one()@267:17
-  unseq_reg.c:270:14  proved                 bounds read one()@266:17
-  unseq_reg.c:265:1  proved                 ensures
-r0f: 4 proved, 0 not proved, 0 unsupported
+  unseq_reg.c:269:14  proved                 bounds read one()@265:17
+  unseq_reg.c:264:1  not proved (sat)       ensures
+      with $len(one()@265:17) = 536870912, $len(one()@266:17) = 134217728, x = 0
+r0f: 3 proved, 1 not proved, 0 unsupported
 r1f: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  unseq_reg.c:277:6  proved                 bounds write one()@275:17
   unseq_reg.c:278:6  proved                 bounds write one()@276:17
-  unseq_reg.c:279:6  proved                 bounds write one()@277:17
-  unseq_reg.c:280:14  proved                 bounds read one()@276:17
-  unseq_reg.c:275:1  proved                 ensures
-r1f: 4 proved, 0 not proved, 0 unsupported
+  unseq_reg.c:279:14  proved                 bounds read one()@275:17
+  unseq_reg.c:274:1  not proved (sat)       ensures
+      with $len(one()@275:17) = 536870912, $len(one()@276:17) = 134217728, x = 0
+r1f: 3 proved, 1 not proved, 0 unsupported
 r2f: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  unseq_reg.c:287:6  proved                 bounds write one()@285:17
   unseq_reg.c:288:6  proved                 bounds write one()@286:17
-  unseq_reg.c:289:6  proved                 bounds write one()@287:17
-  unseq_reg.c:290:14  proved                 bounds read one()@286:17
-  unseq_reg.c:285:1  proved                 ensures
-r2f: 4 proved, 0 not proved, 0 unsupported
+  unseq_reg.c:289:14  proved                 bounds read one()@285:17
+  unseq_reg.c:284:1  not proved (sat)       ensures
+      with $len(one()@285:17) = 536870912, $len(one()@286:17) = 134217728, x = 0
+r2f: 3 proved, 1 not proved, 0 unsupported
 r3f: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
-  unseq_reg.c:300:6  proved                 bounds write one()@298:12
-  unseq_reg.c:301:6  proved                 bounds write pick()@299:13
-  unseq_reg.c:302:14  proved                 bounds read one()@298:12
-  unseq_reg.c:295:1  proved                 ensures
-r3f: 4 proved, 0 not proved, 0 unsupported
+  unseq_reg.c:299:6  proved                 bounds write one()@297:12
+  unseq_reg.c:300:6  proved                 bounds write pick()@298:13
+  unseq_reg.c:301:14  proved                 bounds read one()@297:12
+  unseq_reg.c:294:1  not proved (sat)       ensures
+      with $len(one()@297:12) = 1152921504606846976, $len(pick()@298:13) = 8, x = 0, y = 0
+r3f: 3 proved, 1 not proved, 0 unsupported
 r4f: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element, the object a call returns is a new object each time the call runs, distinct from the parameters, from the objects held by pointer fields and from local objects (a proof is false where a callee returns one of them, as an identity function, strchr or an in-place realloc does); proved provided no signed arithmetic overflows
+  unseq_reg.c:309:6  proved                 bounds write pick()@307:18
   unseq_reg.c:310:6  proved                 bounds write pick()@308:18
-  unseq_reg.c:311:6  proved                 bounds write pick()@309:18
-  unseq_reg.c:312:14  proved                 bounds read pick()@308:18
-  unseq_reg.c:307:1  proved                 ensures
-r4f: 4 proved, 0 not proved, 0 unsupported
+  unseq_reg.c:311:14  proved                 bounds read pick()@307:18
+  unseq_reg.c:306:1  not proved (sat)       ensures
+      with $len(pick()@307:18) = 11, $len(pick()@308:18) = 11, x = 0, y = 0
+r4f: 3 proved, 1 not proved, 0 unsupported
 exit 1

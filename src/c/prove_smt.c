@@ -88,7 +88,7 @@ PsT ps_op(Ps *ps, int op, PsT a, PsT b)
     case PS_BVADD: case PS_BVMUL: case PS_BVAND: case PS_BVOR: case PS_BVXOR: case PS_BVSUB: case PS_BVSHL: case PS_BVLSHR: case PS_BVASHR:
     case PS_BVUDIV: case PS_BVSDIV: case PS_BVUREM: case PS_BVSREM: sort = PS_BV; w = ps_at(ps, a)->w; break;
     case PS_IADD: case PS_IMUL: case PS_ISUB: sort = PS_INT; break;
-    case PS_SEL: sort = PS_BV; w = ps_at(ps, a)->w; break;      /* the array's element width */
+    case PS_SEL: sort = ps_at(ps, a)->sort == PS_ARR2 ? PS_ARR : PS_BV; w = ps_at(ps, a)->w; break;      /* the array's element width */
     default: break;
     }
     return mk(ps, op, sort, w, a, b, 0, 0);
@@ -96,7 +96,7 @@ PsT ps_op(Ps *ps, int op, PsT a, PsT b)
 
 PsT ps_resize(Ps *ps, PsT a, unsigned w, bool sign) { return mk(ps, PS_RESIZE, PS_BV, w, a, 0, 0, w | (sign ? PS_SIGNED : 0)); }
 PsT ps_b2i(Ps *ps, PsT a, bool sign) { return mk(ps, PS_B2I, PS_INT, 0, a, 0, 0, sign ? PS_SIGNED : 0); }
-PsT ps_store(Ps *ps, PsT arr, PsT idx, PsT val) { return mk(ps, PS_STORE, PS_ARR, ps_at(ps, arr)->w, arr, idx, val, 0); }
+PsT ps_store(Ps *ps, PsT arr, PsT idx, PsT val) { return mk(ps, PS_STORE, ps_at(ps, arr)->sort, ps_at(ps, arr)->w, arr, idx, val, 0); }
 PsT ps_forall(Ps *ps, PsT var, PsT body) { return mk(ps, PS_FORALL, PS_BOOL, 0, var, body, 0, 0); }
 PsT ps_ite(Ps *ps, PsT c, PsT a, PsT b) { return mk(ps, PS_ITE, ps_at(ps, a)->sort, ps_at(ps, a)->w, c, a, b, 0); }
 

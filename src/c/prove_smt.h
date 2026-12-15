@@ -12,7 +12,8 @@
 
 typedef uint32_t PsT;                   /* a term: an index + 1; 0 is "no term" */
 
-enum { PS_BOOL, PS_BV, PS_INT, PS_ARR };
+enum { PS_BOOL, PS_BV, PS_INT, PS_ARR, PS_ARR2 };      /* PS_ARR2: an array of PS_ARR by a PS_SLOTW-bit slot: the arrays of one class (prove_state.c aaddr) */
+#define PS_SLOTW 32
 
 enum {
     PS_TRUE, PS_FALSE,

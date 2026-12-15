@@ -643,6 +643,11 @@ static void analyse(Ctx *x, FILE *out)
         for (k = 0; k < x->al.len; k++)         /* b1: a struct pointer parameter points to at least one element */
             if (param_rec(x, (int)k))
                 vec_push(&x->base, op2(x, PS_BVULT, ps_bvc(&x->ps, 64, 0), x->al.data[k].len0));
+        for (k = 0; k < x->al.len; k++) {        /* b2: an object fits the address space (class_fit) */
+            PsT h = class_fit(x, (int)k);
+            if (h)
+                vec_push(&x->base, h);
+        }
         for (k = 0; k < x->reqt.len; k++)
             vec_push(&x->base, x->reqt.data[k]);
         if (r > 0)

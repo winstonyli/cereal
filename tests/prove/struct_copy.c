@@ -542,7 +542,7 @@ int pload_loop_refused(struct PF *d, struct PF *s, unsigned n)
     }
     return x == x && 1;
 }
-/* an alias bound before the copy: q is the old cell's allocation, and the copy does not touch it */
+/* an alias bound before the copy: q is the old cell's allocation, which may be d->a itself (d->p == &d->a), so the copy may change *q: not proved */
 int alias_proves(struct PF *d, struct PF *s)
 {
 #pragma cereal requires $len(d->p) >= 1 && $len(s) >= 1
@@ -569,8 +569,26 @@ int paddr_src_refused(struct T *t)
     *t = *t->self;
     return 1;
 }
-/* The destination's address reads t->self, which stays in the clone: the copy writes another object (the banner's distinct objects
- * hold), so the cell is not re-pointed.  An integer read in an address (d[*d->p & 3]) is hoisted, so it too is read once. */
+/* The destination's address reads t->self, which may be t itself (a cyclic struct is legal): the copy's stores may re-point t->self between the
+ * leaf stores and the address would be read again, so the function is refused (paddr_dst_*); bound first (paddr_bound_*), the address is read once
+ * and the twins are decided on the stores alone.  An integer read in an address (d[*d->p & 3]) is hoisted, so it too is read once. */
+int paddr_bound_true(struct T *t, struct T *s)
+{
+#pragma cereal requires $len(t->self) >= 1
+#pragma cereal ensures return == 1
+    struct T *d = t->self;
+    *d = *s;
+    return d->a == s->a && 1;
+}
+int paddr_bound_false(struct T *t, struct T *s)
+{
+#pragma cereal requires $len(t->self) >= 1
+#pragma cereal ensures return == 1
+    struct T *d = t->self;
+    int a0 = d->a;
+    *d = *s;
+    return d->a == a0 && 1;
+}
 int paddr_dst_true(struct T *t, struct T *s)
 {
 #pragma cereal requires $len(t->self) >= 1

@@ -1,4 +1,4 @@
-/* A self-referential field is a distinct object (bit 6): the write through it is not seen as aliasing c. */
+/* A self-referential field may be the struct itself (a cyclic struct is legal): the write through it may be the write to c->nn, so `return == 0` is not proved. */
 struct C { int nn; struct C *self; };
 int self_cycle(struct C *c)
 {

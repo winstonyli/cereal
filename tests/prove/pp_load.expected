@@ -53,8 +53,9 @@ twice: assuming pointer parameters are distinct allocations, the objects and arr
   pp_load.c:37:62  not proved (sat)       bounds write a pointer element
       with $len(pp) = 18446744073709551615, $len(a pointer element) = 18446744073709551615, $len(a pointer element) = 0
   pp_load.c:37:84  proved                 bounds read a pointer element
-  pp_load.c:37:81  proved                 divisor
-twice: 3 proved, 3 not proved, 0 unsupported
+  pp_load.c:37:81  not proved (sat)       divisor
+      with $len(pp) = 18446744073709551615, $len(a pointer element) = 18446744073709551615, $len(a pointer element) = 18446744073709551615
+twice: 2 proved, 4 not proved, 0 unsupported
 twice_copy: assuming pointer parameters are distinct allocations, the objects and arrays held by pointer fields or elements (including a self or cyclic one; an element loaded twice is two objects) are distinct from each other, from the parameters and from local objects (a proof is false where two fields or elements, a field and a parameter, or a field and an array member of a struct alias), and a call does not re-point a field or element; proved provided no signed arithmetic overflows
   pp_load.c:38:52  not proved (sat)       bounds read pp
       with $len(pp) = 0
@@ -64,6 +65,7 @@ twice_copy: assuming pointer parameters are distinct allocations, the objects an
   pp_load.c:38:84  not proved (sat)       bounds write a pointer element
       with $len(pp) = 18446744073709551615, $len(a pointer element) = 18446744073709551615, $len(a pointer element) = 0
   pp_load.c:38:106  proved                 bounds read a pointer element
-  pp_load.c:38:103  proved                 divisor
-twice_copy: 3 proved, 3 not proved, 0 unsupported
+  pp_load.c:38:103  not proved (sat)       divisor
+      with $len(pp) = 18446744073709551615, $len(a pointer element) = 18446744073709551615, $len(a pointer element) = 18446744073709551615
+twice_copy: 2 proved, 4 not proved, 0 unsupported
 exit 1

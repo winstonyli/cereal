@@ -11,13 +11,13 @@ bool seqon(Ctx *x)
 }
 
 /* Logs one access on s's path; its index in the arena, or -1 when logging is off. */
-int logacc(Ctx *x, St *s, int cell, PsT idx, bool w)
+int logacc(Ctx *x, St *s, int cell, Addr ad, bool w)
 {
     Acc a;
     if (!seqon(x))
         return -1;
     a.cell = cell;
-    a.idx = idx;
+    a.ad = ad;
     a.st = s;
     a.nhy = (uint32_t)s->hy.len;
     a.w = w;
@@ -52,7 +52,10 @@ static void owe(Ctx *x, St *s, Owed *o, size_t i, size_t j)
     PsT c;
     if (a->orig == b->orig)
         return;
-    c = and0(x, and0(x, guard(s, x, a), guard(s, x, b)), a->idx && b->idx ? op2(x, PS_EQ, a->idx, b->idx) : 0);
+    PsT e = a->ad.idx && b->ad.idx ? op2(x, PS_EQ, a->ad.idx, b->ad.idx) : 0;
+    if (e && a->ad.slot)
+        e = op2(x, PS_AND, op2(x, PS_EQ, a->ad.slot, b->ad.slot), e);
+    c = and0(x, and0(x, guard(s, x, a), guard(s, x, b)), e);
     if (!c)
         o->top = true;
     else if (!o->top)
@@ -101,7 +104,7 @@ static void seq_kill(Ctx *x, St *s);
 /* Whether a and b are copies of one access logged alike (settled aside). */
 static bool same_acc(const Acc *a, const Acc *b)
 {
-    return a->orig == b->orig && a->cell == b->cell && a->idx == b->idx && a->st == b->st && a->nhy == b->nhy && a->rgn == b->rgn &&
+    return a->orig == b->orig && a->cell == b->cell && a->ad.idx == b->ad.idx && a->ad.slot == b->ad.slot && a->st == b->st && a->nhy == b->nhy && a->rgn == b->rgn &&
            a->blk == b->blk && a->w == b->w;
 }
 
@@ -172,7 +175,7 @@ void seq_replay(Ctx *x, St *s, uint32_t r)
         if (foreign(x, &a)) {
             a.st = s;
             a.nhy = (uint32_t)s->hy.len;
-            a.idx = 0;
+            a.ad = (Addr){0, 0};
             a.rgn = x->cur;
             a.blk = x->curblk;
         }
@@ -191,7 +194,7 @@ void seq_die(Ctx *x, St *s, uint32_t n)
     if (!x->kcell || !x->kcell[n])
         unsup(x, "internal: a noreturn call at node %u that seq_mark did not number", n);
     a.cell = (int)x->kcell[n] - 1;
-    a.idx = 0;
+    a.ad = (Addr){0, 0};
     a.st = s;
     a.nhy = (uint32_t)s->hy.len;
     a.w = a.settled = false;

@@ -351,7 +351,7 @@ PsT seq_pois(Ctx *x, uint32_t n, int c, PsT cur)
         return cur;
     if (!seq_sib(x, n, (size_t)c))
         return cur;
-    return (size_t)c < x->sl.len ? ps_fresh(&x->ps, PS_BV, x->sl.data[c].w) : ps_fresh(&x->ps, PS_ARR, x->fa.data[(size_t)c - x->sl.len].w);
+    return (size_t)c < x->sl.len ? ps_fresh(&x->ps, PS_BV, x->sl.data[c].w) : ps_fresh(&x->ps, farr_sort(x, (size_t)c - x->sl.len), x->fa.data[(size_t)c - x->sl.len].w);
 }
 
 /* Call n's contract sees a fresh array for each field array a sibling may write, and a stale cell for each pointer cell one may

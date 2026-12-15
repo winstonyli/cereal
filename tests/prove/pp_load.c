@@ -33,6 +33,6 @@ int in_spec(char **pp)
     return pp[0][0];
 }
 
-/* the banner's limit (entry 6: an element loaded twice is two objects): both divisors are proved, and both are 0 */
+/* an element loaded twice is one object that may be any int array, so x and y may be one: both divisors are 0 then, and neither is proved */
 int twice(int **pp) { int *x = *pp; int *y = *pp; x[0] = 1; y[0] = 0; return 10 / x[0]; }
 int twice_copy(int **pp) { int **q = pp; int *x = q[0]; int *y = pp[0]; x[0] = 1; y[0] = 0; return 10 / x[0]; }

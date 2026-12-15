@@ -48,8 +48,8 @@ int check_then_deref(struct P *p) { if (p->ptrs[1]) return p->ptrs[1][0]; return
 /* a chain of struct-pointer elements: each load is its own allocation, with its own fields */
 int kid_chain(struct Q *q) { return q->kids[0]->kids[1]->k; }
 
-/* the documented aliasing limit: an element is a new object, distinct from every parameter, so `a[0]` survives the store and the read of a[100] in the
- * dead branch is proved; in C, p->ptrs[0] == a makes that branch live and the proof false (the banner's entry 6) */
+/* an element may be any int array, a parameter's included: p->ptrs[0] == a makes the branch below live (a[0] is 2), so the read of a[100] is not
+ * proved */
 int alias_param(struct P *p, int *a)
 {
 #pragma cereal requires $len(a) >= 1

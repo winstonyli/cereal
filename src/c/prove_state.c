@@ -132,9 +132,103 @@ int farr_of(Ctx *x, int al, uint32_t off)
     home(x, &al, &off);
     for (i = 0; i < x->fa.len; i++)
         if (x->fa.data[i].al == al && x->fa.data[i].off == off)
-            return (int)i;
+            return farr_rep(x, i);
     unsup(x, "a field that is not one of the pointer's integer arrays");
     return -1;
+}
+
+/* The sort of field array i: the arrays of a class (a width shared by all its arrays) are one array of arrays, slot -> unit offset -> integer. */
+int farr_sort(Ctx *x, size_t i)
+{
+    return x->cmask >> wix(x->fa.data[i].w) & 1 ? PS_ARR2 : PS_ARR;
+}
+
+/* The field array whose SMT array holds field array i's contents: the first of its width when that width is a class, else itself. */
+int farr_rep(Ctx *x, size_t i)
+{
+    size_t j = i;
+    if (x->cmask >> wix(x->fa.data[i].w) & 1)
+        for (j = 0; x->fa.data[j].w != x->fa.data[i].w; j++)
+            ;
+    return (int)j;
+}
+
+/* Where the integer at byte offset off of the element pointer p names lives: in a class (a width shared by all its arrays) the slot is
+ * the object's own array (a fixed one's allocation number; a free one's variable) and the index is the integer's address in the object
+ * in units of the width (the leaf's offset, a window's included, plus the element index times the element size, each divided by the width,
+ * which the alignment check makes exact) plus a free object's base, all 64-bit mod 2^64.  Two accesses of one width to the same bytes
+ * then reach one (slot, index), and two to different bytes of real objects never do (equal widths cannot half-overlap, and a real
+ * object's bytes span under 2^64 units), so only different widths over one memory stay out of reach.  Outside a class it is the element
+ * index (slot 0), the array being the field's alone. */
+Addr aaddr(Ctx *x, Val p, uint32_t off)
+{
+    const FArr *f;
+    int al = p.al, h;
+    uint32_t o = off, wb;
+    uint64_t k;
+    PsT *b, t;
+    Addr a = {0, p.t};
+    if (!x->cmask || al < 0)
+        return a;
+    f = &x->fa.data[farr_of(x, al, off)];
+    if (!(x->cmask >> wix(f->w) & 1))
+        return a;
+    home(x, &al, &o);
+    wb = f->w / 8u;
+    for (h = p.al; x->al.data[h].win == WIN_MEM; h = x->al.data[h].parent)      /* a member window carries its parent's element index */
+        ;
+    k = x->al.data[h].elem_bytes;       /* the bytes one step of p's index spans */
+    if (o % wb || k % wb || x->al.data[al].align % wb)      /* natural alignment gives none: a field packed by pragma or attribute, an array of packed records, a pointee type aligned below the width (the object may start mid-unit of another allocation's) */
+        unsup(x, "an integer not aligned to its width");
+    b = &x->abase[((size_t)al * 4 + wix(f->w)) * 2];        /* the object's slot and base in this class, made on first use */
+    if (!b[0]) {
+        char nm[48];
+        if (AFREE(&x->al.data[al])) {       /* it may be any element of any slot: a part of one fixed object or of a free one (a base below 0 is a place before the other's start), but one object, so one spanning two fixed ones is not modelled (banner entry 0) */
+            snprintf(nm, sizeof nm, "as%d_%u", al, f->w);
+            b[0] = ps_var(&x->ps, nm, PS_BV, PS_SLOTW);
+            snprintf(nm, sizeof nm, "ab%d_%u", al, f->w);
+            b[1] = ps_var(&x->ps, nm, PS_BV, 64);
+        } else                              /* a parameter, local object or string literal: its own slot and no base, so no two share an element and nothing is assumed of them */
+            b[0] = ps_bvc(&x->ps, PS_SLOTW, (uint64_t)al);
+    }
+    a.slot = b[0];
+    t = p.t;
+    if (k / wb != 1)
+        t = op2(x, PS_BVMUL, t, ps_bvc(&x->ps, 64, k / wb));
+    if (o / wb)
+        t = op2(x, PS_BVADD, t, ps_bvc(&x->ps, 64, o / wb));
+    a.idx = b[1] ? op2(x, PS_BVADD, t, b[1]) : t;
+    return a;
+}
+
+/* The integer at a in class array (or plain array) m, and m with it replaced by v. */
+PsT mem_sel(Ctx *x, PsT m, Addr a)
+{
+    return op2(x, PS_SEL, a.slot ? op2(x, PS_SEL, m, a.slot) : m, a.idx);
+}
+
+PsT mem_put(Ctx *x, PsT m, Addr a, PsT v)
+{
+    if (!a.slot)
+        return ps_store(&x->ps, m, a.idx, v);
+    return ps_store(&x->ps, m, a.slot, ps_store(&x->ps, op2(x, PS_SEL, m, a.slot), a.idx, v));
+}
+
+/* Fact b2, for a class: an object fits the address space, so its length times its element size in units of the narrowest class width it has is
+ * below 2^64.  Then the element index's scaled product cannot wrap inside the object, and two elements of one object stay two indices.  0: no fact owed. */
+PsT class_fit(Ctx *x, int al)
+{
+    const Alloc *a = &x->al.data[al];
+    uint64_t k = 0;
+    size_t i;
+    if (!x->cmask || a->win || a->nelem)
+        return 0;
+    for (i = 0; i < x->fa.len; i++) {
+        const FArr *f = &x->fa.data[i];
+        if (f->al == al && x->cmask >> wix(f->w) & 1 && a->elem_bytes % (f->w / 8u) == 0 && a->elem_bytes / (f->w / 8u) > k)
+            k = a->elem_bytes / (f->w / 8u);
+    }
+    return k > 1 ? op2(x, PS_BVULE, a->len0, ps_bvc(&x->ps, 64, UINT64_MAX / k)) : 0;
 }
 
 /* A symbol read off a retained spec stands for this function's parameter at the same position; its other locals mean nothing here
@@ -295,11 +389,33 @@ int win_find(Ctx *x, int parent, uint32_t poff, TypeId mty, bool arr)
     return -1;
 }
 
+/* The allocation whose cells hold al's pointers: of the struct objects of one record, when one of them is free (a result or a path: it may
+ * be any of the others), the first; else al.  A pointer cell is a flag (present or stale), not an array, so it cannot take a symbolic
+ * base: struct objects that may be one share their cells by byte offset.  (Different records overlap only as members of one another,
+ * which is a window: it is its home's.) */
+int cell_owner(Ctx *x, int al)
+{
+    size_t j;
+    int first = -1;
+    bool fr = false;
+    if (al < 0 || !x->al.data[al].rec)
+        return al;
+    for (j = 0; j < x->al.len; j++) {
+        const Alloc *c = &x->al.data[j];
+        if (c->rec != x->al.data[al].rec || c->win)
+            continue;
+        first = first < 0 ? (int)j : first;
+        fr |= AFREE(c);
+    }
+    return fr ? first : al;
+}
+
 /* The slot of the pointer cell at byte offset off of allocation al; -1 when the function stores no pointer there. */
 int cell_find(Ctx *x, int al, uint32_t off)
 {
     size_t i;
     home(x, &al, &off);
+    al = cell_owner(x, al);
     for (i = 0; al >= 0 && i < x->sl.len; i++)
         if (x->sl.data[i].kind == SK_CELL && x->sl.data[i].al == al && x->sl.data[i].off == off)
             return (int)i;
@@ -486,7 +602,7 @@ void st_entries(Ctx *x)
     char nm[48];
     for (i = 0; i < x->fa.len; i++) {
         snprintf(nm, sizeof nm, "M%zu", i);
-        x->cell[x->sl.len + i].entry = ps_var(&x->ps, nm, PS_ARR, x->fa.data[i].w);
+        x->cell[x->sl.len + i].entry = ps_var(&x->ps, nm, farr_sort(x, i), x->fa.data[i].w);
     }
     for (i = 0; i < x->sl.len; i++) {
         const Slot *sl = &x->sl.data[i];
@@ -520,7 +636,7 @@ St *st_init(Ctx *x, unsigned rg)
             snprintf(nm, sizeof nm, "t%zu_r%u", i, rg);
         else
             snprintf(nm, sizeof nm, "v%zu_%.14s_r%u", i, sym_name(x, sl->sym), rg);
-        s->loc[i] = ps_var(&x->ps, nm, sl ? PS_BV : PS_ARR, sl ? sl->w : x->fa.data[i - x->sl.len].w);
+        s->loc[i] = ps_var(&x->ps, nm, sl ? PS_BV : farr_sort(x, i - x->sl.len), sl ? sl->w : x->fa.data[i - x->sl.len].w);
     }
     return s;
 }

@@ -172,6 +172,7 @@ static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t pof
     bool sg;
     memset(&a, 0, sizeof a);
     a.sym = sym; a.parent = parent; a.poff = poff; a.nelem = nelem;
+    a.align = type_align(&x->c->tt, pt);
     snprintf(a.name, sizeof a.name, "%s", nm);
     if (parent != PAR_PARAM && parent != PAR_OBJ)
         x->assume |= parent == PAR_LOCAL ? 64 | 128 : 64;
@@ -561,7 +562,7 @@ static int fa_find(Ctx *x, int al, uint32_t off)
     home(x, &al, &off);
     for (i = 0; al >= 0 && i < x->fa.len; i++)
         if (x->fa.data[i].al == al && x->fa.data[i].off == off)
-            return (int)(x->sl.len + i);
+            return (int)x->sl.len + farr_rep(x, i);
     return -1;
 }
 
@@ -617,7 +618,8 @@ int fresh_store(Ctx *x, uint32_t st)
 {
     uint32_t tg, vn, d, off;
     const char *why;
-    int h, P;
+    uint32_t ho = 0;
+    int h, hh, P;
     size_t i;
     if (nd(x->L, st)->op != TO_STORE)
         return -1;
@@ -634,9 +636,14 @@ int fresh_store(Ctx *x, uint32_t st)
     h = chain_alloc(x, d);
     if (h < 0 || !x->al.data[h].rec || (P = path_at(x, h, off)) < 0)
         return -1;
-    for (i = 0; i < x->al.len; i++)
-        if (x->al.data[i].parent == P)
+    hh = h;
+    home(x, &hh, &ho);
+    for (i = 0; i < x->al.len; i++) {
+        int a = (int)i;
+        home(x, &a, &ho);
+        if (x->al.data[i].parent == P || (a != hh && cell_owner(x, a) == cell_owner(x, hh) && path_at(x, (int)i, off) >= 0))      /* (e) another struct object that shares the holder's cells (it may be the holder) has a path there: the new object is not the only one */
             return -1;
+    }
     for (i = 0; i < x->lb.len; i++)
         if (x->lb.data[i].al == P)
             return -1;
@@ -683,7 +690,7 @@ static void scan_cells(Ctx *x)
         if (cell_find(x, al, off) >= 0)
             continue;
         memset(&sl, 0, sizeof sl);
-        sl.sym = SYM_NONE; sl.w = 64; sl.kind = SK_CELL; sl.al = al; sl.off = off;
+        sl.sym = SYM_NONE; sl.w = 64; sl.kind = SK_CELL; sl.al = cell_owner(x, al); sl.off = off;
         vec_push(&x->sl, sl);
     }
     for (i = 0; i < e->nodes.len; i++) {
@@ -695,6 +702,21 @@ static void scan_cells(Ctx *x)
         sl.sym = SYM_NONE; sl.w = 64; sl.kind = SK_LEN; sl.al = P;
         vec_push(&x->sl, sl);
     }
+}
+
+/* The integer arrays of one width are one SMT array (a class) when one of them belongs to a free allocation (a call result or a path:
+ * it may be any object, so it may overlap any other).  The array is an array of arrays: an object's slot (aaddr: its own for a fixed
+ * one, a variable for a free one) picks its array, and aaddr indexes it by a base (free objects only) plus the leaf's byte offset and the element
+ * index scaled, all in units of the width, so two accesses of one width to the same bytes hit one (slot, index) whatever the record, field, sign
+ * or window they came through.  Fixed objects alone (parameters, locals) are distinct by banner entry 0: they keep their own arrays, nothing to decide. */
+void class_build(Ctx *x)
+{
+    size_t i;
+    for (i = 0; i < x->fa.len; i++)
+        if (AFREE(&x->al.data[x->fa.data[i].al]))
+            x->cmask |= 1u << wix(x->fa.data[i].w);
+    if (x->cmask)
+        x->abase = xa(x, x->al.len * 8 * sizeof *x->abase);     /* filled by aaddr */
 }
 
 /* Finds the parameters and locals, and which allocations are stored to.  A symbol outside the subset is noted and skipped, so
@@ -728,6 +750,7 @@ void scan_syms(Ctx *x)
         snprintf(x->why, sizeof x->why, "%s", x->refs);
         longjmp(x->jb, 1);
     }
+    class_build(x);
     scan_cells(x);
     x->cell = xa(x, st_cells(x) * sizeof *x->cell);
     x->eff = xa(x, e->nodes.len);

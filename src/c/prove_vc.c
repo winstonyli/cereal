@@ -150,8 +150,10 @@ static Val ev_slice(Ctx *x, St *s, uint32_t n)
     bound = andq(x, bound, op2(x, PS_BVULE, hi2, alen(x, s, v[3].al)));
     bound = andq(x, bound, op2(x, PS_EQ, d, op2(x, PS_BVSUB, hi2, lo2)));
     k = ps_fresh(&x->ps, PS_BV, 64);
-    a = op2(x, PS_SEL, s->mem[farr_of(x, v[0].al, 0)], op2(x, PS_BVADD, lo, k));
-    b = op2(x, PS_SEL, s->mem[farr_of(x, v[3].al, 0)], op2(x, PS_BVADD, lo2, k));
+    v[0].t = op2(x, PS_BVADD, lo, k);       /* the element the forall's k names, in each slice */
+    v[3].t = op2(x, PS_BVADD, lo2, k);
+    a = mem_sel(x, s->mem[farr_of(x, v[0].al, 0)], aaddr(x, v[0], 0));
+    b = mem_sel(x, s->mem[farr_of(x, v[3].al, 0)], aaddr(x, v[3], 0));
     eq = ps_forall(&x->ps, k, op2(x, PS_IMP, op2(x, PS_BVULT, k, d), op2(x, PS_EQ, a, b)));
     return mkv(V_BOOL, andq(x, bound, eq), 0, false);
 }
@@ -274,13 +276,14 @@ static Val field_base(Ctx *x, St *s, uint32_t fld, uint32_t *d, uint32_t *off)
 /* The pointer and integer array that field access fld (a chain of fields ending at a dereference) reads or writes.  An access at a
  * constant offset 0 owes no bounds goal (a struct pointer parameter has at least one element; an alias of it is that same allocation); `p[i].f` and `(p+k)->f` owe
  * theirs through `access`. */
-static Val field_access(Ctx *x, St *s, uint32_t fld, int *f, bool write)
+static Val field_access(Ctx *x, St *s, uint32_t fld, int *f, uint32_t *offp, bool write)
 {
     uint32_t d, off;
     Val p = field_base(x, s, fld, &d, &off);
     if (type_is_record(&x->c->tt, nd(x->L, fld)->ty) || tkind(x->c, nd(x->L, fld)->ty) == TY_ARRAY)
         return unsup(x, "a struct copy");         /* it would move the pointers inside */
     *f = farr_of(x, p.al, off);
+    *offp = off;
     access(x, s, p, nd(x->L, d)->loc, write);
     return p;
 }
@@ -295,7 +298,7 @@ static void cell_read(Ctx *x, St *s, uint32_t n, int al, uint32_t off, uint32_t 
     if (c < 0)
         return;
     if (s->loc[c])
-        seq_check(x, s, nd(x->L, n)->loc, &lo, &hi, 1, logacc(x, s, c, 0, false));
+        seq_check(x, s, nd(x->L, n)->loc, &lo, &hi, 1, logacc(x, s, c, (Addr){0, 0}, false));
     if (!s->loc[c] || seq_pois(x, n, c, s->loc[c]) != s->loc[c])
         unsup(x, "a pointer read after the function may have re-pointed it");
 }
@@ -372,12 +375,12 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
     if (t->op == TO_SYM) {
         int i = slot_of(x, t->sym, false), a;
         if (i >= 0) {
-            logacc(x, s, i, 0, false);
+            logacc(x, s, i, (Addr){0, 0}, false);
             return mkv(V_BV, seq_pois(x, n, i, s->loc[i]), x->sl.data[i].w, x->sl.data[i].sgn);
         }
         if ((a = pslot_of(x, t->sym, false)) >= 0) {
             Val p = ptr_entry(x, s, a);
-            logacc(x, s, a, 0, false);
+            logacc(x, s, a, (Addr){0, 0}, false);
             p.t = seq_pois(x, n, a, p.t);       /* a poisoned entry: a fresh offset in the same allocation */
             return p;
         }
@@ -396,6 +399,7 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
         const char *why;
         int f, ea;
         bool sg;
+        Addr ad;
         hi = ACCN(x);
         if (x->inspec)
             return unsup(x, "a load through a pointer in a spec");
@@ -418,18 +422,24 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
         if (nd(x->L, n)->ty && !ptr_compatible(x, p.al, nd(x->L, n)->ty, &sg))
             return unsup(x, "an access of another element type");
         access(x, s, p, nd(x->L, lv)->loc, false);
-        seq_check(x, s, nd(x->L, lv)->loc, &lo, &hi, 1, logacc(x, s, (int)x->sl.len + f, p.t, false));
-        return mkv(V_BV, op2(x, PS_SEL, seq_pois(x, n, (int)x->sl.len + f, s->mem[f]), p.t), a->w, sg);
+        ad = aaddr(x, p, 0);
+        seq_check(x, s, nd(x->L, lv)->loc, &lo, &hi, 1, logacc(x, s, (int)x->sl.len + f, ad, false));
+        return mkv(V_BV, mem_sel(x, seq_pois(x, n, (int)x->sl.len + f, s->mem[f]), ad), a->w, sg);
     } else if (t->op == TO_FIELD) {
         int f;
-        uint32_t lo = ACCN(x), hi;
+        uint32_t lo = ACCN(x), hi, foff;
+        unsigned fw;
+        bool fsg;
+        Addr ad;
         Val p;
         if (is_ptr(x->c, nd(x->L, n)->ty))
             return path_load(x, s, n);
-        p = field_access(x, s, lv, &f, false);
+        p = field_access(x, s, lv, &f, &foff, false);
         hi = ACCN(x);
-        seq_check(x, s, nd(x->L, lv)->loc, &lo, &hi, 1, logacc(x, s, (int)x->sl.len + f, p.t, false));
-        return mkv(V_BV, op2(x, PS_SEL, seq_pois(x, n, (int)x->sl.len + f, s->mem[f]), p.t), x->fa.data[f].w, x->fa.data[f].sgn);
+        int_ty(x, nd(x->L, lv)->ty, &fw, &fsg);     /* the field's own sign: its array may be the class's, made for another field */
+        ad = aaddr(x, p, foff);
+        seq_check(x, s, nd(x->L, lv)->loc, &lo, &hi, 1, logacc(x, s, (int)x->sl.len + f, ad, false));
+        return mkv(V_BV, mem_sel(x, seq_pois(x, n, (int)x->sl.len + f, s->mem[f]), ad), fw, fsg);
     }
     return unsup(x, "a load of a %s", opn[t->op]);
 }
@@ -441,6 +451,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
     SrcLoc loc = nd(x->L, n)->loc;
     uint32_t lo[2], hi[2];          /* the operands' accesses: the value's, then the target address's (6.5.16p3: unsequenced) */
     Val v, p;
+    Addr ad;
     uint32_t d = lv, off = 0;
     bool cell, dead = t->op != TO_REG && seq_unseen(x, n);      /* a noreturn call runs first: the goals are owed, the state stays (a register is the lowering's, and is always written) */
     int pi, k = -1;
@@ -457,7 +468,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
         if (!dead)
             s->loc[pi] = v.t;
         if (t->op == TO_SYM) {          /* a lowering register is not logged */
-            seq_check(x, s, loc, lo, hi, 2, logacc(x, s, pi, 0, true));
+            seq_check(x, s, loc, lo, hi, 2, logacc(x, s, pi, (Addr){0, 0}, true));
             if (!dead)
                 s->loc[pi] = seq_pois(x, n, pi, v.t);       /* a sibling may store after it (prove_pois.c) */
         }
@@ -479,7 +490,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
             return unsup(x, "an assignment to a parameter or a pointer");
         if (v.w != x->sl.data[i].w)
             return unsup(x, "a store of another width");
-        seq_check(x, s, loc, lo, hi, 2, logacc(x, s, i, 0, true));
+        seq_check(x, s, loc, lo, hi, 2, logacc(x, s, i, (Addr){0, 0}, true));
         if (!dead)
             s->loc[i] = seq_pois(x, n, i, v.t);
         return v;
@@ -515,7 +526,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
         k = cell_find(x, p.al, off);
         if (k < 0 || k != store_cell(x, lv))        /* the scan's holder is a hint, the evaluated one the authority; the region rule reads the scan's */
             return unsup(x, "a pointer stored where the function has no pointer cell");
-        seq_check(x, s, loc, lo, hi, 2, logacc(x, s, k, 0, true));
+        seq_check(x, s, loc, lo, hi, 2, logacc(x, s, k, (Addr){0, 0}, true));
         if ((pi = fresh_store(x, n)) >= 0) {        /* a fresh store (docs/PROVE_READBACK_PLAN.md, F3): the cell keeps its path allocation with a new length; its contents the value's call has made fresh */
             if (!is_const0(x, p.t))                 /* fresh_store's (c) names element 0; anything else would be a store this model cannot place */
                 return unsup(x, "a call result stored into a field of an indexed element");
@@ -532,9 +543,10 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
             s->loc[k] = 0;
         return v;
     }
-    seq_check(x, s, loc, lo, hi, 2, logacc(x, s, k, p.t, true));
+    ad = aaddr(x, p, off);
+    seq_check(x, s, loc, lo, hi, 2, logacc(x, s, k, ad, true));
     if (!dead)
-        s->mem[k - (int)x->sl.len] = seq_pois(x, n, k, ps_store(&x->ps, s->mem[k - (int)x->sl.len], p.t, v.t));
+        s->mem[k - (int)x->sl.len] = seq_pois(x, n, k, mem_put(x, s->mem[k - (int)x->sl.len], ad, v.t));
     return v;
 }
 

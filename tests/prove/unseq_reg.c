@@ -250,11 +250,10 @@ int clone_direct(int *a, int c)
     return lookup(c && 1)[1];
 }
 
-/* KNOWN FALSE PROOFS of banner entry 7, "the object a call returns is a new object each time the call runs" (docs/PROVE_STRUCT_COPY_PLAN.md,
- * p1): every function below is proved, and each claim is false when the callee returns the same array twice (one returns one array
- * every time, pick one of two), as the stores through p and q then overlap.  r0f is proved before the overwrite of unplaced nodes;
- * r1f to r4f put control flow in an argument, which the lowering rebuilds, and were refused while the original stayed behind as a node
- * that never runs.  They pin the documented assumption, not a feature. */
+/* FALSE CLAIMS that a call result is a new object each time the call runs (docs/PROVE_STRUCT_COPY_PLAN.md, p1): each claim is false when the
+ * callee returns the same array twice (one returns one array every time, pick one of two), as the stores through p and q then overlap.  The
+ * results are objects that may be any array of their width, one another included, so none is proved.  r0f is the plain shape; r1f to r4f
+ * put control flow in an argument, which the lowering rebuilds (they were refused while the original stayed behind as a node that never runs). */
 #pragma cereal ensures $len(return) >= 4
 int *one(unsigned c);
 #pragma cereal ensures $len(return) >= 4

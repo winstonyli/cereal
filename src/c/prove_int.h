@@ -36,8 +36,10 @@ enum { SK_INT, SK_REG, SK_PTR, SK_PREG, SK_CELL, SK_LEN };
 typedef struct Slot { uint32_t sym; uint8_t w, kind; bool sgn, param; int al; uint32_t off; } Slot;
 /* An allocation: what a pointer parameter points to, with its length in elements ($len of a pointer of another pointee size scales it: prove_vc.c, TO_LEN).  Its contents are one or more FArr: an integer array per
  * integer field (one, at offset 0, for an integer pointer). */
-typedef struct Alloc { uint32_t sym; uint32_t elem_bytes; TypeId rec, mty; PsT len0; uint64_t nelem; int parent; uint32_t poff; uint8_t win; char name[48]; } Alloc;   /* rec: the canonical record type of a struct pointer, else 0; nelem: the constant length of a local object (> 0), else 0 (len0 is a free variable); len0: the length at entry, read only through alen; parent: PAR_PARAM for a parameter, PAR_LOCAL for the object a call returns (keyed by its call node in poff, no sym), PAR_OBJ for a local struct or array (sym) or a string literal (node in poff), else the allocation whose pointer field at byte offset poff this is (for a window, the allocation whose inline member at poff it is); mty: for a window, the member's canonical type; win: WIN_MEM or WIN_ARR for a window; name: for a witness */
+typedef struct Alloc { uint32_t sym; uint32_t elem_bytes; TypeId rec, mty; PsT len0; uint64_t nelem; int parent; uint32_t poff; uint32_t align; uint8_t win; char name[48]; } Alloc;   /* rec: the canonical record type of a struct pointer, else 0; nelem: the constant length of a local object (> 0), else 0 (len0 is a free variable); len0: the length at entry, read only through alen; parent: PAR_PARAM for a parameter, PAR_LOCAL for the object a call returns (keyed by its call node in poff, no sym), PAR_OBJ for a local struct or array (sym) or a string literal (node in poff), else the allocation whose pointer field at byte offset poff this is (for a window, the allocation whose inline member at poff it is); mty: for a window, the member's canonical type; win: WIN_MEM or WIN_ARR for a window; name: for a witness; align: the alignment of the pointee type in bytes (a window: its home's), which bounds where a free base can put it */
 enum { PAR_PARAM = -1, PAR_LOCAL = -2, PAR_OBJ = -3 };
+#define AFREE(a) ((a)->parent != PAR_PARAM && (a)->parent != PAR_OBJ)   /* an allocation whose place among the others is unknown: a call result or a path */
+static inline unsigned wix(unsigned w) { return w == 8 ? 0 : w == 16 ? 1 : w == 32 ? 2 : 3; }   /* the index of an integer width among 8, 16, 32, 64 */
 /* Alloc.win: a window owns no storage; its contents are the home allocation's integer arrays and path allocations.  WIN_MEM: the address of one inline member,
  * indexed by its parent's element index (one of an integer or a record the model holds, else a value only: win_opq).  WIN_ARR: a decayed array member of the
  * parent's element 0, nelem elements indexed by the array index. */
@@ -61,7 +63,8 @@ typedef struct St {
  * state st (a state's hy only grows and every state lives to the function's end, so this is the path condition where it ran, built
  * only when read from another state); settled: sequenced before what follows its operation (a call's arguments); rgn, blk: the
  * region and block it was logged in; orig: the entry it copies (a register's replay, T3), itself if none. */
-typedef struct Acc { int cell; PsT idx; St *st; uint32_t nhy, rgn, blk, orig; bool w, settled; } Acc;
+typedef struct Addr { PsT slot, idx; } Addr;      /* an integer of a field array: its slot (0 outside a class) and its unit index (0: the whole cell) */
+typedef struct Acc { int cell; Addr ad; St *st; uint32_t nhy, rgn, blk, orig; bool w, settled; } Acc;
 #define ACCN(x) ((uint32_t)(x)->acc.len)
 
 typedef struct Goal { SrcLoc loc; const char *label; uint32_t region; PsT conj; } Goal;
@@ -114,6 +117,8 @@ typedef struct Ctx {
     VEC(Acc) kills;         /* the noreturn calls run and not yet applied at a full expression's end (seq_die, seq_kill) */
     uint32_t gnode;         /* the node ev is evaluating, whose goals a kill may excuse (TN: none) */
     U32Vec psym;            /* this function's parameter symbols by position (SYM_NONE: unnamed) */
+    unsigned cmask;         /* the widths (bit log2(w/8)) whose integer arrays are one SMT array: a class (class_build) */
+    PsT *abase;             /* per allocation and width, its slot and base in that array (4 pairs each; 0: none), filled by aaddr */
     Val ret;
     unsigned proved, bad;       /* the report's counts (in Ctx: prove_func's locals would be clobbered by longjmp) */
 } Ctx;
@@ -135,6 +140,14 @@ Val mkv(int k, PsT t, unsigned w, bool sgn);
 bool int_ty(Ctx *x, TypeId t, unsigned *w, bool *sgn);
 bool ptr_compatible(Ctx *x, int al, TypeId ty, bool *sgn);
 int farr_of(Ctx *x, int al, uint32_t off);
+Addr aaddr(Ctx *x, Val p, uint32_t off);
+PsT class_fit(Ctx *x, int al);
+PsT mem_sel(Ctx *x, PsT m, Addr a);
+PsT mem_put(Ctx *x, PsT m, Addr a, PsT v);
+void class_build(Ctx *x);
+int farr_sort(Ctx *x, size_t i);
+int farr_rep(Ctx *x, size_t i);
+int cell_owner(Ctx *x, int al);
 bool field_chain(Ctx *x, uint32_t fld, uint32_t *deref, uint32_t *off, const char **why);
 const char *qual_why(Ctx *x, TypeId ty, bool field);
 bool is_const0(Ctx *x, PsT t);
@@ -191,7 +204,7 @@ unsigned effects(Ctx *x, uint32_t n);   /* the EF_ bits of a subtree: a call, a 
 /* prove_seq.c */
 bool seqon(Ctx *x);
 bool seq_unseen(Ctx *x, uint32_t n);
-int logacc(Ctx *x, St *s, int cell, PsT idx, bool w);
+int logacc(Ctx *x, St *s, int cell, Addr ad, bool w);
 void seq_check(Ctx *x, St *s, SrcLoc loc, const uint32_t *lo, const uint32_t *hi, unsigned nops, int own);
 void seq_settle(Ctx *x, uint32_t lo);
 void seq_end(Ctx *x, St *s, uint32_t root, uint32_t lo);
