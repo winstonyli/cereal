@@ -278,6 +278,20 @@ def pstmt(done=()):
                  "%sin.q = %s;" % (C(["d->", "s->", "e->"]), C(["ip", "jp"]))]
     if PTRS and (has["cg"] or has["cn"]): uses.append("%s = %s;" % (pm(), C(["ip", "jp"])))      # a pointer member re-pointed through the caller's own record
     return C(uses)
+# A result-pointer body that stores a pointer member and then reads one the stored cell may be is refused ("a pointer read after the
+# function may have re-pointed it"), so a free mix of both tests little.  FL["pm"] = (members stored, members read) keeps the two apart:
+# no member is stored, or (a type with two) one is stored and the others are read.  Such a body names neither local record (their
+# member-by-member setup stores every pointer member) nor a whole-record copy through the result.
+PMRE = re.compile(r"(?:->|\.)(%s)\b(\s*=(?!=))?" % "|".join(sorted(map(re.escape, PTRS), key=len, reverse=True))) if PTRS else None
+def pmok(g):
+    if not FL.get("pm"): return True
+    if re.search(r"\b[tu]\b|(?:^|[;{}]\s*)\*cg = |= \*cg;", g): return False      # a whole-record copy through cg, not its declaration `T *cg = ...`
+    return all(m.group(1) in FL["pm"][0 if m.group(2) else 1] for m in PMRE.finditer(g.replace("cn->q", "cn->in.q")))
+def pmpick(f):
+    for _ in range(80):
+        g = f()
+        if pmok(g): return g
+    return "o1 = o1;"
 BODY = [""]
 def terms():
     ts = []
@@ -314,7 +328,7 @@ def terms():
             ts += ["cg->%s" % f for f in INTS]
             for p in PTRS: ts += ["cg->%s[0]" % p, "d->%s[0]" % p, "s->%s[0]" % p, "(cg->%s == d->%s)" % (p, p), "(cg->%s == ip)" % p]
         if " *cn = " in BODY[0]: ts += ["cn->w", "cn->q[0]", "d->in.q[0]", "s->in.q[0]", "d->in.w", "(cn->q == d->in.q)", "(cn->q == s->in.q)", "(cn->q == ip)"]
-    ts = list(dict.fromkeys(ts))
+    ts = [t for t in dict.fromkeys(ts) if pmok(t)]
     random.shuffle(ts)
     keep = [t for t in ts if (FL["pret"] and re.match(r"\(?\*?c[gpn]\b", t)) or (FL["call"] and t in ("0", "3", "5", "d[0].x", "e[0].x", "cw.x", "cv", "d[i & 3].x", "d[ci & 3].x", "d[(i + 1) & 3].x")) or t in ("ci", "cj", "ck") or (t in ("*ip", "o2", "ip[1]", "*jp", "jp[1]") and FL["cs"]) or t[:4] in ("i + ", "j + ") or t.startswith("od_") or t.startswith("os_") or t == "d[0].y" or t == "s[1].y"]
     return list(dict.fromkeys(keep + ts))[:20 if keep else 14]
@@ -451,15 +465,21 @@ for n in range(NB + CALLN + PRETN):
     if FL["call"]: FL["cl"] = FL["cs"] = False; FL["idx"] = True
     if FL["pret"]: FL["cl"] = FL["cs"] = False                     # indexed or not as the type's other bodies are: an indexed element of a pointer-member type is refused today
     FL["cf"] = FL["cs"] or FL["cl"] or (not FL["call"] and not FL["pret"] and R() < CFP) or (FL["pret"] and R() < 0.6)      # copy-free: no record assignment (trees without the split refuse every function with one)
+    FL["pm"] = None
+    if FL["pret"] and PTRS:
+        r = R(); k = C(PTRS)
+        if r < 0.40: FL["pm"] = ([], PTRS)
+        elif r < 0.65 and len(PTRS) > 1: FL["pm"] = ([k], [p for p in PTRS if p != k])
+        if FL["pm"]: FL["ptr"] = FL["idx"] = False; FL["cf"] = True
     sts = []
     if FL["call"]:
         for _ in range(random.randint(0, 2)): sts.append(gstmt(sts))
         for _ in range(random.randint(1, 2)): sts.append(cstmt(sts))
         if R() < 0.5: sts.append(gstmt(sts))
     elif FL["pret"]:
-        for _ in range(random.randint(0, 1)): sts.append(gstmt(sts))
-        sts.append(pstmt(sts))
-        for _ in range(random.randint(2, 4)): sts.append(pstmt(sts) if R() < 0.7 else gstmt(sts))
+        for _ in range(random.randint(0, 1)): sts.append(pmpick(lambda: gstmt(sts)))
+        sts.append(pmpick(lambda: pstmt(sts)))
+        for _ in range(random.randint(2, 4)): sts.append(pmpick(lambda: pstmt(sts) if R() < 0.7 else gstmt(sts)))
     elif FL["cl"]:
         sts.append("%s = *(int **)%s;" % (C(["d->", "s->", "e->"]) + C(PTRS), C(["ip", "jp"])))
         for _ in range(random.randint(0, 2)): sts.append(gstmt(sts))
@@ -621,11 +641,12 @@ for t in [BIN]:
     out = subprocess.run([t, "check", "--target=x86_64-linux-gnu", "--prove", cf], capture_output=True, text=True, stdin=subprocess.DEVNULL, env=env).stdout
     open(W + "/out_bin.txt", "w").write(out)
     res, banner = parse(out)
-    cnt = {"R": 0, "N": 0, "P": 0}; fp = []; exc = {"P": 0, "m": 0}; trueP = 0; ptrbanner = 0; ncall = 0; npret = 0
+    cnt = {"R": 0, "N": 0, "P": 0}; fp = []; exc = {"P": 0, "m": 0}; trueP = 0; ptrbanner = 0; ncall = 0; npret = 0; dpret = 0
     for nme in NAMES:
         v = res.get(nme, "R"); cnt[v] += 1
         ncall += v == "P" and nme in callf
         npret += v == "P" and nme in pretf
+        dpret += v != "R" and nme in pretf
         if v != "P" or nme in san: continue
         tv = truth.get(nme, 0)
         has6 = "objects and arrays held by pointer fields" in banner.get(nme, "")
@@ -637,6 +658,6 @@ for t in [BIN]:
             if tv & 2: exc["P"] += 1
             if tv & 16: exc["m"] += 1
     nfalse += len(fp)
-    print("seed %d bin funcs %d refused %d notproved %d proved %d (true %d, pointer-banner %d, excused P %d Mmixed %d, call-result bodies: %d funcs, %d proved, result-pointer bodies: %d funcs, %d proved) FALSE PROOFS: %s" % (
-        seed, len(NAMES), cnt["R"], cnt["N"], cnt["P"], trueP, ptrbanner, exc["P"], exc["m"], len(callf), ncall, len(pretf), npret, fp), flush=True)
+    print("seed %d bin funcs %d refused %d notproved %d proved %d (true %d, pointer-banner %d, excused P %d Mmixed %d, call-result bodies: %d funcs, %d proved, result-pointer bodies: %d funcs, %d decided, %d proved) FALSE PROOFS: %s" % (
+        seed, len(NAMES), cnt["R"], cnt["N"], cnt["P"], trueP, ptrbanner, exc["P"], exc["m"], len(callf), ncall, len(pretf), dpret, npret, fp), flush=True)
 sys.exit(1 if nfalse else 0)
