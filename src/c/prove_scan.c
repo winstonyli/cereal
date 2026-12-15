@@ -175,7 +175,7 @@ static void make_alloc(Ctx *x, uint32_t sym, TypeId pt, int parent, uint32_t pof
     a.align = type_align(&x->c->tt, pt);
     snprintf(a.name, sizeof a.name, "%s", nm);
     if (parent != PAR_PARAM && parent != PAR_OBJ)
-        x->assume |= parent == PAR_LOCAL ? 64 | 128 : 64;
+        x->assume |= 64;
     if (type_is_record(&x->c->tt, pt)) {
         const char *why = rec_refusal(x, pt);
         bool ok;
