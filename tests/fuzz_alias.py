@@ -299,10 +299,12 @@ def pmpick(f):
 # record cn, a returned int **cq), and the claims compare the member read again with what was read before.  The store may land on the
 # member read (the callee returned its record, or its member's address), so a proof of `X->M == xb` is false: the shape of the false
 # proofs fixed by cell_key (a free record that may be another's member, 2026-12-15) and by its pointer level (a T ** element).
+# Half the returned-record stores go to another pointer member where the type has one: rereading the member stored is refused by
+# design (PARKED, stale cell), so only those decide a claim on the member read again (2026-12-16).
 XSN = int(os.environ.get("ALIAS_NX", str(NB // 4))) if PTRS else 0
 XS = [None]       # (record, member) the cross-store body read
 def xsbody():
-    X = C(["d", "s", "e"]); M = C(PTRS); M2 = M if R() < 0.8 else C(PTRS); v = C(["jp", "ip"]); a = (C(["d", "s", "e"]), carg())
+    X = C(["d", "s", "e"]); M = C(PTRS); M2 = C([p for p in PTRS if p != M] or [M]) if R() < 0.5 else M; v = C(["jp", "ip"]); a = (C(["d", "s", "e"]), carg())
     XS[0] = (X, M)
     st = ["int *xb = %s->%s; int xv = xb[0];" % (X, M)]
     ways = ["%s *cg = gr(%s, %s); cg->%s = %s;" % ((ST,) + a + (M2, v)), "int **cq = gpp(%s, %s); *cq = %s;" % (a + (v,))]
