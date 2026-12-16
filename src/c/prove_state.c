@@ -407,30 +407,24 @@ int win_find(Ctx *x, int parent, uint32_t poff, TypeId mty, bool arr)
     return -1;
 }
 
-/* Are pointer types a and b one, qualifiers aside at every depth? */
-static bool ptr_same(Ctx *x, TypeId a, TypeId b)
+/* The canonical type ty with its qualifiers dropped at every pointer depth: two pointer types are one level when these are equal.
+ * Interns the unqualified pointer types it builds (lowering does too, tcfg.c). */
+TypeId ptr_canon(Ctx *x, TypeId ty)
 {
     TypeTable *tt = &x->c->tt;
-    for (;;) {
-        a = TYPE_UNQUAL(type_canon(tt, a));
-        b = TYPE_UNQUAL(type_canon(tt, b));
-        if (a == b)
-            return true;
-        if (!is_ptr(x->c, a) || !is_ptr(x->c, b))
-            return false;
-        a = pointee(x->c, a);
-        b = pointee(x->c, b);
-    }
+    ty = TYPE_UNQUAL(type_canon(tt, ty));
+    return is_ptr(x->c, ty) ? type_ptr(tt, ptr_canon(x, pointee(x->c, ty))) : ty;
 }
 
-/* The level of a pointer of type ty: the element type (Alloc.mty) of the first object of pointer elements of that type (a `T **`'s
- * pointee or an array of pointers; a window's bytes are its home's), 0 when there is none. */
+/* The level of a pointer of type ty: its ptr_canon when some object has elements of that type (Alloc.mty: a `T **`'s pointee or an
+ * array of pointers; a window's bytes are its home's), 0 when none has. */
 static TypeId ptr_level(Ctx *x, TypeId ty)
 {
     size_t j;
+    ty = ptr_canon(x, ty);
     for (j = 0; j < x->al.len; j++)
-        if (!x->al.data[j].win && !x->al.data[j].rec && x->al.data[j].mty && ptr_same(x, x->al.data[j].mty, ty))
-            return x->al.data[j].mty;
+        if (!x->al.data[j].win && !x->al.data[j].rec && x->al.data[j].mty == ty)
+            return ty;
     return 0;
 }
 
@@ -491,7 +485,7 @@ static bool rec_holds(Ctx *x, TypeId outer, TypeId rec, U32Vec *seen)
         TypeId ty = type_canon(tt, tt->fields.data[r->fields + i].ty);
         while (tkind(x->c, ty) == TY_ARRAY)
             ty = type_canon(tt, type_base(tt, ty));
-        if (is_ptr(x->c, ty) && ptr_same(x, ty, rec))
+        if (is_ptr(x->c, ty) && ptr_canon(x, ty) == rec)
             return true;
         if (type_is_record(tt, ty) && rec_holds(x, type_record(tt, ty)->ty, rec, seen))
             return true;
@@ -502,7 +496,7 @@ static bool rec_holds(Ctx *x, TypeId outer, TypeId rec, U32Vec *seen)
 /* The key of the pointer cell at byte offset *off of allocation *al, home first.  A pointer cell is a flag (present or stale), not an
  * array, so it cannot take a symbolic base: objects that may be one share a cell.  Typed objects overlap only when one is the other or
  * its inline member, so two accesses of one pointer's bytes pass through the innermost level that is some object's own type (cell_rec;
- * an object of pointer elements is its own level, ptr_level) at one offset.  When a free object (a result or a path: it may be any
+ * an object of pointer elements is its own level, its mty) at one offset.  When a free object (a result or a path: it may be any
  * other, or lie in or around it) holds that level, the key is its type (returned, with *al -1 and *off the offset in it), whatever
  * object or window the access came through; else 0 and the home allocation's own offset. */
 TypeId cell_key(Ctx *x, int *al, uint32_t *off)
@@ -519,12 +513,12 @@ TypeId cell_key(Ctx *x, int *al, uint32_t *off)
         ro = *off;
         rec = cell_rec(x, x->al.data[*al].rec, &ro);
     } else
-        rec = ptr_level(x, x->al.data[*al].mty);
+        rec = x->al.data[*al].mty;
     for (j = 0; rec && j < x->al.len; j++) {
         const Alloc *c = &x->al.data[j];
         if (c->win || !AFREE(c))
             continue;
-        if (c->rec ? rec_holds(x, c->rec, rec, &seen) : c->mty && ptr_same(x, c->mty, rec))
+        if (c->rec ? rec_holds(x, c->rec, rec, &seen) : c->mty == rec)
             break;
     }
     vec_free(&seen);
