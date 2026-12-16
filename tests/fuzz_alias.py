@@ -21,7 +21,7 @@
 # through it, and stores to its pointer members; for a type with a nested record, gn returns a pointer to one, which may be a member of
 # the caller's records).  A call result may be any object, so where it lies is never an excuse: a violation in class D, M or X is a false
 # proof as for any other body.  They draw from a random stream of their own, so the bodies and claims before them are what they were
-# without them.  The summary counts them too.
+# without them.  The summary counts them too.  Cross-store bodies (env ALIAS_NX, after those; see xsbody()) are counted the same way.
 # Every seed picks one record type (integer and pointer members, nested records).  Each of nbodies bodies is run through a gcc harness on
 # random states to find which member comparisons hold after the body (true claims) and which do not (false twins); each body is then emitted
 # as up to 4 functions V<n>_<c> with an "ensures return == 1" claim, and the prover runs on each tree.
@@ -205,6 +205,7 @@ PROTOS = ("%(st)s ca(int x);\n#pragma cereal ensures p->x == 0\n%(st)s cz(%(st)s
           "#pragma cereal ensures $len(return) >= 1\nint *gi(int *p, int x);\n#pragma cereal ensures $len(return) >= 1\n%(st)s *gr(%(st)s *p, int x);\n") % dict(st=ST)
 INNER = {"P4": "struct In4", "P5": "struct In5"}.get(TN)      # the nested record of the type (it holds the pointer member in.q and the int in.w)
 if INNER: PROTOS += "#pragma cereal ensures $len(return) >= 1\n%s *gn(%s *p, int x);\n" % (INNER, ST)
+if PTRS: PROTOS += "#pragma cereal ensures $len(return) >= 1\nint **gpp(%s *p, int x);\n" % ST
 PRETN = int(os.environ.get("ALIAS_NR", str(NB // 2)))        # extra bodies built around a returned pointer (after the call-result bodies, so those do not change)
 def callees():
     fill = "".join("    r.%s = (x + gcn + %d) & 3;\n" % (f, k) for k, f in enumerate(INTS))
@@ -220,7 +221,8 @@ def callees():
             "static int *gi(int *p, int x){ switch (grn() % 6){ case 0: return p; case 1: return ip; case 2: return jp; case 3: return &d[x & 3].@I0; case 4: return &s[grn() & 3].@I1; default: return GIB; } }\n"
             "static @ST *gr(@ST *p, int x){ switch (grn() % 5){ case 0: return p; case 1: return &d[x & 3]; case 2: return &s[grn() & 3]; case 3: return &e[grn() & 3]; default: GRB = s[1]; return &GRB; } }\n"
             + ("static @IN GNB;\nstatic @IN *gn(@ST *p, int x){ switch (grn() % 4){ case 0: return &p->in; case 1: return &d[x & 3].in; case 2: return &s[grn() & 3].in; default: GNB = e[1].in; return &GNB; } }\n".replace("@IN", INNER) if INNER else "")
-            ).replace("@ST", ST).replace("@I0", AI[0]).replace("@I1", AI[-1])
+            + ("static int *GPB;\nstatic int **gpp(@ST *p, int x){ GPB = GIB; switch (grn() % 4){ case 0: return &p->@P0; case 1: return &d[x & 3].@P0; case 2: return &s[grn() & 3].@P1; default: return &GPB; } }\n" if PTRS else "")
+            ).replace("@ST", ST).replace("@I0", AI[0]).replace("@I1", AI[-1]).replace("@P0", (PTRS or ["?"])[0]).replace("@P1", (PTRS or ["?"])[-1])
 def mark(dst, call): return "\x01%s\x02%s\x03" % (dst, call)
 def expand(body, mode):
     def one(m):
@@ -292,6 +294,22 @@ def pmpick(f):
         g = f()
         if pmok(g): return g
     return "o1 = o1;"
+# Cross-store bodies (env ALIAS_NX, default NB/4, after the result-pointer bodies, from a stream of their own): a caller's pointer member is
+# read (xb, and its pointee xv), then a pointer is stored through a name the prover cannot place (a returned record cg, a returned nested
+# record cn, a returned int **cq), and the claims compare the member read again with what was read before.  The store may land on the
+# member read (the callee returned its record, or its member's address), so a proof of `X->M == xb` is false: the shape of the false
+# proofs fixed by cell_key (a free record that may be another's member, 2026-12-15) and by its pointer level (a T ** element).
+XSN = int(os.environ.get("ALIAS_NX", str(NB // 4))) if PTRS else 0
+XS = [None]       # (record, member) the cross-store body read
+def xsbody():
+    X = C(["d", "s", "e"]); M = C(PTRS); M2 = M if R() < 0.8 else C(PTRS); v = C(["jp", "ip"]); a = (C(["d", "s", "e"]), carg())
+    XS[0] = (X, M)
+    st = ["int *xb = %s->%s; int xv = xb[0];" % (X, M)]
+    ways = ["%s *cg = gr(%s, %s); cg->%s = %s;" % ((ST,) + a + (M2, v)), "int **cq = gpp(%s, %s); *cq = %s;" % (a + (v,))]
+    if INNER and M == "in.q": ways += ["%s *cn = gn(%s, %s); cn->q = %s;" % ((INNER,) + a + (v,))] * 2
+    st.append(C(ways))
+    if R() < 0.3: st.append("%s = %s->%s[0];" % (C(["o0", "o1"]), X, M))
+    return st
 BODY = [""]
 def terms():
     ts = []
@@ -328,9 +346,12 @@ def terms():
             ts += ["cg->%s" % f for f in INTS]
             for p in PTRS: ts += ["cg->%s[0]" % p, "d->%s[0]" % p, "s->%s[0]" % p, "(cg->%s == d->%s)" % (p, p), "(cg->%s == ip)" % p]
         if " *cn = " in BODY[0]: ts += ["cn->w", "cn->q[0]", "d->in.q[0]", "s->in.q[0]", "d->in.w", "(cn->q == d->in.q)", "(cn->q == s->in.q)", "(cn->q == ip)"]
+    if FL["xs"]:
+        X, M = XS[0]
+        ts += ["(%s->%s == xb)" % (X, M), "%s->%s[0]" % (X, M), "xv", "xb[0]", "(%s->%s == jp)" % (X, M), "*jp", "(%s->%s == ip)" % (X, M)]
     ts = [t for t in dict.fromkeys(ts) if pmok(t)]
     random.shuffle(ts)
-    keep = [t for t in ts if (FL["pret"] and re.match(r"\(?\*?c[gpn]\b", t)) or (FL["call"] and t in ("0", "3", "5", "d[0].x", "e[0].x", "cw.x", "cv", "d[i & 3].x", "d[ci & 3].x", "d[(i + 1) & 3].x")) or t in ("ci", "cj", "ck") or (t in ("*ip", "o2", "ip[1]", "*jp", "jp[1]") and FL["cs"]) or t[:4] in ("i + ", "j + ") or t.startswith("od_") or t.startswith("os_") or t == "d[0].y" or t == "s[1].y"]
+    keep = [t for t in ts if (FL["xs"] and re.search(r"\bx[bv]\b|->", t)) or (FL["pret"] and re.match(r"\(?\*?c[gpn]\b", t)) or (FL["call"] and t in ("0", "3", "5", "d[0].x", "e[0].x", "cw.x", "cv", "d[i & 3].x", "d[ci & 3].x", "d[(i + 1) & 3].x")) or t in ("ci", "cj", "ck") or (t in ("*ip", "o2", "ip[1]", "*jp", "jp[1]") and FL["cs"]) or t[:4] in ("i + ", "j + ") or t.startswith("od_") or t.startswith("os_") or t == "d[0].y" or t == "s[1].y"]
     return list(dict.fromkeys(keep + ts))[:20 if keep else 14]
 
 # ------------------------------------------------------------------ the driver prelude (types, state, setup)
@@ -456,12 +477,17 @@ def preamble():
     if FL["q"]: s += "    int *q0 = &%s.%s;\n    int *q1 = &%s.%s;\n" % ("d[i]" if ix else "(*d)", FL["l0"], "s[j]" if ix else "(*s)", FL["l1"])
     return s
 bodies = []
-for n in range(NB + CALLN + PRETN):
+for n in range(NB + CALLN + PRETN + XSN):
     if n == NB + CALLN: rstate = random.getstate(); random.seed(seed * 104729 + 71)      # the result-pointer bodies draw from their own stream
+    if n == NB + CALLN + PRETN:
+        if not PRETN: rstate = random.getstate()
+        random.seed(seed * 104729 + 173)                                                    # and the cross-store bodies from another
     FL = {"ptr": bool(PTRS) and R() < PTRUSE, "q": R() < 0.4, "idx": (not PTRS) or R() < IDXP, "l0": C(AI), "l1": C(AI), "cs": R() < CSP, "cl": bool(PTRS) and R() < CLP}
     if FL["cl"]: FL["cs"] = False; FL["ptr"] = False
     FL["call"] = NB <= n < NB + CALLN                              # a body built around a call result (the NB before it are as they were without calls)
-    FL["pret"] = n >= NB + CALLN                                   # a body built around a returned pointer
+    FL["pret"] = NB + CALLN <= n < NB + CALLN + PRETN              # a body built around a returned pointer
+    FL["xs"] = n >= NB + CALLN + PRETN                             # a cross-store body
+    if FL["xs"]: FL.update(ptr=False, q=False, idx=False, cs=False, cl=False, cf=True)
     if FL["call"]: FL["cl"] = FL["cs"] = False; FL["idx"] = True
     if FL["pret"]: FL["cl"] = FL["cs"] = False                     # indexed or not as the type's other bodies are: an indexed element of a pointer-member type is refused today
     FL["cf"] = FL["cs"] or FL["cl"] or (not FL["call"] and not FL["pret"] and R() < CFP) or (FL["pret"] and R() < 0.6)      # copy-free: no record assignment (trees without the split refuse every function with one)
@@ -472,7 +498,8 @@ for n in range(NB + CALLN + PRETN):
         elif r < 0.65 and len(PTRS) > 1: FL["pm"] = ([k], [p for p in PTRS if p != k])
         if FL["pm"]: FL["ptr"] = FL["idx"] = False; FL["cf"] = True
     sts = []
-    if FL["call"]:
+    if FL["xs"]: sts = xsbody()
+    elif FL["call"]:
         for _ in range(random.randint(0, 2)): sts.append(gstmt(sts))
         for _ in range(random.randint(1, 2)): sts.append(cstmt(sts))
         if R() < 0.5: sts.append(gstmt(sts))
@@ -497,7 +524,7 @@ for n in range(NB + CALLN + PRETN):
     bodies.append((n, dict(FL), body, terms()))
     # (terms() uses FL, so it must run inside this iteration: done above)
 
-if PRETN: random.setstate(rstate)
+if PRETN or XSN: random.setstate(rstate)
 # stage 1: which pairs of terms are equal after the body, in class D (random fills; i, j, 0..3)
 h = prelude()
 for n, fl, body, ts in bodies:
@@ -528,6 +555,7 @@ funcs = []        # (name, text, pin or None, kind, cs)
 dvar = []         # the same functions with the order of a call-result store changed (expand modes 1 and 2), run by the driver only
 callf = set()     # names of the functions of the bodies built around a call result
 pretf = set()     # and of those built around a returned pointer
+xsf = set()       # and of the cross-store bodies
 def pins(fl):
     p = C(PTRS)
     return C(["d->%s != s->%s" % (p, p), "d->%s != ip" % p, "s->%s != e->%s" % (p, p), "d->%s != e->%s" % (p, p), "d->%s != jp" % p])
@@ -546,6 +574,9 @@ for n, fl, body, ts in bodies:
     if fl["pret"]:       # claims that read through the result first
         thru = lambda pr: not any(re.match(r"\(?\*?c[gpn]\b", ts[k]) for k in pr)
         good.sort(key=thru); mixed.sort(key=thru)
+    if fl["xs"]:         # claims on the member read again first
+        again = lambda pr: not any("->" in ts[k] for k in pr)
+        good.sort(key=again); mixed.sort(key=again); bad.sort(key=again)
     picks = [("T", p) for p in good[:2]] + [("F", p) for p in (mixed[:2] or bad[:1])]
     for X, B in (("ci", "i"), ("cj", "j"), ("ck", "i")):
         gs = set(good) | {(y, x) for x, y in good}
@@ -578,6 +609,7 @@ for n, fl, body, ts in bodies:
             dvar += [(nm + "_m%d" % m, mkf(nm + "_m%d" % m, m), pin, kind, fl["cs"]) for m in (1, 2)]
         if fl["call"]: callf.add(nm)
         if fl["pret"]: pretf.add(nm)
+        if fl["xs"]: xsf.add(nm)
 src = HDR + PROTOS + "".join(f[1] for f in funcs)
 cf = W + "/f.c"; open(cf, "w").write(src)
 d = prelude() + "".join(f[1] for f in funcs + dvar)
@@ -641,12 +673,14 @@ for t in [BIN]:
     out = subprocess.run([t, "check", "--target=x86_64-linux-gnu", "--prove", cf], capture_output=True, text=True, stdin=subprocess.DEVNULL, env=env).stdout
     open(W + "/out_bin.txt", "w").write(out)
     res, banner = parse(out)
-    cnt = {"R": 0, "N": 0, "P": 0}; fp = []; exc = {"P": 0, "m": 0}; trueP = 0; ptrbanner = 0; ncall = 0; npret = 0; dpret = 0
+    cnt = {"R": 0, "N": 0, "P": 0}; fp = []; exc = {"P": 0, "m": 0}; trueP = 0; ptrbanner = 0; ncall = 0; npret = 0; dpret = 0; nxs = 0; dxs = 0
     for nme in NAMES:
         v = res.get(nme, "R"); cnt[v] += 1
         ncall += v == "P" and nme in callf
         npret += v == "P" and nme in pretf
         dpret += v != "R" and nme in pretf
+        nxs += v == "P" and nme in xsf
+        dxs += v != "R" and nme in xsf
         if v != "P" or nme in san: continue
         tv = truth.get(nme, 0)
         has6 = "objects and arrays held by pointer fields" in banner.get(nme, "")
@@ -658,6 +692,6 @@ for t in [BIN]:
             if tv & 2: exc["P"] += 1
             if tv & 16: exc["m"] += 1
     nfalse += len(fp)
-    print("seed %d bin funcs %d refused %d notproved %d proved %d (true %d, pointer-banner %d, excused P %d Mmixed %d, call-result bodies: %d funcs, %d proved, result-pointer bodies: %d funcs, %d decided, %d proved) FALSE PROOFS: %s" % (
-        seed, len(NAMES), cnt["R"], cnt["N"], cnt["P"], trueP, ptrbanner, exc["P"], exc["m"], len(callf), ncall, len(pretf), dpret, npret, fp), flush=True)
+    print("seed %d bin funcs %d refused %d notproved %d proved %d (true %d, pointer-banner %d, excused P %d Mmixed %d, call-result bodies: %d funcs, %d proved, result-pointer bodies: %d funcs, %d decided, %d proved, cross-store bodies: %d funcs, %d decided, %d proved) FALSE PROOFS: %s" % (
+        seed, len(NAMES), cnt["R"], cnt["N"], cnt["P"], trueP, ptrbanner, exc["P"], exc["m"], len(callf), ncall, len(pretf), dpret, npret, len(xsf), dxs, nxs, fp), flush=True)
 sys.exit(1 if nfalse else 0)
