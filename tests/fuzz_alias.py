@@ -282,7 +282,7 @@ def pstmt(done=()):
     return C(uses)
 # A result-pointer body that stores a pointer member and then reads one the stored cell may be is refused ("a pointer read after the
 # function may have re-pointed it"), so a free mix of both tests little.  FL["pm"] = (members stored, members read) keeps the two apart:
-# no member is stored, or (a type with two) one is stored and the others are read.  Such a body names neither local record (their
+# no member is stored, or one is stored and the others (if any) are read.  Such a body names neither local record (their
 # member-by-member setup stores every pointer member) nor a whole-record copy through the result.
 PMRE = re.compile(r"(?:->|\.)(%s)\b(\s*=(?!=))?" % "|".join(sorted(map(re.escape, PTRS), key=len, reverse=True))) if PTRS else None
 def pmok(g):
@@ -495,7 +495,7 @@ for n in range(NB + CALLN + PRETN + XSN):
     if FL["pret"] and PTRS:
         r = R(); k = C(PTRS)
         if r < 0.40: FL["pm"] = ([], PTRS)
-        elif r < 0.65 and len(PTRS) > 1: FL["pm"] = ([k], [p for p in PTRS if p != k])
+        elif r < 0.65: FL["pm"] = ([k], [p for p in PTRS if p != k])      # with one pointer member: stored, never read
         if FL["pm"]: FL["ptr"] = FL["idx"] = False; FL["cf"] = True
     sts = []
     if FL["xs"]: sts = xsbody()
