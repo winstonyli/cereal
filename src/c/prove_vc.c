@@ -290,8 +290,9 @@ static Val field_access(Ctx *x, St *s, uint32_t fld, int *f, uint32_t *offp, boo
 
 /* A load at node n of the pointer cell at byte offset off of allocation al (W4): a cell the function stores to refuses when a sibling
  * may write it (seq_pois would hand back another term).  A stale cell (a call may have re-pointed it) gives each of its path objects a
- * new object when cell_remakable says nothing else names them, else refuses; stale itself is tested here, never through seq_pois.  A
- * cell with no slot is stored by nothing the walk runs.  lo: the access log's length before the load's operand. */
+ * new object when cell_remakable says nothing else names them, else refuses; stale itself is tested here, never through seq_pois.  Either
+ * way the read is logged, so a sibling store to the cell is unsequenced against it.  A cell with no slot is stored by nothing the walk
+ * runs.  lo: the access log's length before the load's operand. */
 static void cell_read(Ctx *x, St *s, uint32_t n, int al, uint32_t off, uint32_t lo)
 {
     int c = cell_find(x, al, off);
@@ -299,8 +300,8 @@ static void cell_read(Ctx *x, St *s, uint32_t n, int al, uint32_t off, uint32_t 
     size_t i;
     if (c < 0)
         return;
+    seq_check(x, s, nd(x->L, n)->loc, &lo, &hi, 1, logacc(x, s, c, (Addr){0, 0}, false));
     if (s->loc[c]) {
-        seq_check(x, s, nd(x->L, n)->loc, &lo, &hi, 1, logacc(x, s, c, (Addr){0, 0}, false));
         if (seq_pois(x, n, c, s->loc[c]) != s->loc[c])
             unsup(x, "a pointer read after the function may have re-pointed it");
         return;

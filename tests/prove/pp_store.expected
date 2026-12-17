@@ -63,7 +63,9 @@ arg_order1: assuming pointer parameters are distinct allocations, struct-pointer
       with $len(a) = 18446744073709551615
 arg_order1: 0 proved, 1 not proved, 0 unsupported
 arg_order2: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-arg_order2: 0 proved, 0 not proved, 0 unsupported
+  pp_store.c:77:44  not proved (sat)       unsequenced access
+      with $len(a) = 18446744073709551615
+arg_order2: 0 proved, 1 not proved, 0 unsupported
 ens: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
   pp_store.c:80:1  not proved (sat)       ensures
       with $len(s) = 18446744073709551615

@@ -81,6 +81,24 @@ int child(struct S *s) { s->nx->buf[0] = 2; s->nx = (struct S *)mk(8); return s-
 /* ---- not fresh stores, so the read is of a stale cell: a new object (cell_read), not proved ---- */
 int idx_after(struct S *s, char *a, int i) { s->buf = a; s[i].buf = mk(8); a[0] = 1; s->buf[0] = 2; return 10 / (a[0] - 2); }
 int not_call(struct S *s, char *a) { s->buf = a; return s->buf[0]; }
+/* the stale read is still an access: unsequenced against a sibling store to the same cell (j == 0) */
+int unseq_store_read(struct S *s, long j, char *b)
+{
+#pragma cereal requires $len(s) >= 4 && j >= 0 && j < 4
+    return ((s[j].buf = b), 0) + (s->buf != 0);
+}
+int unseq_stale_store_read(struct S *s, long i, long j, char *a, char *b)
+{
+#pragma cereal requires $len(s) >= 4 && i >= 0 && i < 4 && j >= 0 && j < 4
+    s[i].buf = a;
+    return ((s[j].buf = b), 0) + (s->buf != 0);
+}
+int unseq_stale_read_store(struct S *s, long i, long j, char *a, char *b)
+{
+#pragma cereal requires $len(s) >= 4 && i >= 0 && i < 4 && j >= 0 && j < 4
+    s[i].buf = a;
+    return (s->buf != 0) + ((s[j].buf = b), 0);
+}
 
 /* ---- what must not be proved ---- */
 int old_len(struct S *s)

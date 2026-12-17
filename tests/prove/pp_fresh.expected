@@ -62,60 +62,77 @@ not_call: assuming pointer parameters are distinct allocations, struct-pointer p
   pp_fresh.c:83:63  not proved (sat)       bounds read s->buf
       with $len(s) = 18446744073709551615
 not_call: 0 proved, 1 not proved, 0 unsupported
+unseq_store_read: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  pp_fresh.c:88:15  proved                 bounds write s
+  pp_fresh.c:88:32  not proved (sat)       unsequenced access
+      with $len(s) = 9223372036854775808, j = 0
+unseq_store_read: 1 proved, 1 not proved, 0 unsupported
+unseq_stale_store_read: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  pp_fresh.c:93:6  proved                 bounds write s
+  pp_fresh.c:94:15  proved                 bounds write s
+  pp_fresh.c:94:32  not proved (sat)       unsequenced access
+      with $len(s) = 9223372036854775808, i = 0, j = 0
+unseq_stale_store_read: 2 proved, 1 not proved, 0 unsupported
+unseq_stale_read_store: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  pp_fresh.c:99:6  proved                 bounds write s
+  pp_fresh.c:100:31  proved                 bounds write s
+  pp_fresh.c:100:26  not proved (sat)       unsequenced access
+      with $len(s) = 9223372036854775808, i = 0, j = 0
+unseq_stale_read_store: 2 proved, 1 not proved, 0 unsupported
 old_len: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  pp_fresh.c:90:18  not proved (sat)       bounds read s->buf
-      with $len(s) = 18446744073709551615, $len(s->buf) = 101, $len(mk()@89:16) = 0
+  pp_fresh.c:108:18  not proved (sat)       bounds read s->buf
+      with $len(s) = 18446744073709551615, $len(s->buf) = 101, $len(mk()@107:16) = 0
 old_len: 0 proved, 1 not proved, 0 unsupported
 old_content: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  pp_fresh.c:95:11  proved                 bounds write s->buf
-  pp_fresh.c:97:15  not proved (sat)       bounds read s->buf
-      with $len(s) = 18446744073709551615, $len(s->buf) = 18446744073692774399, $len(mk()@96:16) = 0
-  pp_fresh.c:97:34  not proved (sat)       divisor
-      with $len(s) = 18446744073709551615, $len(s->buf) = 9223372036854775807, $len(mk()@96:16) = 18446744073709551615
+  pp_fresh.c:113:11  proved                 bounds write s->buf
+  pp_fresh.c:115:15  not proved (sat)       bounds read s->buf
+      with $len(s) = 18446744073709551615, $len(s->buf) = 18446744073692774399, $len(mk()@114:16) = 0
+  pp_fresh.c:115:34  not proved (sat)       divisor
+      with $len(s) = 18446744073709551615, $len(s->buf) = 9223372036854775807, $len(mk()@114:16) = 18446744073709551615
 old_content: 1 proved, 2 not proved, 0 unsupported
 null_after: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  pp_fresh.c:104:27  not proved (sat)       divisor
-      with $len(s) = 18446744073709551615, $len(s->buf) = 18446744073709551358, $len(mk()@103:16) = 0
+  pp_fresh.c:122:27  not proved (sat)       divisor
+      with $len(s) = 18446744073709551615, $len(s->buf) = 18446744073709551358, $len(mk()@121:16) = 0
 null_after: 0 proved, 1 not proved, 0 unsupported
 loop_after: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  pp_fresh.c:112:1  proved                 invariant holds on entry
-  pp_fresh.c:113:15  not proved (sat)       bounds write s->buf
+  pp_fresh.c:130:1  proved                 invariant holds on entry
+  pp_fresh.c:131:15  not proved (sat)       bounds write s->buf
       with $len(s) = 18446744073709551615, $len(s->buf) = 9218868085173468374, n = 9218868085173468374
-  pp_fresh.c:112:1  proved                 invariant preserved
+  pp_fresh.c:130:1  proved                 invariant preserved
 loop_after: 2 proved, 1 not proved, 0 unsupported
 unseq: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  pp_fresh.c:120:15  not proved (sat)       unsequenced access
+  pp_fresh.c:138:15  not proved (sat)       unsequenced access
       with $len(s) = 18446744073709551615, $len(s->buf) = 101
 unseq: 0 proved, 1 not proved, 0 unsupported
 loop_before: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  pp_fresh.c:128:1  proved                 invariant holds on entry
-  pp_fresh.c:129:15  proved                 bounds write s->buf
-  pp_fresh.c:128:1  proved                 invariant preserved
+  pp_fresh.c:146:1  proved                 invariant holds on entry
+  pp_fresh.c:147:15  proved                 bounds write s->buf
+  pp_fresh.c:146:1  proved                 invariant preserved
 loop_before: 3 proved, 0 not proved, 0 unsupported
 null_before: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  pp_fresh.c:138:24  proved                 divisor
+  pp_fresh.c:156:24  proved                 divisor
 null_before: 1 proved, 0 not proved, 0 unsupported
 ens_len: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  pp_fresh.c:147:1  not proved (sat)       ensures
-      with $len(s) = 18446744073709551615, $len(s->buf) = 8, $len(mk()@148:16) = 0
+  pp_fresh.c:165:1  not proved (sat)       ensures
+      with $len(s) = 18446744073709551615, $len(s->buf) = 8, $len(mk()@166:16) = 0
 ens_len: 0 proved, 1 not proved, 0 unsupported
 ens_join: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  pp_fresh.c:153:1  proved                 ensures
+  pp_fresh.c:171:1  proved                 ensures
 ens_join: 1 proved, 0 not proved, 0 unsupported
 inv_len: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  pp_fresh.c:160:1  proved                 invariant holds on entry
-  pp_fresh.c:160:1  not proved (sat)       invariant preserved
-      with $len(s) = 18446744073709551615, $len(s->buf) = 8, $len(mk()@161:20) = 0, n = -9223372036854775807
+  pp_fresh.c:178:1  proved                 invariant holds on entry
+  pp_fresh.c:178:1  not proved (sat)       invariant preserved
+      with $len(s) = 18446744073709551615, $len(s->buf) = 8, $len(mk()@179:20) = 0, n = -9223372036854775807
 inv_len: 1 proved, 1 not proved, 0 unsupported
 path_holder: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  pp_fresh.c:164:39  not proved (sat)       bounds write s->nx
+  pp_fresh.c:182:39  not proved (sat)       bounds write s->nx
       with $len(s) = 18446744073709551615, $len(s->nx) = 0
-  pp_fresh.c:164:65  proved                 valid pointer for s->nx
-  pp_fresh.c:164:69  not proved (sat)       bounds read s->nx->in
-      with $len(s) = 18446744073709551615, $len(s->nx) = 18446744073709551615, $len(mki()@164:47) = 0
+  pp_fresh.c:182:65  proved                 valid pointer for s->nx
+  pp_fresh.c:182:69  not proved (sat)       bounds read s->nx->in
+      with $len(s) = 18446744073709551615, $len(s->nx) = 18446744073709551615, $len(mki()@182:47) = 0
 path_holder: 1 proved, 2 not proved, 0 unsupported
 local_holder: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  pp_fresh.c:165:74  not proved (sat)       bounds read o->in
-      with $len(mki()@165:57) = 0
+  pp_fresh.c:183:74  not proved (sat)       bounds read o->in
+      with $len(mki()@183:57) = 0
 local_holder: 0 proved, 1 not proved, 0 unsupported
 exit 1
