@@ -73,10 +73,12 @@ int local_off(struct S *s)
     return r;
 }
 
-/* ---- what stays refused ---- */
+/* ---- what stays refused: something else names the path object (path_named) ---- */
 int alias_read(struct S *s) { char *o = s->buf; s->buf = mk(8); s->buf[0] = 2; return 10 / (o[0] - 1); }
 int alias_entry(struct S *s) { char *o = s->buf; o++; s->buf = mk(8); s->buf[0] = 2; return 10 / (o[0] - 1); }
 int child(struct S *s) { s->nx->buf[0] = 2; s->nx = (struct S *)mk(8); return s->nx->buf[0]; }
+
+/* ---- not fresh stores, so the read is of a stale cell: a new object (cell_read), not proved ---- */
 int idx_after(struct S *s, char *a, int i) { s->buf = a; s[i].buf = mk(8); a[0] = 1; s->buf[0] = 2; return 10 / (a[0] - 2); }
 int not_call(struct S *s, char *a) { s->buf = a; return s->buf[0]; }
 

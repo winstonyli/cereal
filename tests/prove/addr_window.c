@@ -114,7 +114,7 @@ int b_read(struct RQ *p)
     return w->ptr[0];
 }
 
-/* (c) refused: the field is re-pointed through the parent, then read through the window */
+/* (c) not proved: the field is re-pointed through the parent, then read through the window (a stale cell: a new object) */
 int c_repoint(struct RQ *p, int *x)
 {
 #pragma cereal requires $len(p) >= 1 && $len(p->q.ptr) >= 1 && $len(x) >= 1
@@ -123,7 +123,7 @@ int c_repoint(struct RQ *p, int *x)
     return w->ptr[0];
 }
 
-/* refused: the reverse order */
+/* not proved: the reverse order */
 int c_repoint_rev(struct RQ *p, int *x)
 {
 #pragma cereal requires $len(p) >= 1 && $len(p->q.ptr) >= 1 && $len(x) >= 1

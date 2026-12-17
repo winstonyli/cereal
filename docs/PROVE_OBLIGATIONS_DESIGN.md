@@ -279,8 +279,9 @@ the generator `tests/fuzz_alias.py`. What the model still assumes is banner entr
   symbolic base: objects that may be one share it. Typed objects overlap only when one is the other or its inline member, so
   the key is the innermost record on the access's way down to the member that is some object's own record, and the offset
   there, whenever a free object holds that record (a free `struct R` may be the member `r` of a parameter's `struct Q`, and
-  the reverse); otherwise the home allocation and its offset. A read of a cell a store may have re-pointed refuses the
-  function (`tests/prove/cell_member.c`). The last level is the pointer itself: an object of pointer elements (a `T **`'s
+  the reverse); otherwise the home allocation and its offset. A read of a cell a store may have re-pointed gives each of
+  its path objects a new object, or refuses the function when something else names one (`cell_read`, `path_named`, 2026-12-17;
+  `tests/prove/cell_member.c`, `pp_store.c`). The last level is the pointer itself: an object of pointer elements (a `T **`'s
   pointee, an array of pointers) is an object of type `T *`, so when one exists a `T *` member's cell is keyed by that
   pointer type (qualifiers aside at every depth) at offset 0, and shared when a free object holds a `T *` (the functions
   `pp*` of the test). `void *` is a type like any other here (`PARKED.md`). Cost on the corpus: 4 functions that store

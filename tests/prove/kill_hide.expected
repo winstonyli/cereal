@@ -38,7 +38,13 @@ after_store: assuming pointer parameters are distinct allocations, struct-pointe
   kill_hide.c:73:22  not proved (sat)       requires of needn
       with $len(s) = 18446744073709551615
 after_store: 1 proved, 1 not proved, 0 unsupported
-after_store_p: unsupported: a pointer read after the function may have re-pointed it
+after_store_p: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  kill_hide.c:80:22  proved                 valid pointer for need9
+  kill_hide.c:80:22  not proved (sat)       requires of need9
+      with $len(s) = 18446744073709551615, $len(s->p) = 12
+  kill_hide.c:80:38  not proved (sat)       bounds read a
+      with $len(s) = 18446744073709551615, $len(s->p) = 12, $len(a) = 0
+after_store_p: 1 proved, 2 not proved, 0 unsupported
 beside: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
   kill_hide.c:87:22  proved                 valid pointer for needn
   kill_hide.c:87:22  not proved (sat)       requires of needn

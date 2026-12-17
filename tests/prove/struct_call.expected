@@ -165,7 +165,12 @@ volatile_refused: unsupported: a field that is not one of the pointer's integer 
 pointer_leaf: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
   struct_call.c:321:1  proved                 ensures
 pointer_leaf: 1 proved, 0 not proved, 0 unsupported
-pointer_leaf_read: unsupported: a pointer read after the function may have re-pointed it
+pointer_leaf_read: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  struct_call.c:330:16  not proved (sat)       bounds read d->p
+      with $len(d) = 4611686018427387902, $len(d->p) = 18446744073709551614
+  struct_call.c:330:27  proved                 bounds read d->p
+  struct_call.c:328:1  proved                 ensures
+pointer_leaf_read: 2 proved, 1 not proved, 0 unsupported
 args_store_refused: unsupported: a field that is not one of the pointer's integer arrays
 ptr_read_refused: unsupported: the value of a void or record-typed call
 ptr_read_idx_refused: unsupported: a field that is not one of the pointer's integer arrays

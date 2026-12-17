@@ -221,5 +221,8 @@ PsT seq_pois(Ctx *x, uint32_t n, int c, PsT cur);
 void seq_hide(Ctx *x, St *s, uint32_t n, PsT *keep);
 int store_cell(Ctx *x, uint32_t tg);     /* prove_scan.c */
 int fresh_store(Ctx *x, uint32_t st);    /* prove_scan.c */
+bool path_named(Ctx *x, int P);
+int path_cell(Ctx *x, int al);
+bool cell_remakable(Ctx *x, int c);
 
 #endif

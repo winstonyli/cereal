@@ -638,27 +638,73 @@ int fresh_store(Ctx *x, uint32_t st)
     h = chain_alloc(x, d);
     if (h < 0 || !x->al.data[h].rec || (P = path_at(x, h, off)) < 0)
         return -1;
+    if (path_named(x, P))
+        return -1;
     hh = h;
     ho = off;
     hk = cell_key(x, &hh, &ho);
     for (i = 0; i < x->al.len; i++) {
         int a = x->al.data[i].parent;
         uint32_t ao = x->al.data[i].poff;
-        if (a == P)
-            return -1;
         if (hk && (int)i != P && a >= 0 && !x->al.data[i].win && cell_key(x, &a, &ao) == hk && ao == ho)      /* (e) another path shares the holder's cell (its holder may be this one): the new object is not the only one */
             return -1;
     }
-    for (i = 0; i < x->lb.len; i++)
-        if (x->lb.data[i].al == P)
-            return -1;
-    for (i = 0; i < x->sl.len; i++)
-        if ((x->sl.data[i].kind == SK_PTR || x->sl.data[i].kind == SK_PREG) && x->sl.data[i].al == P)
-            return -1;
     return P;
 }
 
-/* A slot per pointer cell the function stores to (W1), and a length slot per path allocation a fresh store re-makes.  The holder must be known, and neither be nor lie under an element of an array
+/* Does anything but its holder's cell name path allocation P: a child of it, a bound alias, a pointer entry?  A pointer to it held
+ * across a re-make would name the old object in the code and the new one after it (fresh_store's (d); a stale cell read, cell_read). */
+bool path_named(Ctx *x, int P)
+{
+    size_t i;
+    for (i = 0; i < x->al.len; i++)
+        if (x->al.data[i].parent == P)
+            return true;
+    for (i = 0; i < x->lb.len; i++)
+        if (x->lb.data[i].al == P)
+            return true;
+    for (i = 0; i < x->sl.len; i++)
+        if ((x->sl.data[i].kind == SK_PTR || x->sl.data[i].kind == SK_PREG) && x->sl.data[i].al == P)
+            return true;
+    return false;
+}
+
+/* The pointer cell whose path allocation al is (a load through the cell reaches al), else -1.  A window is not one. */
+int path_cell(Ctx *x, int al)
+{
+    const Alloc *a = &x->al.data[al];
+    return a->parent < 0 || a->win ? -1 : cell_find(x, a->parent, a->poff);
+}
+
+/* May a read of stale cell c re-make its objects (cell_read): each path allocation of c has its length slot (scan_cells) and nothing
+ * else names it (path_named)?  Then the read gives each a new object, which the function has not seen, instead of refusing. */
+bool cell_remakable(Ctx *x, int c)
+{
+    size_t i;
+    for (i = 0; i < x->al.len; i++)
+        if (path_cell(x, (int)i) == c && (obj_slot(x, (int)i, 0) < 0 || path_named(x, (int)i)))
+            return false;
+    return true;
+}
+
+/* A length slot for path allocation P, and per class its slot and base (aaddr reads the pair as neighbours), unless it has them. */
+static void len_slots(Ctx *x, int P)
+{
+    Slot sl;
+    uint32_t at;
+    if (obj_slot(x, P, 0) >= 0)
+        return;
+    memset(&sl, 0, sizeof sl);
+    sl.sym = SYM_NONE; sl.w = 64; sl.kind = SK_LEN; sl.al = P;
+    vec_push(&x->sl, sl);
+    for (at = 1; at <= 8; at++)
+        if (x->cmask >> (at - 1) / 2 & 1) {
+            sl.off = at; sl.w = at % 2 ? PS_SLOTW : 64;
+            vec_push(&x->sl, sl);
+        }
+}
+
+/* A slot per pointer cell the function stores to (W1), and a length slot per path allocation a fresh store or a stale read may re-make.  The holder must be known, and neither be nor lie under an element of an array
  * of pointers: that allocation is one per load site, so another load of the same element would be another cell and read as present.
  * A pointer stored through an integer or struct allocation gets no cell: the store refuses (ev_store). */
 static void scan_cells(Ctx *x)
@@ -701,19 +747,12 @@ static void scan_cells(Ctx *x)
     }
     for (i = 0; i < e->nodes.len; i++) {
         int P = fresh_store(x, (uint32_t)i);
-        Slot sl;
-        uint32_t at;
-        if (P < 0 || obj_slot(x, P, 0) >= 0)
-            continue;
-        memset(&sl, 0, sizeof sl);
-        sl.sym = SYM_NONE; sl.w = 64; sl.kind = SK_LEN; sl.al = P;
-        vec_push(&x->sl, sl);
-        for (at = 1; at <= 8; at++)         /* and, per class, its slot and base (aaddr reads the pair as neighbours) */
-            if (x->cmask >> (at - 1) / 2 & 1) {
-                sl.off = at; sl.w = at % 2 ? PS_SLOTW : 64;
-                vec_push(&x->sl, sl);
-            }
+        if (P >= 0)
+            len_slots(x, P);
     }
+    for (i = 0; i < x->al.len; i++)         /* a stale read of a cell may re-make its path objects (cell_remakable) */
+        if (path_cell(x, (int)i) >= 0 && !ptr_elems(x, x->al.data[i].parent))
+            len_slots(x, (int)i);
 }
 
 /* The integer arrays of one width are one SMT array (a class) when one of them belongs to a free allocation (a call result or a path:

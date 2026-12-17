@@ -514,22 +514,23 @@ int ptr_alone_false(struct PA *d, struct PA *s)
     d[3] = *s;
     return 1;
 }
-/* a load through a copied pointer is refused: directly, through a window (the destination is d[1]) and at a loop head */
-int pload_refused(struct PF *d, struct PF *s)
+/* a load through a copied pointer reads a stale cell, which gives a new object (cell_read): directly, through a window (the destination is
+ * d[1]; the cell is shared by every struct PF, so d->p is stale too) and at a loop head */
+int pload_false(struct PF *d, struct PF *s)
 {
 #pragma cereal requires $len(s->p) >= 1 && $len(d->p) >= 1
 #pragma cereal ensures return == 1
     *d = *s;
     return *d->p == 0 && 1;
 }
-int pload_win_refused(struct PF *d, struct PF *s)
+int pload_win_false(struct PF *d, struct PF *s)
 {
 #pragma cereal requires $len(d) >= 4 && $len(s->p) >= 1 && $len(d->p) >= 1
 #pragma cereal ensures return == 1
     d[1] = *s;
     return *d->p == 0 && 1;
 }
-int pload_loop_refused(struct PF *d, struct PF *s, unsigned n)
+int pload_loop_true(struct PF *d, struct PF *s, unsigned n)
 {
 #pragma cereal requires $len(s->p) >= 1 && $len(d->p) >= 1 && n <= 4
 #pragma cereal ensures return == 1
@@ -570,7 +571,8 @@ int paddr_src_refused(struct T *t)
     return 1;
 }
 /* The destination's address reads t->self, which may be t itself (a cyclic struct is legal): the copy's stores may re-point t->self between the
- * leaf stores and the address would be read again, so the function is refused (paddr_dst_*); bound first (paddr_bound_*), the address is read once
+ * leaf stores and the address is read again, stale, so the later leaves go to a new object (cell_read) and their bounds are not proved
+ * (paddr_dst_*: sound, weaker than C, which reads the address once); bound first (paddr_bound_*), the address is read once
  * and the twins are decided on the stores alone.  An integer read in an address (d[*d->p & 3]) is hoisted, so it too is read once. */
 int paddr_bound_true(struct T *t, struct T *s)
 {

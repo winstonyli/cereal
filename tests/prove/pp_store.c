@@ -1,5 +1,5 @@
-/* W (docs/PROVE_POINTEE_C1_PLAN.md): a pointer store changes no memory term; it makes its cell (holder allocation, byte offset) stale,
- * and a stale cell refuses to load.  So a function that writes pointers and never reads them back translates. */
+/* W (docs/PROVE_POINTEE_C1_PLAN.md): a pointer store changes no memory term; it makes its cell (holder allocation, byte offset) stale.
+ * A load of a stale cell gives each of its path objects a new object when nothing else names them (cell_read), else refuses. */
 struct S { char *buf; long n; char *p; };
 struct C { struct C *top; struct C *prev; int v; };
 struct H { struct S *in; };
@@ -42,7 +42,7 @@ void fill(char **out, long n, char *q)
 }
 void local_obj(char *q) { struct S o; o.p = q; o.n = 1; }
 
-/* what refuses: a load after the function may have re-pointed the cell */
+/* a load after the function may have re-pointed the cell: a new object, so the bounds are not proved */
 int read_back(struct S *s, char *a) { s->buf = a; return s->buf[100]; }
 int cond_store(struct S *s, char *a, int c) { if (c) s->buf = a; return s->buf[100]; }
 int loop_carry(struct S *s, char *a, long n)
@@ -114,8 +114,9 @@ int join(struct S *s, char *a, int c)
     return r + s->buf[0];
 }
 
-/* ---- a call beside a sibling that re-points a field its contract reads: the contract's read refuses (seq_hide), since the
- * sibling's store may run before the call.  The integer case is `sib_int`: the contract sees a fresh array. ---- */
+/* ---- a call beside a sibling that re-points a field its contract reads: the contract reads a stale cell (seq_hide), since the
+ * sibling's store may run before the call, so it sees a new object and the requires is not proved.  The integer case is `sib_int`:
+ * the contract sees a fresh array. ---- */
 int add2(int a, int b);
 int need9(struct S *s)
 {
@@ -127,22 +128,22 @@ int needn(struct S *s)
 #pragma cereal requires s->n == 3
     return 0;
 }
-int sib_post(struct S *s)       /* refused: `*s->p++` may run first */
+int sib_post(struct S *s)       /* not proved: `*s->p++` may run first */
 {
 #pragma cereal requires $len(s->p) >= 9
     return add2(need9(s), *s->p++);
 }
-int sib_store(struct S *s, char *a)     /* refused */
+int sib_store(struct S *s, char *a)     /* not proved */
 {
 #pragma cereal requires $len(s->p) >= 9 && $len(a) >= 1
     return add2(need9(s), (s->p = a)[0]);
 }
-int sib_after(struct S *s, char *a)     /* refused: the same with the store on the left */
+int sib_after(struct S *s, char *a)     /* not proved: the same with the store on the left */
 {
 #pragma cereal requires $len(s->p) >= 9 && $len(a) >= 1
     return add2((s->p = a)[0], need9(s));
 }
-int sib_fresh(struct S *s)      /* refused: a fresh store beside the call */
+int sib_fresh(struct S *s)      /* not proved: a fresh store beside the call */
 {
 #pragma cereal requires $len(s->p) >= 9
     return add2(need9(s), (s->p = mk())[0]);

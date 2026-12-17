@@ -299,48 +299,76 @@ ptr_alone_false: assuming pointer parameters are distinct allocations, struct-po
       with $len(s) = 18446744073709551615, $len(d) = 3
   struct_copy.c:513:1  proved                 ensures
 ptr_alone_false: 1 proved, 1 not proved, 0 unsupported
-pload_refused: unsupported: a pointer read after the function may have re-pointed it
-pload_win_refused: unsupported: a pointer read after the function may have re-pointed it
-pload_loop_refused: unsupported: a pointer read after the function may have re-pointed it
+pload_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  struct_copy.c:524:12  not proved (sat)       bounds read d->p
+      with $len(s) = 4611686018427387903, $len(s->p) = 18446744073709420542, $len(d) = 4611686018427387903, $len(d->p) = 18446744073709551614
+  struct_copy.c:522:1  not proved (sat)       ensures
+      with $len(s) = 1, $len(s->p) = 2, $len(d) = 1, $len(d->p) = 2
+pload_false: 0 proved, 2 not proved, 0 unsupported
+pload_win_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  struct_copy.c:530:6  proved                 bounds write d
+  struct_copy.c:531:12  not proved (sat)       bounds read d->p
+      with $len(d) = 4, $len(s) = 1, $len(s->p) = 1, $len(d->p) = 1
+  struct_copy.c:529:1  not proved (sat)       ensures
+      with $len(d) = 8, $len(s) = 1, $len(s->p) = 2, $len(d->p) = 2
+pload_win_false: 1 proved, 2 not proved, 0 unsupported
+pload_loop_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  struct_copy.c:540:1  proved                 invariant holds on entry
+  struct_copy.c:541:13  not proved (sat)       bounds read d->p
+      with $len(s) = 2305843009213693952, $len(s->p) = 1, $len(d) = 1, $len(d->p) = 1, n = 3
+  struct_copy.c:540:1  proved                 invariant preserved
+  struct_copy.c:536:1  proved                 ensures
+pload_loop_true: 3 proved, 1 not proved, 0 unsupported
 alias_proves: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  struct_copy.c:551:13  proved                 bounds read d->p
-  struct_copy.c:553:12  proved                 bounds read d->p
-  struct_copy.c:549:1  not proved (sat)       ensures
+  struct_copy.c:552:13  proved                 bounds read d->p
+  struct_copy.c:554:12  proved                 bounds read d->p
+  struct_copy.c:550:1  not proved (sat)       ensures
       with $len(d) = 8, $len(d->p) = 2, $len(s) = 2305843009213693952
 alias_proves: 2 proved, 1 not proved, 0 unsupported
 alias_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  struct_copy.c:560:13  proved                 bounds read d->p
-  struct_copy.c:562:12  proved                 bounds read d->p
-  struct_copy.c:558:1  not proved (sat)       ensures
+  struct_copy.c:561:13  proved                 bounds read d->p
+  struct_copy.c:563:12  proved                 bounds read d->p
+  struct_copy.c:559:1  not proved (sat)       ensures
       with $len(d) = 2305843009213693952, $len(d->p) = 1024, $len(s) = 35184372088832
 alias_false: 2 proved, 1 not proved, 0 unsupported
 paddr_src_refused: unsupported: a pointer read after the function may have re-pointed it
 paddr_bound_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  struct_copy.c:580:5  proved                 bounds write t->self
-  struct_copy.c:581:15  proved                 bounds read t->self
-  struct_copy.c:578:1  proved                 ensures
+  struct_copy.c:582:5  proved                 bounds write t->self
+  struct_copy.c:583:15  proved                 bounds read t->self
+  struct_copy.c:580:1  proved                 ensures
 paddr_bound_true: 3 proved, 0 not proved, 0 unsupported
 paddr_bound_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  struct_copy.c:588:17  proved                 bounds read t->self
-  struct_copy.c:589:5  proved                 bounds write t->self
-  struct_copy.c:590:15  proved                 bounds read t->self
-  struct_copy.c:586:1  not proved (sat)       ensures
+  struct_copy.c:590:17  proved                 bounds read t->self
+  struct_copy.c:591:5  proved                 bounds write t->self
+  struct_copy.c:592:15  proved                 bounds read t->self
+  struct_copy.c:588:1  not proved (sat)       ensures
       with $len(t) = 18446744073709551615, $len(t->self) = 2, $len(s) = 1
 paddr_bound_false: 3 proved, 1 not proved, 0 unsupported
-paddr_dst_true: unsupported: a pointer read after the function may have re-pointed it
-paddr_dst_false: unsupported: a pointer read after the function may have re-pointed it
+paddr_dst_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  struct_copy.c:598:5  not proved (sat)       bounds write t->self
+      with $len(t) = 18446744073709551615, $len(t->self) = 4611686018427387902, $len(s) = 4611686018427387903
+  struct_copy.c:597:1  proved                 ensures
+paddr_dst_true: 1 proved, 1 not proved, 0 unsupported
+paddr_dst_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  struct_copy.c:605:23  proved                 bounds read t->self
+  struct_copy.c:606:5  not proved (sat)       bounds write t->self
+      with $len(t) = 18446744073709551615, $len(t->self) = 4611686018427387903, $len(s) = 4611686018427387903
+  struct_copy.c:607:21  proved                 bounds read t->self
+  struct_copy.c:604:1  not proved (sat)       ensures
+      with $len(t) = 18446744073709551615, $len(t->self) = 2, $len(s) = 1
+paddr_dst_false: 2 proved, 2 not proved, 0 unsupported
 paddr_int_true: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  struct_copy.c:611:7  proved                 bounds read d->p
-  struct_copy.c:611:6  proved                 bounds write d
-  struct_copy.c:610:1  proved                 ensures
+  struct_copy.c:613:7  proved                 bounds read d->p
+  struct_copy.c:613:6  proved                 bounds write d
+  struct_copy.c:612:1  proved                 ensures
 paddr_int_true: 3 proved, 0 not proved, 0 unsupported
 paddr_int_false: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  struct_copy.c:618:13  proved                 bounds read d->p
-  struct_copy.c:619:15  proved                 bounds read d
-  struct_copy.c:620:7  proved                 bounds read d->p
-  struct_copy.c:620:6  proved                 bounds write d
-  struct_copy.c:621:13  proved                 bounds read d
-  struct_copy.c:617:1  not proved (sat)       ensures
+  struct_copy.c:620:13  proved                 bounds read d->p
+  struct_copy.c:621:15  proved                 bounds read d
+  struct_copy.c:622:7  proved                 bounds read d->p
+  struct_copy.c:622:6  proved                 bounds write d
+  struct_copy.c:623:13  proved                 bounds read d
+  struct_copy.c:619:1  not proved (sat)       ensures
       with $len(d) = 9, $len(d->p) = 2, $len(s) = 2
 paddr_int_false: 5 proved, 1 not proved, 0 unsupported
 cm1_refused: unsupported: a dereference or view of a struct allocation

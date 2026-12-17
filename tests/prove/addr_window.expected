@@ -27,8 +27,14 @@ b_read: assuming pointer parameters are distinct allocations, struct-pointer par
   addr_window.c:114:18  not proved (sat)       bounds read p+8
       with $len(p) = 18446744073692774398, $len(p+8) = 0
 b_read: 0 proved, 1 not proved, 0 unsupported
-c_repoint: unsupported: a pointer read after the function may have re-pointed it
-c_repoint_rev: unsupported: a pointer read after the function may have re-pointed it
+c_repoint: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  addr_window.c:123:18  not proved (sat)       bounds read p+8
+      with $len(p) = 18446744073709551614, $len(p+8) = 18446744073709551614, $len(x) = 18446744073709551614
+c_repoint: 0 proved, 1 not proved, 0 unsupported
+c_repoint_rev: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  addr_window.c:132:20  not proved (sat)       bounds read p+8
+      with $len(p) = 18446744073709551614, $len(p+8) = 18446744073709551614, $len(x) = 18446744073709551614
+c_repoint_rev: 0 proved, 1 not proved, 0 unsupported
 d_agree: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
   addr_window.c:140:19  proved                 valid pointer for p
   addr_window.c:141:8  proved                 bounds write p

@@ -2,7 +2,15 @@ flat: unsupported: a pointer put into a local object by its initializer
 designated: unsupported: a pointer put into a local object by its initializer
 nested: unsupported: a pointer put into a local object by its initializer
 array_member: unsupported: a pointer put into a local object by its initializer
-copied: unsupported: a pointer read after the function may have re-pointed it
+copied: assuming pointer parameters are distinct allocations, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  init_ptr.c:11:63  not proved (sat)       bounds write q
+      with $len(q) = 0
+  init_ptr.c:11:75  not proved (sat)       bounds write u->p
+      with $len(q) = 18446744073709551615
+  init_ptr.c:11:97  proved                 bounds read q
+  init_ptr.c:11:94  not proved (sat)       divisor
+      with $len(q) = 18446744073709551615
+copied: 1 proved, 3 not proved, 0 unsupported
 literal: unsupported: a pointer put into a local object by its initializer
 nulls: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   init_ptr.c:17:52  not proved (sat)       divisor

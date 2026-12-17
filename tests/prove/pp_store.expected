@@ -28,12 +28,33 @@ fill: assuming pointer parameters are distinct allocations; proved provided no s
 fill: 0 proved, 1 not proved, 0 unsupported
 local_obj: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
 local_obj: 0 proved, 0 not proved, 0 unsupported
-read_back: unsupported: a pointer read after the function may have re-pointed it
-cond_store: unsupported: a pointer read after the function may have re-pointed it
-loop_carry: unsupported: a pointer read after the function may have re-pointed it
-outer_inner: unsupported: a pointer read after the function may have re-pointed it
-before_loop: unsupported: a pointer read after the function may have re-pointed it
-elem_back: unsupported: a pointer read after the function may have re-pointed it
+read_back: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  pp_store.c:46:64  not proved (sat)       bounds read s->buf
+      with $len(s) = 18446744073709551615
+read_back: 0 proved, 1 not proved, 0 unsupported
+cond_store: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  pp_store.c:47:79  not proved (sat)       bounds read s->buf
+      with $len(s) = 18446744073709551615, c = 0
+cond_store: 0 proved, 1 not proved, 0 unsupported
+loop_carry: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  pp_store.c:51:47  not proved (sat)       bounds read s->buf
+      with $len(s) = 18446744073709551615, n = -9223372036854775807
+loop_carry: 0 proved, 1 not proved, 0 unsupported
+outer_inner: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  pp_store.c:59:24  not proved (sat)       bounds read s->buf
+      with $len(s) = 18446744073709551615, n = -9223372036854775807
+outer_inner: 0 proved, 1 not proved, 0 unsupported
+before_loop: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  pp_store.c:69:20  not proved (sat)       bounds read s->buf
+      with $len(s) = 18446744073709551615, n = -9223372036854775807
+before_loop: 0 proved, 1 not proved, 0 unsupported
+elem_back: assuming pointer parameters are distinct allocations, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  pp_store.c:72:49  not proved (sat)       bounds write out
+      with $len(out) = 0, i = 0
+  pp_store.c:72:68  proved                 bounds read out
+  pp_store.c:72:71  not proved (sat)       bounds read a pointer element
+      with $len(out) = 18446744073709551615, $len(a pointer element) = 0, i = -2
+elem_back: 1 proved, 2 not proved, 0 unsupported
 elem_holder: unsupported: a pointer stored into an object that a pointer element holds
 elem_holder_i: unsupported: a pointer stored into an object that a pointer element holds
 path_holder_elem: unsupported: a pointer stored into an object that a pointer element holds
@@ -41,10 +62,24 @@ arg_order1: assuming pointer parameters are distinct allocations, struct-pointer
   pp_store.c:76:44  not proved (sat)       unsequenced access
       with $len(a) = 18446744073709551615
 arg_order1: 0 proved, 1 not proved, 0 unsupported
-arg_order2: unsupported: a pointer read after the function may have re-pointed it
-ens: unsupported: a pointer read after the function may have re-pointed it
-inv: unsupported: a pointer read after the function may have re-pointed it
-callee_req: unsupported: a pointer read after the function may have re-pointed it
+arg_order2: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+arg_order2: 0 proved, 0 not proved, 0 unsupported
+ens: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  pp_store.c:80:1  not proved (sat)       ensures
+      with $len(s) = 18446744073709551615
+ens: 0 proved, 1 not proved, 0 unsupported
+inv: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  pp_store.c:87:1  not proved (sat)       invariant holds on entry
+      with $len(s) = 18446744073709551615, $len(s->buf) = 0
+  pp_store.c:87:1  not proved (sat)       invariant preserved
+      with $len(s) = 18446744073709551615, n = -9223372036854775807
+inv: 0 proved, 2 not proved, 0 unsupported
+callee_req: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  pp_store.c:97:19  proved                 bounds read s->buf
+  pp_store.c:99:20  proved                 valid pointer for need
+  pp_store.c:99:20  not proved (sat)       requires of need
+      with $len(s) = 18446744073709551615, $len(s->buf) = 18446744073709551615
+callee_req: 2 proved, 1 not proved, 0 unsupported
 int_alloc: unsupported: a pointer stored where the function has no pointer cell
 view: unsupported: a field that is not one of the pointer's integer arrays
 post_inc: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
@@ -52,30 +87,58 @@ post_inc: 0 proved, 0 not proved, 0 unsupported
 addr_field: unsupported: the address of a pointer field
 copy: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
 copy: 0 proved, 0 not proved, 0 unsupported
-sib_init: unsupported: a pointer read after the function may have re-pointed it
-join: unsupported: a pointer read after the function may have re-pointed it
+sib_init: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  pp_store.c:106:95  not proved (sat)       bounds read s->p
+      with $len(s) = 18446744073709551615
+sib_init: 0 proved, 1 not proved, 0 unsupported
+join: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  pp_store.c:112:19  proved                 bounds read s->buf
+  pp_store.c:114:22  not proved (sat)       bounds read s->buf
+      with $len(s) = 18446744073709551615, $len(s->buf) = 18446744073692774399, c = 0
+join: 1 proved, 1 not proved, 0 unsupported
 need9: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  pp_store.c:123:16  proved                 bounds read s->p
+  pp_store.c:124:16  proved                 bounds read s->p
 need9: 1 proved, 0 not proved, 0 unsupported
 needn: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
 needn: 0 proved, 0 not proved, 0 unsupported
-sib_post: unsupported: a pointer read after the function may have re-pointed it
-sib_store: unsupported: a pointer read after the function may have re-pointed it
-sib_after: unsupported: a pointer read after the function may have re-pointed it
-sib_fresh: unsupported: a pointer read after the function may have re-pointed it
+sib_post: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  pp_store.c:134:22  proved                 valid pointer for need9
+  pp_store.c:134:22  not proved (sat)       requires of need9
+      with $len(s) = 18446744073709551615, $len(s->p) = 12
+  pp_store.c:134:27  proved                 bounds read s->p
+sib_post: 2 proved, 1 not proved, 0 unsupported
+sib_store: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  pp_store.c:139:22  proved                 valid pointer for need9
+  pp_store.c:139:22  not proved (sat)       requires of need9
+      with $len(s) = 18446744073709551615, $len(s->p) = 12, $len(a) = 9223372036854775808
+  pp_store.c:139:37  proved                 bounds read a
+sib_store: 2 proved, 1 not proved, 0 unsupported
+sib_after: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  pp_store.c:144:27  proved                 bounds read a
+  pp_store.c:144:37  proved                 valid pointer for need9
+  pp_store.c:144:37  not proved (sat)       requires of need9
+      with $len(s) = 18446744073709551615, $len(s->p) = 12, $len(a) = 9223372036854775808
+sib_after: 2 proved, 1 not proved, 0 unsupported
+sib_fresh: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  pp_store.c:149:22  proved                 valid pointer for need9
+  pp_store.c:149:22  not proved (sat)       requires of need9
+      with $len(s) = 18446744073709551615, $len(s->p) = 12
+  pp_store.c:149:40  not proved (sat)       bounds read s->p
+      with $len(s) = 18446744073709551615, $len(s->p) = 12, $len(mk()@149:37) = 0
+sib_fresh: 1 proved, 2 not proved, 0 unsupported
 sib_other: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  pp_store.c:153:22  proved                 valid pointer for need9
-  pp_store.c:153:22  proved                 requires of need9
-  pp_store.c:153:39  proved                 bounds read a
+  pp_store.c:154:22  proved                 valid pointer for need9
+  pp_store.c:154:22  proved                 requires of need9
+  pp_store.c:154:39  proved                 bounds read a
 sib_other: 3 proved, 0 not proved, 0 unsupported
 sib_seq: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  pp_store.c:158:18  proved                 valid pointer for need9
-  pp_store.c:158:18  proved                 requires of need9
-  pp_store.c:158:33  proved                 bounds read a
+  pp_store.c:159:18  proved                 valid pointer for need9
+  pp_store.c:159:18  proved                 requires of need9
+  pp_store.c:159:33  proved                 bounds read a
 sib_seq: 3 proved, 0 not proved, 0 unsupported
 sib_int: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
-  pp_store.c:163:22  proved                 valid pointer for needn
-  pp_store.c:163:22  not proved (sat)       requires of needn
+  pp_store.c:164:22  proved                 valid pointer for needn
+  pp_store.c:164:22  not proved (sat)       requires of needn
       with $len(s) = 18446744073709551615
 sib_int: 1 proved, 1 not proved, 0 unsupported
 exit 1
