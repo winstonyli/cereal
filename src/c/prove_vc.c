@@ -306,7 +306,7 @@ static void cell_read(Ctx *x, St *s, uint32_t n, int al, uint32_t off, uint32_t 
             unsup(x, "a pointer read after the function may have re-pointed it");
         return;
     }
-    if (!cell_remakable(x, c))
+    if (!cell_remakable(x, c) || seq_pois(x, n, c, 1) != 1)        /* a sibling may store it (an initialiser's elements): as above */
         unsup(x, "a pointer read after the function may have re-pointed it");
     for (i = 0; i < x->al.len; i++)
         if (path_cell(x, (int)i) == c)

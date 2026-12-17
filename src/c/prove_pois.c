@@ -355,7 +355,8 @@ PsT seq_pois(Ctx *x, uint32_t n, int c, PsT cur)
 }
 
 /* Call n's contract sees a fresh array for each field array a sibling may write, and a stale cell for each pointer cell one may
- * (a read of it refuses, as cell_read does in code: the contract would name the object before or after the sibling's store).  The
+ * (a read of it gives a new object or refuses, as cell_read does in code: the contract may see the object before or after the sibling's
+ * store; an ensures naming a pointer field refuses anyway, Ctx.atens).  The
  * first call swaps them in, keeping the state's in keep (zeroed, one per slot and field array), and the second puts the state's back. */
 void seq_hide(Ctx *x, St *s, uint32_t n, PsT *keep)
 {

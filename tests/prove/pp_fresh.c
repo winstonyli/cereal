@@ -93,6 +93,16 @@ int unseq_stale_store_read(struct S *s, long i, long j, char *a, char *b)
     s[i].buf = a;
     return ((s[j].buf = b), 0) + (s->buf != 0);
 }
+/* initialiser elements are indeterminately sequenced: the read may run before the store, so `ensures` must not be proved (refused) */
+int init_order(struct S *s, char *a, char *c)
+{
+#pragma cereal requires $len(s) >= 1 && $len(a) >= 1 && $len(c) >= 1
+#pragma cereal ensures return == 0
+    int u;
+    s->buf = a;
+    int w[2] = { (s->buf = c, 1), u = s->buf[0] };
+    return s->buf[0] - u;
+}
 int unseq_stale_read_store(struct S *s, long i, long j, char *a, char *b)
 {
 #pragma cereal requires $len(s) >= 4 && i >= 0 && i < 4 && j >= 0 && j < 4
