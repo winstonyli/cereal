@@ -717,7 +717,7 @@ void push_hy(St *s, PsT t) { vec_push(&s->hy, t); }
 size_t st_cells(const Ctx *x) { return x->sl.len + x->fa.len; }
 
 /* The entry terms: a parameter's value as the caller passed it (p<slot>_<name>, the name put_model parses back) and a field array's
- * contents at entry (M<i>), a length slot's entry length.  Other cells start fresh in every region. */
+ * contents at entry (M<i>), a length slot's entry length.  Other cells start fresh in region 0; a loop region starts from its arrivals. */
 void st_entries(Ctx *x)
 {
     size_t i;
@@ -728,7 +728,7 @@ void st_entries(Ctx *x)
     }
     for (i = 0; i < x->sl.len; i++) {
         const Slot *sl = &x->sl.data[i];
-        if (sl->kind == SK_LEN)         /* the entry length; not marked stored: a region starts with it unless a fresh store may have run (stale_cells) */
+        if (sl->kind == SK_LEN)         /* the entry length; a fresh store makes it fresh at the loops that run it (loop_stores) */
             x->cell[i].entry = sl->off ? aroot(x, sl->al, 8u << (sl->off - 1) / 2)[(sl->off - 1) % 2] : x->al.data[sl->al].len0;
         if (!sl->param)
             continue;
@@ -737,29 +737,30 @@ void st_entries(Ctx *x)
     }
 }
 
-St *st_init(Ctx *x, unsigned rg)
+/* A fresh variable for cell i in region rg. */
+PsT cell_fresh(Ctx *x, size_t i, unsigned rg)
+{
+    char nm[48];
+    const Slot *sl = i < x->sl.len ? &x->sl.data[i] : NULL;
+    if (!sl)
+        snprintf(nm, sizeof nm, "M%zu_r%u", i - x->sl.len, rg);
+    else if (sl->kind != SK_INT && sl->kind != SK_PTR)      /* a register or a pointer cell: no symbol */
+        snprintf(nm, sizeof nm, "t%zu_r%u", i, rg);
+    else
+        snprintf(nm, sizeof nm, "v%zu_%.14s_r%u", i, sym_name(x, sl->sym), rg);
+    return ps_var(&x->ps, nm, sl ? PS_BV : farr_sort(x, i - x->sl.len), sl ? sl->w : x->fa.data[i - x->sl.len].w);
+}
+
+/* Region 0's state: every cell with an entry term holds it, the others are free. */
+St *st_init(Ctx *x)
 {
     size_t i;
-    char nm[48];
     St *s = xa(x, sizeof *s);
     vec_push(&x->sts, s);
     s->loc = xa(x, st_cells(x) * sizeof(PsT));
     s->mem = s->loc + x->sl.len;
-    for (i = 0; i < st_cells(x); i++) {
-        const Cell *c = &x->cell[i];
-        const Slot *sl = i < x->sl.len ? &x->sl.data[i] : NULL;
-        if (c->entry && (rg == 0 || !c->stored)) {
-            s->loc[i] = c->entry;
-            continue;
-        }
-        if (!sl)
-            snprintf(nm, sizeof nm, "M%zu_r%u", i - x->sl.len, rg);
-        else if (sl->kind != SK_INT && sl->kind != SK_PTR)      /* a register or a pointer cell: no symbol */
-            snprintf(nm, sizeof nm, "t%zu_r%u", i, rg);
-        else
-            snprintf(nm, sizeof nm, "v%zu_%.14s_r%u", i, sym_name(x, sl->sym), rg);
-        s->loc[i] = ps_var(&x->ps, nm, sl ? PS_BV : farr_sort(x, i - x->sl.len), sl ? sl->w : x->fa.data[i - x->sl.len].w);
-    }
+    for (i = 0; i < st_cells(x); i++)
+        s->loc[i] = x->cell[i].entry ? x->cell[i].entry : cell_fresh(x, i, 0);
     return s;
 }
 

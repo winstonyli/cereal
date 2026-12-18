@@ -54,10 +54,9 @@ other_size: 1 proved, 1 not proved, 0 unsupported
 loopfill: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
   pp_carry.c:57:16  proved                 requires of mk
   pp_carry.c:59:1  proved                 invariant holds on entry
-  pp_carry.c:60:15  not proved (sat)       bounds write s->buf
-      with $len(s) = 18446744073709551615, n = 489
+  pp_carry.c:60:15  proved                 bounds write s->buf
   pp_carry.c:59:1  proved                 invariant preserved
-loopfill: 3 proved, 1 not proved, 0 unsupported
+loopfill: 4 proved, 0 not proved, 0 unsupported
 loopfill_inv: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
   pp_carry.c:66:16  proved                 requires of mk
   pp_carry.c:68:1  proved                 invariant holds on entry

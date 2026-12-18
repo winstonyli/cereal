@@ -51,7 +51,7 @@ int grow(struct S *s, long i)       /* proved */
 }
 int two(struct S *s) { s->buf = mk(8); s->buf = mk(2); return s->buf[7]; }      /* not proved: the second store's length */
 int other_size(struct S *s) { s->lp = (long *)imk(8); return s->lp[0]; }        /* not proved: eight ints are not eight longs, the length stays unknown */
-void loopfill(struct S *s, long n)      /* the write is not proved: a loop head forgets the length (PROVE_READBACK_PLAN.md, F4) */
+void loopfill(struct S *s, long n)      /* proved: the fresh store runs once, before the loop, and the loop stores nothing that names it (PROVE_LOOP_ENTRY_PLAN.md) */
 {
 #pragma cereal requires n >= 0 && n < 1000
     s->buf = mk(n);

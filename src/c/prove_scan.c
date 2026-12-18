@@ -554,9 +554,6 @@ static void scan_fields(Ctx *x)
     }
 }
 
-/* The body stores cell i (st_cells order): a loop region starts it fresh. */
-static void mark(Ctx *x, size_t i) { x->cell[i].stored = true; }
-
 static int fa_find(Ctx *x, int al, uint32_t off)
 {
     size_t i;
@@ -820,8 +817,6 @@ void scan_syms(Ctx *x)
             f |= x->eff[k];
         }
         x->eff[i] = (uint8_t)f;
-        if (t->op == TO_CALL)
-            x->hascall = true;
         if (t->op != TO_STORE)
             continue;
         tg = e->kids.data[t->kid0];
@@ -833,10 +828,6 @@ void scan_syms(Ctx *x)
             if (chain_alloc(x, d) < 0)
                 unsup(x, "a pointer that is not a parameter plus an index");
             farr_of(x, chain_alloc(x, d), off);
-        } else if (c >= 0 && (op == TO_DEREF || op == TO_FIELD || (op == TO_SYM && x->sl.data[c].kind == SK_INT)))      /* a slot: only a parameter's (the one slot with an entry term) is read */
-            mark(x, (size_t)c);
+        }
     }
-    if (x->hascall)                 /* a call may store to any of them: a loop region starts them havoced */
-        for (i = 0; i < x->fa.len; i++)
-            mark(x, x->sl.len + i);
 }

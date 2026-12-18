@@ -48,9 +48,11 @@ enum { WIN_NONE, WIN_MEM, WIN_ARR };
 typedef struct LBind { uint32_t sym; int al; } LBind;
 /* One integer array of an allocation: the field at byte offset off of each element (its width and sign), the state a store changes. */
 typedef struct FArr { int al; uint32_t off; uint8_t w; bool sgn; } FArr;
-/* One state cell (Ctx.cell, in st_cells order: slots, then field arrays): its entry term (0: fresh in every region) and whether the body
- * stores it (a loop region then starts it fresh too). */
-typedef struct Cell { PsT entry; bool stored; } Cell;
+/* One state cell (Ctx.cell, in st_cells order: slots, then field arrays): its entry term (0: fresh in region 0). */
+typedef struct Cell { PsT entry; } Cell;
+/* A loop head's saved start state (E5, docs/PROVE_LOOP_ENTRY_PLAN.md): its cell values, and which of them its back edges must keep.
+ * v is NULL until the head's region has started. */
+typedef struct HeadRef { PsT *v; uint8_t *keep; } HeadRef;
 
 typedef struct St {
     PsT *loc, *mem;         /* one block of cells: loc is its start, per slot; mem follows it, per FArr (a later region goes after mem: st_cells counts them all) */
@@ -100,13 +102,14 @@ typedef struct Ctx {
     VEC(uint32_t) es, et;
     VEC(PsT) base;
     St **pend;              /* per block: the states that arrived and wait for the block to run */
+    St **arr;               /* per loop head: the forward arrivals, a list through next, kept for its region's start (E1) */
+    HeadRef *ref;           /* per loop head: its region's saved start, set once the region has started (E2, E5) */
     unsigned cur;
     bool inspec;
     const Contract *inh;    /* the prototype contract this function inherits: its specs are evaluated in its own pool (T6) */
     const Contract *pool;   /* set while one of them is: a local symbol of that pool means the parameter of the same position here */
     const Val *args;        /* set with pool while a callee's contract is evaluated at a call (T7): its parameters are these values, by position */
     bool atens;             /* ... and it is the callee's ensures */
-    bool hascall;           /* the body has a call: every field array is stored (a loop region starts them fresh) */
     uint8_t *eff;           /* per node of the body: the EF_ bits of its subtree (scan_syms, one forward pass) */
     VEC(Acc) acc;           /* every cell access the evaluator has logged in this function (prove_seq.c) */
     U32Vec *racc;           /* per lowering register: (root, acc index) pairs of the accesses the roots feeding it logged (prove_seq.c) */
@@ -181,7 +184,8 @@ void scan_syms(Ctx *x);
 void push_hy(St *s, PsT t);
 size_t st_cells(const Ctx *x);
 void st_entries(Ctx *x);
-St *st_init(Ctx *x, unsigned rg);
+St *st_init(Ctx *x);
+PsT cell_fresh(Ctx *x, size_t i, unsigned rg);
 St *st_copy(Ctx *x, const St *s);
 void add_goal(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g);
 St *merge(Ctx *x, St *list);
