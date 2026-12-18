@@ -1,0 +1,48 @@
+    Cfg *L = x->L;
+    uint32_t lv = kid(L, n, 0), d = lv, off = 0, gn = x->gnode;
+    const Contract *pool = x->pool;
+    const Val *args = x->args;
+    bool atens = x->atens, inspec = x->inspec;
+    size_t g = x->goals.len, a = x->acc.len, k = x->kills.len;
+    jmp_buf save;
+    volatile bool ok = false;
+    zwhy = "eval";
+    if (!zp() && !inv_tree(x, lv, st)) {
+        zwhy = "tree";
+        return false;
+    }
+    memcpy(&save, &x->jb, sizeof save);
+    if (!setjmp(x->jb)) {
+        Val p;
+        p = store_ptr(x, sc, lv, &d, &off);
+        if (p.k == V_PTR && (int)x->sl.len + farr_of(x, p.al, off) == (int)c) {
+            PsSet seen = {0};
+            *out = aaddr(x, sc, p, off);
+            zwhy = "watermark";
+            ok = zp() || (!(out->slot && ps_any(&x->ps, &seen, out->slot, new_var, (int)wm)) && !ps_any(&x->ps, &seen, out->idx, new_var, (int)wm));
+            ps_set_free(&seen);
+        }
+    }
+    memcpy(&x->jb, &save, sizeof save);
+    x->L = L;
+    x->pool = pool;
+    x->args = args;
+    x->atens = atens;
+    x->inspec = inspec;
+    x->gnode = gn;
+    x->goals.len = g;
+    x->acc.len = a;
+    x->kills.len = k;
+    return ok;
+534:                if (zf) { fprintf(zf, "%s head=%u cell=%zu\n", x->L->e->fsym ? cident(x->L->e->c, csym(x->L->e->c, x->L->e->fsym)->name) : "?", t, i - x->sl.len, zwhy ? zwhy : "noarr"); fclose(zf); }
+cc -D_POSIX_C_SOURCE=200809L -Isrc -pthread -std=c99 -pedantic -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wno-unused-parameter -Werror=int-conversion -O2 -g -MMD -MP -c -o build/src/c/prove_call.o src/c/prove_call.c
+cc -D_POSIX_C_SOURCE=200809L -Isrc -pthread -std=c99 -pedantic -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wno-unused-parameter -Werror=int-conversion -O2 -g -MMD -MP -c -o build/src/c/prove_frame.o src/c/prove_frame.c
+cc -D_POSIX_C_SOURCE=200809L -Isrc -pthread -std=c99 -pedantic -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wno-unused-parameter -Werror=int-conversion -O2 -g -MMD -MP -c -o build/src/c/prove_pois.o src/c/prove_pois.c
+cc -D_POSIX_C_SOURCE=200809L -Isrc -pthread -std=c99 -pedantic -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wno-unused-parameter -Werror=int-conversion -O2 -g -MMD -MP -c -o build/src/c/prove_run.o src/c/prove_run.c
+cc -D_POSIX_C_SOURCE=200809L -Isrc -pthread -std=c99 -pedantic -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wno-unused-parameter -Werror=int-conversion -O2 -g -MMD -MP -c -o build/src/c/prove_scan.o src/c/prove_scan.c
+cc -D_POSIX_C_SOURCE=200809L -Isrc -pthread -std=c99 -pedantic -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wno-unused-parameter -Werror=int-conversion -O2 -g -MMD -MP -c -o build/src/c/prove_seq.o src/c/prove_seq.c
+src/c/prove_run.c:534:39: warning: too many arguments for format [-Wformat-extra-args]
+cc -D_POSIX_C_SOURCE=200809L -Isrc -pthread -std=c99 -pedantic -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wno-unused-parameter -Werror=int-conversion -O2 -g -MMD -MP -c -o build/src/c/prove_split.o src/c/prove_split.c
+cc -D_POSIX_C_SOURCE=200809L -Isrc -pthread -std=c99 -pedantic -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wno-unused-parameter -Werror=int-conversion -O2 -g -MMD -MP -c -o build/src/c/prove_state.o src/c/prove_state.c
+cc -D_POSIX_C_SOURCE=200809L -Isrc -pthread -std=c99 -pedantic -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wno-unused-parameter -Werror=int-conversion -O2 -g -MMD -MP -c -o build/src/c/prove_vc.o src/c/prove_vc.c
+M4DONE

@@ -1,0 +1,11 @@
+            return c < 0 || !st[c];/* prove_frame.c - the frame of a field array
+ *
+ * A store to one element of a field array need not free the whole array at a lo
+1:            if (!(c < 0 || !st[c]) && !zwhy2) zwhy2 = "sym-stored";
+cc -D_POSIX_C_SOURCE=200809L -Isrc -pthread -std=c99 -pedantic -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wno-unused-parameter -Werror=int-conversion -O2 -g -MMD -MP -c -o build/src/c/prove_frame.o src/c/prove_frame.c
+cc -D_POSIX_C_SOURCE=200809L -Isrc -pthread -std=c99 -pedantic -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wno-unused-parameter -Werror=int-conversion -O2 -g -MMD -MP -c -o build/src/c/prove_split.o src/c/prove_split.c
+cc -D_POSIX_C_SOURCE=200809L -Isrc -pthread -std=c99 -pedantic -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wno-unused-parameter -Werror=int-conversion -O2 -g -MMD -MP -c -o build/src/c/prove_state.o src/c/prove_state.c
+cc -D_POSIX_C_SOURCE=200809L -Isrc -pthread -std=c99 -pedantic -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wno-unused-parameter -Werror=int-conversion -O2 -g -MMD -MP -c -o build/src/c/prove_vc.o src/c/prove_vc.c
+src/c/prove_frame.c:1:13: error: expected identifier or ‘(’ before ‘if’
+src/c/prove_frame.c:2:13: error: expected identifier or ‘(’ before ‘return’
+M7DONE

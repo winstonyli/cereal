@@ -1,0 +1,29 @@
+sc_inv: unsupported: a load through a pointer in a spec
+  q2.c:19:6  proved                 bounds write a
+  q2.c:21:1  proved                 invariant holds on entry
+  q2.c:22:10  proved                 bounds write a
+  q2.c:21:1  proved                 invariant preserved
+  q2.c:24:18  proved                 bounds read a
+  q2.c:24:15  not proved (sat)       divisor
+      with $len(a) = 9223372036854644735, n = 1
+sc_none: 5 proved, 1 not proved, 0 unsupported
+  q2.c:32:13  proved                 bounds read b
+  q2.c:32:6  proved                 bounds write a
+  q2.c:34:1  proved                 invariant holds on entry
+  q2.c:35:10  proved                 bounds write a
+  q2.c:34:1  proved                 invariant preserved
+  q2.c:30:1  proved                 ensures
+sl_inv: 6 proved, 0 not proved, 0 unsupported
+  q2.c:45:13  proved                 bounds read b
+  q2.c:45:6  proved                 bounds write a
+  q2.c:47:1  proved                 invariant holds on entry
+  q2.c:48:10  proved                 bounds write a
+  q2.c:47:1  proved                 invariant preserved
+  q2.c:43:1  not proved (sat)       ensures
+sl_none: 5 proved, 1 not proved, 0 unsupported
+  q2.c:59:1  proved                 invariant holds on entry
+  q2.c:60:17  proved                 bounds read b
+  q2.c:60:10  proved                 bounds write a
+  q2.c:59:1  not proved (unknown)   invariant preserved
+  q2.c:56:1  not proved (sat)       ensures
+tail_inv: 3 proved, 2 not proved, 0 unsupported

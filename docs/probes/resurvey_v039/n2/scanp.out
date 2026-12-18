@@ -1,0 +1,65 @@
+src/analysis/pc.c	word_key	w	w +=	REF: a comparison or pointer used as a value
+src/c/cattr.c	attr_norm	s	s +=	REF: a comparison or pointer used as a value; a call with a pointer result
+src/c/cattr.c	acc_parse	arg	arg++	REF: the pointer local e
+src/c/ccall.c	builtin_nonnull	name	name +=	REF: a comparison or pointer used as a value
+src/c/cexpr_name.c	find_field	off	off +=	TR
+src/c/cexpr_name.c	bt_type	s	s++	REF: the global, static or function base; a field of a pointer that is not a parameter plus an index; the pointer local end
+src/c/cexpr_name.c	overflow_func_type	b	b +=	REF: the global, static or function op
+src/c/cexpr_ops.c	lval_addr	off	off +=	REF: a switch, computed goto or open block
+src/c/cexpr_val.c	cx_lv	off	off +=	REF: a switch, computed goto or open block
+src/c/cformat.c	sl_obj	boff	boff +=	REF: a switch, computed goto or open block
+src/c/cformat.c	check_format_literal	name	name +=	REF: the global, static or function fmt_termonly
+src/c/cidxstore.c	add_bytes	ctx	ctx +=	REF: the pointer ctx to a non-integer
+src/c/cintrin.h	bi_find_call	name	name +=	REF: a comparison or pointer used as a value
+src/c/cmerge.c	opt_acc	arg	arg++	REF: a comparison or pointer used as a value
+src/c/cpragma.c	name_hash	s	s++	REF: a comparison or pointer used as a value
+src/c/cseqpt.c	sq_collide1	list	list = list-	REF: a field of a pointer that is not a parameter plus an index
+src/c/cstmt.c	finish_switch	c	c++	REF: a field of a pointer that is not a parameter plus an index
+src/c/cstmt.c	builtin_noreturn	n	n +=	REF: the global, static or function x
+src/c/csymidx.c	cindex_is_identifier	s	s++	NA
+src/c/cwarn_expr.c	zero_size_ok	name	name +=	NA
+src/c/eval_run.c	blk_count	taken	taken +=	TR
+src/c/eval_run.c	blk_count	edges	edges +=	TR
+src/c/eval_run.c	name_listed	list	list +=	REF: the ptrdiff operation; a comparison or pointer used as a value
+src/c/lit.c	float_suffix	s	s++	REF: a switch, computed goto or open block
+src/c/lit.c	lit_char	s	s++	REF: a call with a pointer result; a comparison or pointer used as a value; a pointer comparison
+src/c/lit.c	lit_str_units	units	units +=	REF: a pointer comparison
+src/c/mir_elf.c	wstr	s	s++	REF: a comparison or pointer used as a value
+src/c/parse_spec.c	take_word	s	s +=	REF: the ptrdiff operation
+src/c/parse_spec.c	trivia	q	q++	REF: a comparison or pointer used as a value
+src/c/prove_run.c	put_model	m	m++	REF: a pointer register with no single allocation; the pointer local nm; the pointer local v; the pointer local us
+src/common.c	hash_bytes	s	s +=	REF: a call with a pointer result; a comparison or pointer used as a value
+src/common.c	fnv1a64	s	s++	REF: a comparison or pointer used as a value
+src/compdb.c	split_args	s	s++	REF: a comparison or pointer used as a value; a call with a pointer result; a pointer read after the function may have re-pointed it; a pointer t
+src/deps.c	strip_dot	p	p +=	REF: a comparison or pointer used as a value
+src/deps.c	put_names	col	col +=	TR
+src/diag.c	diag_config_apply	flag	flag +=	NA
+src/driver.c	ignored_attrs_ok	v	v +=	REF: a pointer local whose initializer is not its allocation; a pointer comparison
+src/driver.c	size_arg_ok	v	v++	REF: the global, static or function units
+src/fixmode.c	unquote	s	s++	REF: a comparison or pointer used as a value
+src/fixmode.c	id_wanted	only	only +=	REF: a comparison or pointer used as a value; the ptrdiff operation
+src/fixtu.c	only_parens	s	s++	REF: a comparison or pointer used as a value
+src/json.c	puts_	s	s++	REF: a comparison or pointer used as a value
+src/json.c	json_path	path	path +=	REF: a call with a pointer result; a pointer that is assigned two allocations; a comparison or pointer used as a value
+src/lex.c	has_high_in	p	p++	REF: a pointer comparison
+src/lex.c	splice_end	p	p++	REF: a pointer comparison
+src/lex.c	has_line_note	p	p +=	REF: the object x of a type outside the subset; the object q of a type outside the subset; the object y of a type outside the subset; the object 
+src/lex.c	next_note_byte	p	p +=	REF: the object x of a type outside the subset; the object v0 of a type outside the subset; the object v1 of a type outside the subset; the objec
+src/lex.c	bidi_ucn_kind	p	p +=	REF: a switch, computed goto or open block
+src/lex.c	bidi_ctx	s	s--	REF: a pointer comparison
+src/lex.c	skip_blank	p	p++	REF: a pointer comparison
+src/lsp/features.c	ws_ieq	a	a++	REF: a comparison or pointer used as a value
+src/lsp/features.c	ws_ieq	b	b++	REF: a comparison or pointer used as a value
+src/lsp/features.c	eq_nocase	a	a++	REF: a comparison or pointer used as a value
+src/lsp/features.c	eq_nocase	b	b++	REF: a comparison or pointer used as a value
+src/lsp/features.c	setter_of	fn	fn +=	REF: a comparison or pointer used as a value
+src/lsp/projq.c	path_hash	s	s++	REF: a comparison or pointer used as a value
+src/lsp/projq.c	sym_apply	d	d++	REF: the addr operation; a comparison or pointer used as a value
+src/pp.c	text_free	p	p++	REF: a pointer comparison
+src/ppexpand.c	quote_string	s	s++	REF: a comparison or pointer used as a value
+src/ppexpand.c	name_in_table	s	s +=	REF: a comparison or pointer used as a value
+src/simd.h	scan_ident	p	p +=	REF: the object x of a type outside the subset; the object case_bit of a type outside the subset; the object m of a type outside the subset; the 
+src/simd.h	scan_blanks	p	p +=	REF: the object x of a type outside the subset; the object sp of a type outside the subset; the object tab of a type outside the subset
+src/simd.h	scan_find5	p	p +=	REF: the object x of a type outside the subset; the object va of a type outside the subset; the object vb of a type outside the subset; the objec
+src/simd.h	scan_skip_special	p	p +=	REF: the object x of a type outside the subset; the object v1 of a type outside the subset; the object v2 of a type outside the subset; the objec
+src/srcmgr.h	line_adj_delta	a	a = a-	REF: a comparison or pointer used as a value

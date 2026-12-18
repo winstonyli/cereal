@@ -1,0 +1,59 @@
+--- ../t/src/c/prove_scan.c	2026-12-17 16:04:51.548464300 -0800
++++ src/c/prove_scan.c	2026-12-18 00:38:47.638056751 -0800
+@@ -649,6 +649,34 @@
+     return P;
+ }
+ 
++/* PROTOTYPE (unsound, upper bound): a store `f = f + k` of a pointer field to itself. */
++bool self_adv(Ctx *x, uint32_t st)
++{
++    uint32_t tg, vn, b, ld, d1, o1, d2, o2;
++    const char *why;
++    if (nd(x->L, st)->op != TO_STORE)
++        return false;
++    tg = kid(x->L, st, 0);
++    vn = kid(x->L, st, 1);
++    if (nd(x->L, tg)->op != TO_FIELD || !is_ptr(x->c, nd(x->L, tg)->ty))
++        return false;
++    while (nd(x->L, vn)->op == TO_CAST)
++        vn = kid(x->L, vn, 0);
++    if (nd(x->L, vn)->op != TO_PTRADD)
++        return false;
++    b = kid(x->L, vn, 0);
++    while (nd(x->L, b)->op == TO_CAST)
++        b = kid(x->L, b, 0);
++    if (nd(x->L, b)->op != TO_LOAD)
++        return false;
++    ld = kid(x->L, b, 0);
++    if (nd(x->L, ld)->op != TO_FIELD)
++        return false;
++    if (!field_chain(x, tg, &d1, &o1, &why) || !field_chain(x, ld, &d2, &o2, &why))
++        return false;
++    return o1 == o2 && chain_alloc(x, d1) >= 0 && chain_alloc(x, d1) == chain_alloc(x, d2);
++}
++
+ /* Does anything but its holder's cell name path allocation P: a child of it, a bound alias, a pointer entry?  A pointer to it held
+  * across a re-make would name the old object in the code and the new one after it (fresh_store's (d); a stale cell read, cell_read). */
+ bool path_named(Ctx *x, int P)
+--- ../t/src/c/prove_vc.c	2026-12-17 21:47:46.103731900 -0800
++++ src/c/prove_vc.c	2026-12-18 00:38:47.638791291 -0800
+@@ -562,6 +562,8 @@
+             v.al = pi;
+             return v;
+         }
++        if (self_adv(x, n))
++            return v;
+         if (!dead)
+             s->loc[k] = 0;
+         return v;
+--- ../t/src/c/prove_run.c	2026-12-18 00:01:49.887542500 -0800
++++ src/c/prove_run.c	2026-12-18 00:38:47.639492108 -0800
+@@ -484,7 +484,7 @@
+                 for (j = 0; j < n; j++)
+                     st[j] |= LS_FRESH | LS_HARD;
+             else
+-                st[k] |= (size_t)k < x->sl.len && x->sl.data[k].kind == SK_CELL && p < 0 ? LS_STALE : LS_FRESH;
++                if (!self_adv(x, i)) st[k] |= (size_t)k < x->sl.len && x->sl.data[k].kind == SK_CELL && p < 0 ? LS_STALE : LS_FRESH;
+             for (j = 0; p >= 0 && j < x->sl.len; j++)
+                 if (x->sl.data[j].kind == SK_LEN && x->sl.data[j].al == p)
+                     st[j] |= LS_FRESH;

@@ -1,0 +1,4 @@
+531:            PsT m = zprobe_mode() == 1 ? 0 : frame_mem(x, s, i, in, st, wm, h);
+536:            s->loc[i] = m ? m : (zprobe_mode() == 1 ? s->loc[i] : cell_fresh(x, i, r));
+cc -D_POSIX_C_SOURCE=200809L -Isrc -pthread -std=c99 -pedantic -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wno-unused-parameter -Werror=int-conversion -O2 -g -MMD -MP -c -o build/src/c/prove_run.o src/c/prove_run.c
+M1DONE

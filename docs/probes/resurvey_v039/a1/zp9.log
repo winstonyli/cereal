@@ -1,0 +1,4 @@
+36:            return c < 0 || !st[c];
+36:            if (!(c < 0 || !st[c]) && !zwhy2) zwhy2 = "sym-stored";
+cc -D_POSIX_C_SOURCE=200809L -Isrc -pthread -std=c99 -pedantic -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wno-unused-parameter -Werror=int-conversion -O2 -g -MMD -MP -c -o build/src/c/prove_frame.o src/c/prove_frame.c
+M9DONE

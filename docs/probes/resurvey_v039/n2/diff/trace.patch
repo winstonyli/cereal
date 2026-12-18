@@ -1,0 +1,51 @@
+--- t/src/c/prove_vc.c	2026-12-17 21:47:46.103731900 -0800
++++ t2/src/c/prove_vc.c	2026-12-18 00:32:20.121547664 -0800
+@@ -1,6 +1,8 @@
+ /* prove_vc.c - the evaluator of --prove: one TNode of a function's Cfg to a solver term, with the goals its operation
+  * owes (docs/PROVE_OBLIGATIONS_DESIGN.md). */
+ #include "c/prove_int.h"
++extern const char *g_prove_fn;
++#define TR(k) fprintf(stderr, "TRACE %s %s\n", g_prove_fn, k)
+ 
+ /* ---- expressions ---- */
+ 
+@@ -302,12 +304,24 @@
+         return;
+     seq_check(x, s, nd(x->L, n)->loc, &lo, &hi, 1, logacc(x, s, c, (Addr){0, 0}, false));
+     if (s->loc[c]) {
+-        if (seq_pois(x, n, c, s->loc[c]) != s->loc[c])
++        if (seq_pois(x, n, c, s->loc[c]) != s->loc[c]) {
++            TR("RD_REFUSE_present_seq");
+             unsup(x, "a pointer read after the function may have re-pointed it");
++        }
+         return;
+     }
+-    if (!cell_remakable(x, c) || seq_pois(x, n, c, 1) != 1)        /* a sibling may store it (an initialiser's elements): as above */
++    if (!cell_remakable(x, c) || seq_pois(x, n, c, 1) != 1) {       /* a sibling may store it (an initialiser's elements): as above */
++        size_t q;
++        int named = 0, noslot = 0;
++        for (q = 0; q < x->al.len; q++)
++            if (path_cell(x, (int)q) == c) {
++                if (obj_slot(x, (int)q, 0) < 0) noslot = 1;
++                else if (path_named(x, (int)q)) named = 1;
++            }
++        TR(named ? "RD_REFUSE_stale_named" : noslot ? "RD_REFUSE_stale_noslot" : "RD_REFUSE_stale_seq");
+         unsup(x, "a pointer read after the function may have re-pointed it");
++    }
++    TR("RD_REMAKE");
+     for (i = 0; i < x->al.len; i++)
+         if (path_cell(x, (int)i) == c)
+             obj_remake(x, s, (int)i, ps_fresh(&x->ps, PS_BV, 64));
+@@ -562,6 +576,12 @@
+             v.al = pi;
+             return v;
+         }
++        {
++            int pa = path_at(x, p.al, off);
++            if (v.k != V_PTR) TR("CSTORE_NONPTR");
++            else if (pa >= 0 && v.al == pa) TR(is_const0(x, v.t) ? "CSTORE_SELF0" : "CSTORE_SELF_ADV");
++            else TR("CSTORE_OTHER");
++        }
+         if (!dead)
+             s->loc[k] = 0;
+         return v;

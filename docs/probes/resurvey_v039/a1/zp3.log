@@ -1,0 +1,7 @@
+531:            PsT m = zprobe_mode() == 1 ? 0 : frame_mem(x, s, i, in, st, wm, h);
+536:            s->loc[i] = m ? m : (zprobe_mode() == 1 || zprobe_mode() == 3 ? s->loc[i] : cell_fresh(x, i, r));
+552:        h->keep[i] = h->fr[i] ? (zprobe_mode() == 2 ? 0 : KEEP_FRAME) : !st[i] && s->loc[i];
+9:static int zp(void) { const char *e = getenv("ZPROBE"); return e && atoi(e) == 2; }
+cc -D_POSIX_C_SOURCE=200809L -Isrc -pthread -std=c99 -pedantic -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wno-unused-parameter -Werror=int-conversion -O2 -g -MMD -MP -c -o build/src/c/prove_frame.o src/c/prove_frame.c
+cc -D_POSIX_C_SOURCE=200809L -Isrc -pthread -std=c99 -pedantic -Wall -Wextra -Wshadow -Wstrict-prototypes -Wmissing-prototypes -Wno-unused-parameter -Werror=int-conversion -O2 -g -MMD -MP -c -o build/src/c/prove_run.o src/c/prove_run.c
+M3DONE

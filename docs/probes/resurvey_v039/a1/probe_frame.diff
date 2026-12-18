@@ -1,0 +1,81 @@
+--- /home/winstonyli/cereal-s1/src/c/prove_frame.c	2026-12-17 21:49:04.442504700 -0800
++++ t/src/c/prove_frame.c	2026-12-18 00:56:36.105416125 -0800
+@@ -6,6 +6,9 @@
+ #include "c/prove_int.h"
+ #include "c/prove_walk.h"
+ 
++const char *zwhy, *zwhy2;
++static int zp(void) { const char *e = getenv("ZPROBE"); return e && atoi(e) == 2; }
++
+ /* Is n a variable made at or after the watermark wm (the region start)? */
+ static bool new_var(const Ps *ps, const PsNode *n, int wm)
+ {
+@@ -30,18 +33,24 @@
+             c = slot_of(x, l->sym, false);
+             if (c < 0)
+                 c = pslot_of(x, l->sym, false);
++            if (!(c < 0 || !st[c]) && !zwhy2) zwhy2 = "sym-stored";
+             return c < 0 || !st[c];
+         }
+-        if (l->op != TO_DEREF && l->op != TO_FIELD)
++        if (l->op != TO_DEREF && l->op != TO_FIELD) {
++            if (!zwhy2) zwhy2 = "load-lv";
+             return false;
++        }
+         c = store_cell(x, lv);
+-        if (c < 0 ? !is_ptr(x->c, t->ty) : st[c])       /* a pointer cell nothing in the function stores has no slot */
++        if (c < 0 ? !is_ptr(x->c, t->ty) : st[c]) {       /* a pointer cell nothing in the function stores has no slot */
++            if (!zwhy2) zwhy2 = c < 0 ? "load-nonptr" : "load-stored-cell";
+             return false;
++        }
+         break;
+     }
+     case TO_CAST: case TO_UNOP: case TO_BINOP: case TO_PTRADD: case TO_ADDR: case TO_DEREF: case TO_FIELD:
+         break;
+     default:
++        if (!zwhy2) zwhy2 = opn[t->op];
+         return false;
+     }
+     for (j = 0; j < t->nkids; j++)
+@@ -77,8 +86,11 @@
+     size_t g = x->goals.len, a = x->acc.len, k = x->kills.len;
+     jmp_buf save;
+     volatile bool ok = false;
+-    if (!inv_tree(x, lv, st))
++    zwhy = "eval"; zwhy2 = NULL;
++    if (!zp() && !inv_tree(x, lv, st)) {
++        zwhy = "tree";
+         return false;
++    }
+     memcpy(&save, &x->jb, sizeof save);
+     if (!setjmp(x->jb)) {
+         Val p;
+@@ -86,7 +98,8 @@
+         if (p.k == V_PTR && (int)x->sl.len + farr_of(x, p.al, off) == (int)c) {
+             PsSet seen = {0};
+             *out = aaddr(x, sc, p, off);
+-            ok = !(out->slot && ps_any(&x->ps, &seen, out->slot, new_var, (int)wm)) && !ps_any(&x->ps, &seen, out->idx, new_var, (int)wm);
++            zwhy = "watermark";
++            ok = zp() || (!(out->slot && ps_any(&x->ps, &seen, out->slot, new_var, (int)wm)) && !ps_any(&x->ps, &seen, out->idx, new_var, (int)wm));
+             ps_set_free(&seen);
+         }
+     }
+@@ -108,6 +121,8 @@
+  * nowhere else, and each frame address is a term over variables older than the region (inv_addr), so one value for every iteration.
+  * A store a sibling may poison (seq_pois gives the cell a fresh value, which no frame describes) gives no frame.
+  * h receives the distinct addresses, the frame a back edge is checked against. */
++int zprobe_mode(void) { const char *e = getenv("ZPROBE"); return e ? atoi(e) : 0; }
++
+ PsT frame_mem(Ctx *x, const St *s, size_t c, const uint8_t *in, const uint8_t *st, size_t wm, HeadRef *h)
+ {
+     const El *e = x->L->e;
+@@ -122,6 +137,9 @@
+         bool dup = false;
+         if (!in[i] || e->nodes.data[i].op != TO_STORE || store_cell(x, e->kids.data[e->nodes.data[i].kid0]) != (int)c)
+             continue;
++        zwhy = NULL;
++        if (seq_poisons(x, i, (int)c))
++            zwhy = "poison";
+         if (!(ok = !seq_poisons(x, i, (int)c) && inv_addr(x, sc, i, c, st, wm, &ad)))
+             break;
+         for (j = 0; j < ads.len; j++)

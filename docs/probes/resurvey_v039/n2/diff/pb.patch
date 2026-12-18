@@ -1,0 +1,11 @@
+--- t/src/c/prove_scan.c	2026-12-17 16:04:51.548464300 -0800
++++ t4/src/c/prove_scan.c	2026-12-18 00:40:55.363586164 -0800
+@@ -679,7 +679,7 @@
+ {
+     size_t i;
+     for (i = 0; i < x->al.len; i++)
+-        if (path_cell(x, (int)i) == c && (obj_slot(x, (int)i, 0) < 0 || path_named(x, (int)i)))
++        if (path_cell(x, (int)i) == c && (obj_slot(x, (int)i, 0) < 0))   /* PROTOTYPE pb: unsound, names ignored */
+             return false;
+     return true;
+ }

@@ -1,0 +1,26 @@
+--- /home/winstonyli/cereal-s1/src/c/prove_run.c	2026-12-18 00:01:49.887542500 -0800
++++ t/src/c/prove_run.c	2026-12-18 00:53:21.168002281 -0800
+@@ -528,8 +528,12 @@
+             s->loc[i] = st[i] & LS_STALE ? 0 : cell_fresh(x, i, r);
+     for (i = x->sl.len; i < st_cells(x); i++)
+         if (frame_cand(x, st, i)) {
+-            PsT m = frame_mem(x, s, i, in, st, wm, h);
+-            s->loc[i] = m ? m : cell_fresh(x, i, r);
++            PsT m = zprobe_mode() == 1 ? 0 : frame_mem(x, s, i, in, st, wm, h);
++            if (!m && getenv("ZLOG")) {
++                FILE *zf = fopen(getenv("ZLOG"), "a");
++                if (zf) { fprintf(zf, "%s head=%u cell=%zu why=%s %s\n", x->L->e->fsym ? cident(x->L->e->c, csym(x->L->e->c, x->L->e->fsym)->name) : "?", t, i - x->sl.len, zwhy ? zwhy : "noarr", zwhy2 ? zwhy2 : "-"); fclose(zf); }
++            }
++            s->loc[i] = m ? m : (zprobe_mode() == 1 || zprobe_mode() == 3 ? s->loc[i] : cell_fresh(x, i, r));
+         }
+     return s;
+ }
+@@ -545,7 +549,7 @@
+     h->keep = xa(x, n);
+     for (i = 0; i < n; i++) {
+         h->v[i] = s->loc[i];
+-        h->keep[i] = h->fr[i] ? KEEP_FRAME : !st[i] && s->loc[i];
++        h->keep[i] = h->fr[i] ? (zprobe_mode() == 2 ? 0 : KEEP_FRAME) : !st[i] && s->loc[i];
+     }
+     for (i = 0; i < x->sl.len; i++) {
+         int c;
