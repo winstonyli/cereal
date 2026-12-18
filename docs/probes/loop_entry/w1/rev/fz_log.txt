@@ -1,0 +1,9 @@
+oracle 7s prover 5s base 5s
+seed 21 shape 1 gotos bin /home/winstonyli/g2r4/x/w1/rev/cereal funcs 150 proved-sites 80 violated-sites 138 gained 0 base false proofs 0 FALSE PROOFS: []
+loop seed 21 exit 0
+oracle 1s prover 6s base 6s
+seed 22 shape 2 cells bin /home/winstonyli/g2r4/x/w1/rev/cereal funcs 150 proved-sites 377 violated-sites 93 gained 0 base false proofs 0 FALSE PROOFS: []
+loop seed 22 exit 0
+oracle 5s prover 9s base 11s
+seed 23 shape 3 invs bin /home/winstonyli/g2r4/x/w1/rev/cereal funcs 150 proved-sites 330 violated-sites 174 gained 0 base false proofs 0 FALSE PROOFS: []
+loop seed 23 exit 0

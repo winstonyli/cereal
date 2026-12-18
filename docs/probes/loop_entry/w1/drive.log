@@ -1,0 +1,4 @@
+START
+w1 wall 95s files 204
+make test exit 0
+ALLDONE

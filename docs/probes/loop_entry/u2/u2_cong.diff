@@ -1,0 +1,50 @@
+--- t/src/c/prove_run.c	2026-12-17 18:02:13.880345151 -0800
++++ t2/src/c/prove_run.c	2026-12-17 18:02:13.927408297 -0800
+@@ -862,6 +862,26 @@
+             if (h)
+                 vec_push(&x->base, h);
+         }
++        if (getenv("U2_CONG") && x->cmask) {    /* experiment: two free objects of one record type are one array's elements or disjoint: their bases agree mod the record size */
++            size_t j2;
++            unsigned w;
++            for (k = 0; k < x->al.len; k++)
++                for (j2 = k + 1; j2 < x->al.len; j2++) {
++                    const Alloc *p = &x->al.data[k], *q = &x->al.data[j2];
++                    if (!AFREE(p) || !AFREE(q) || p->win || q->win || !p->rec || p->rec != q->rec || p->elem_bytes != q->elem_bytes)
++                        continue;
++                    for (w = 8; w <= 64; w *= 2) {
++                        PsT *bp, *bq, f;
++                        uint32_t units = p->elem_bytes / (w / 8);
++                        if (!(x->cmask >> wix(w) & 1) || p->elem_bytes % (w / 8) || units < 2)
++                            continue;
++                        bp = aroot(x, (int)k, w);
++                        bq = aroot(x, (int)j2, w);
++                        f = op2(x, PS_EQ, op2(x, PS_BVSREM, op2(x, PS_BVSUB, bp[1], bq[1]), ps_bvc(&x->ps, 64, units)), ps_bvc(&x->ps, 64, 0));
++                        vec_push(&x->base, op2(x, PS_IMP, op2(x, PS_EQ, bp[0], bq[0]), f));
++                    }
++                }
++        }
+         for (k = 0; k < x->reqt.len; k++)
+             vec_push(&x->base, x->reqt.data[k]);
+         if (r > 0)
+--- t/src/c/prove_state.c	2026-12-17 17:44:37.943548638 -0800
++++ t2/src/c/prove_state.c	2026-12-17 18:01:24.535597042 -0800
+@@ -161,7 +161,7 @@
+  * object's bytes span under 2^64 units), so only different widths over one memory stay out of reach.  Outside a class it is the element
+  * index (slot 0), the array being the field's alone. */
+ /* The slot and base of allocation al in the class of width w, as the function is entered: made on first use. */
+-static PsT *aroot(Ctx *x, int al, unsigned w)
++PsT *aroot(Ctx *x, int al, unsigned w)
+ {
+     PsT *b = &x->abase[((size_t)al * 4 + wix(w)) * 2];
+     char nm[48];
+--- t/src/c/prove_int.h	2026-12-17 17:51:25.555454320 -0800
++++ t2/src/c/prove_int.h	2026-12-17 18:01:24.536036399 -0800
+@@ -145,6 +145,7 @@
+ int farr_of(Ctx *x, int al, uint32_t off);
+ Addr aaddr(Ctx *x, const St *s, Val p, uint32_t off);
+ PsT class_fit(Ctx *x, int al);
++PsT *aroot(Ctx *x, int al, unsigned w);
+ PsT mem_sel(Ctx *x, PsT m, Addr a);
+ PsT mem_put(Ctx *x, PsT m, Addr a, PsT v);
+ void class_build(Ctx *x);

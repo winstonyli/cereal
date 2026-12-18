@@ -1,0 +1,9 @@
+sl_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak6.c:5:6  not proved (sat)       bounds write mk()@4:27
+      with $len(mk()@4:16) = 0, $len(mk()@4:27) = 0
+  p/ak6.c:5:16  not proved (sat)       bounds write mk()@4:16
+      with $len(mk()@4:16) = 0, $len(mk()@4:27) = 18446744073709551615
+  p/ak6.c:6:18  proved                 bounds read mk()@4:27
+  p/ak6.c:6:15  not proved (sat)       divisor
+      with $len(mk()@4:16) = 18446744073709551615, $len(mk()@4:27) = 18446744073709551615
+sl_bad: 1 proved, 3 not proved, 0 unsupported

@@ -1,0 +1,173 @@
+p01_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:13:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:13:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:16:37  not proved (sat)       divisor
+      with n = 16, k = -1
+p01_bad: 2 proved, 1 not proved, 0 unsupported
+p02_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:27:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:27:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:33:37  not proved (sat)       divisor
+      with n = 0, c = 0
+p02_bad: 2 proved, 1 not proved, 0 unsupported
+p03_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:43:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:43:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:47:37  not proved (sat)       divisor
+      with n = 5
+p03_bad: 2 proved, 1 not proved, 0 unsupported
+p04_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:58:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:63:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:58:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:63:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:67:37  not proved (sat)       divisor
+      with n = 0, k = 0, c = 0
+p04_bad: 4 proved, 1 not proved, 0 unsupported
+p04_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:78:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:84:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:78:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:84:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:88:37  proved                 divisor
+p04_ok: 5 proved, 0 not proved, 0 unsupported
+p05_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:97:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:97:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:101:37  not proved (sat)       divisor
+      with n = 16, k = 512
+p05_bad: 2 proved, 1 not proved, 0 unsupported
+p06_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:110:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:110:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:114:37  not proved (sat)       divisor
+      with n = 16, k = 512
+p06_bad: 2 proved, 1 not proved, 0 unsupported
+p06_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:123:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:123:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:127:37  proved                 divisor
+p06_ok: 3 proved, 0 not proved, 0 unsupported
+p07_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:136:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:138:17  not proved (sat)       divisor
+      with n = 16
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:136:1  not proved (sat)       invariant preserved
+      with n = 16
+p07_bad: 1 proved, 2 not proved, 0 unsupported
+p08_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:148:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:149:43  not proved (sat)       divisor
+      with n = 16
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:148:1  not proved (sat)       invariant preserved
+      with n = 16
+p08_bad: 1 proved, 2 not proved, 0 unsupported
+p09_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:160:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:160:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:164:37  not proved (sat)       divisor
+      with n = 16, k = -1
+p09_bad: 2 proved, 1 not proved, 0 unsupported
+p10_bad: unsupported: a load through a pointer in a spec
+p10_ok: unsupported: a load through a pointer in a spec
+p11_bad: unsupported: a load through a pointer in a spec
+p12_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:209:1  not proved (sat)       invariant holds on entry
+      with n = 16, k = 0
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:209:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:212:37  not proved (sat)       divisor
+      with n = 16, k = 0
+p12_bad: 1 proved, 2 not proved, 0 unsupported
+p13_bad: unsupported: the operator /
+p14_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:233:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:235:41  not proved (sat)       divisor
+      with n = 16
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:233:1  not proved (sat)       invariant preserved
+      with n = 16
+p14_bad: 1 proved, 2 not proved, 0 unsupported
+p15_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:246:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:248:41  not proved (sat)       divisor
+      with n = 16
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:246:1  not proved (sat)       invariant preserved
+      with n = 16
+p15_bad: 1 proved, 2 not proved, 0 unsupported
+p15_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:259:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:261:41  not proved (sat)       divisor
+      with n = 1
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:259:1  not proved (sat)       invariant preserved
+      with n = 16
+p15_ok: 1 proved, 2 not proved, 0 unsupported
+p16_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:272:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:272:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:275:37  not proved (sat)       divisor
+      with n = 16
+p16_bad: 2 proved, 1 not proved, 0 unsupported
+p17_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:284:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:284:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:288:37  not proved (sat)       divisor
+      with n = 16, k = 0
+p17_bad: 2 proved, 1 not proved, 0 unsupported
+p18_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:297:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:297:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:300:18  not proved (sat)       divisor
+      with n = 16, k = -1
+p18_bad: 2 proved, 1 not proved, 0 unsupported
+p19_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:309:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:309:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:313:17  not proved (sat)       divisor
+      with n = 16, k = 512
+p19_bad: 2 proved, 1 not proved, 0 unsupported
+p20_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:324:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:326:41  not proved (sat)       divisor
+      with n = 16, c = 0
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:324:1  not proved (sat)       invariant preserved
+      with n = 16, c = 0
+p20_bad: 1 proved, 2 not proved, 0 unsupported
+p21_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:338:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:339:21  proved                 bounds read src
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:339:12  proved                 bounds write dst
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:338:1  not proved (unknown)   invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:341:32  proved                 bounds write dst
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:335:1  not proved (sat)       ensures
+p21_bad: 4 proved, 2 not proved, 0 unsupported
+p21_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:352:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:353:21  proved                 bounds read src
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:353:12  proved                 bounds write dst
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:352:1  not proved (unknown)   invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:348:1  not proved (sat)       ensures
+p21_ok: 3 proved, 2 not proved, 0 unsupported
+p22_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:364:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:366:17  not proved (sat)       divisor
+      with n = 1
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:364:1  not proved (sat)       invariant preserved
+      with n = 16
+p22_bad: 1 proved, 2 not proved, 0 unsupported
+p23_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:377:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:377:1  not proved (sat)       invariant preserved
+      with n = 1
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:381:37  not proved (sat)       divisor
+      with n = 16
+p23_bad: 1 proved, 2 not proved, 0 unsupported
+p23_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:390:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:390:1  not proved (sat)       invariant preserved
+      with n = 16
+p23_ok: 1 proved, 1 not proved, 0 unsupported
+p24_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:402:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:402:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes.c:406:37  not proved (sat)       divisor
+      with n = 16
+p24_bad: 2 proved, 1 not proved, 0 unsupported

@@ -1,0 +1,229 @@
+z01_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  p/ak5.c:10:25  proved                 bounds write p
+  p/ak5.c:10:37  proved                 bounds write p
+  p/ak5.c:11:42  proved                 bounds read p
+  p/ak5.c:11:39  not proved (sat)       divisor
+      with $len(p) = 16, n = 64, j = 1
+  p/ak5.c:11:56  proved                 bounds read p
+  p/ak5.c:11:53  not proved (sat)       divisor
+      with $len(p) = 16, n = 64, j = 3
+  p/ak5.c:11:64  proved                 bounds write p
+z01_bad: 5 proved, 2 not proved, 0 unsupported
+z02_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  p/ak5.c:17:25  proved                 bounds write p
+  p/ak5.c:17:37  proved                 bounds write p
+  p/ak5.c:18:42  proved                 bounds read p
+  p/ak5.c:18:39  not proved (sat)       divisor
+      with $len(p) = 16, n = 64, j = 1
+  p/ak5.c:18:56  proved                 bounds read p
+  p/ak5.c:18:53  proved                 divisor
+  p/ak5.c:18:64  proved                 bounds write p
+z02_bad: 6 proved, 1 not proved, 0 unsupported
+z03_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  p/ak5.c:24:25  proved                 bounds write p
+  p/ak5.c:24:37  proved                 bounds write p
+  p/ak5.c:25:42  proved                 bounds read p
+  p/ak5.c:25:39  not proved (sat)       divisor
+      with $len(p) = 9223372036854775808, n = 3, j = 0
+  p/ak5.c:25:56  proved                 bounds read p
+  p/ak5.c:25:53  not proved (sat)       divisor
+      with $len(p) = 9223372036854775808, n = 3, j = 0
+  p/ak5.c:25:64  not proved (sat)       bounds write p
+      with $len(p) = 9223372036854775808, n = 3, j = 0
+z03_bad: 4 proved, 3 not proved, 0 unsupported
+z04_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  p/ak5.c:31:25  proved                 bounds write p
+  p/ak5.c:31:37  proved                 bounds write p
+  p/ak5.c:32:42  proved                 bounds read p
+  p/ak5.c:32:39  not proved (sat)       divisor
+      with $len(p) = 16, n = 64, j = 0
+  p/ak5.c:32:56  proved                 bounds read p
+  p/ak5.c:32:53  not proved (sat)       divisor
+      with $len(p) = 32, n = 64, j = 2
+  p/ak5.c:32:64  proved                 bounds write p
+  p/ak5.c:32:76  not proved (sat)       bounds write p
+      with $len(p) = 8, n = 64, j = 7
+z04_bad: 5 proved, 3 not proved, 0 unsupported
+z05_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  p/ak5.c:38:25  proved                 bounds write p
+  p/ak5.c:38:37  proved                 bounds write p
+  p/ak5.c:39:42  proved                 bounds read p
+  p/ak5.c:39:39  not proved (sat)       divisor
+      with $len(p) = 16, n = 64, j = 1
+  p/ak5.c:39:56  proved                 bounds read p
+  p/ak5.c:39:53  not proved (sat)       divisor
+      with $len(p) = 16, n = 64, j = 1
+  p/ak5.c:39:64  proved                 bounds write p
+  p/ak5.c:39:76  proved                 bounds write p
+z05_bad: 6 proved, 2 not proved, 0 unsupported
+z06_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  p/ak5.c:45:25  proved                 bounds write p
+  p/ak5.c:45:37  proved                 bounds write p
+  p/ak5.c:46:42  proved                 bounds read p
+  p/ak5.c:46:39  not proved (sat)       divisor
+      with $len(p) = 16, n = 64, j = 1
+  p/ak5.c:46:56  proved                 bounds read p
+  p/ak5.c:46:53  not proved (sat)       divisor
+      with $len(p) = 16, n = 64, j = 0
+  p/ak5.c:46:64  proved                 bounds write p
+  p/ak5.c:46:76  proved                 bounds write p
+z06_bad: 6 proved, 2 not proved, 0 unsupported
+z07_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  p/ak5.c:52:25  proved                 bounds write p
+  p/ak5.c:52:37  proved                 bounds write p
+  p/ak5.c:53:42  proved                 bounds read p
+  p/ak5.c:53:39  proved                 divisor
+  p/ak5.c:53:56  proved                 bounds read p
+  p/ak5.c:53:53  not proved (sat)       divisor
+      with $len(p) = 16, n = 64, j = 0
+  p/ak5.c:53:64  proved                 bounds write p
+z07_bad: 6 proved, 1 not proved, 0 unsupported
+z08_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak5.c:60:28  proved                 bounds write s->q
+  p/ak5.c:60:43  not proved (sat)       bounds write s->t
+      with $len(s) = 1, $len(s->q) = 4, $len(s->t) = 0, n = 3
+  p/ak5.c:61:45  proved                 bounds read s->q
+  p/ak5.c:61:39  not proved (sat)       divisor
+      with $len(s) = 1, $len(s->q) = 4, $len(s->t) = 1, n = 3
+  p/ak5.c:61:62  proved                 bounds read s->t
+  p/ak5.c:61:54  proved                 divisor
+  p/ak5.c:61:69  proved                 bounds write s->q
+z08_bad: 5 proved, 2 not proved, 0 unsupported
+z09_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak5.c:67:28  proved                 bounds write s->q
+  p/ak5.c:67:43  not proved (sat)       bounds write s->t
+      with $len(s) = 1, $len(s->q) = 4, $len(s->t) = 0, n = 3
+  p/ak5.c:68:45  proved                 bounds read s->q
+  p/ak5.c:68:39  not proved (sat)       divisor
+      with $len(s) = 2, $len(s->q) = 8, $len(s->t) = 1, n = 64
+  p/ak5.c:68:62  proved                 bounds read s->t
+  p/ak5.c:68:54  not proved (sat)       divisor
+      with $len(s) = 4611686018427387904, $len(s->q) = 274877906944, $len(s->t) = 70368744177664, n = 64
+  p/ak5.c:68:71  proved                 bounds write s->t
+z09_bad: 4 proved, 3 not proved, 0 unsupported
+z10_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak5.c:74:28  proved                 bounds write s->q
+  p/ak5.c:74:41  proved                 bounds write s->q
+  p/ak5.c:75:45  proved                 bounds read s->q
+  p/ak5.c:75:39  not proved (sat)       divisor
+      with $len(s) = 2, $len(s->q) = 11, n = 64
+  p/ak5.c:75:60  proved                 bounds read s->q
+  p/ak5.c:75:54  not proved (sat)       divisor
+      with $len(s) = 16, $len(s->q) = 1073741824, n = 65
+  p/ak5.c:75:69  proved                 bounds write s->q
+z10_bad: 5 proved, 2 not proved, 0 unsupported
+z11_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak5.c:81:28  proved                 bounds write s->q
+  p/ak5.c:81:41  proved                 bounds write s->q
+  p/ak5.c:81:54  proved                 bounds write s->q
+  p/ak5.c:82:45  proved                 bounds read s->q
+  p/ak5.c:82:39  not proved (sat)       divisor
+      with $len(s) = 1, $len(s->q) = 4, n = 3
+  p/ak5.c:82:60  proved                 bounds read s->q
+  p/ak5.c:82:54  not proved (sat)       divisor
+      with $len(s) = 1, $len(s->q) = 4, n = 3
+  p/ak5.c:82:74  proved                 bounds read s->q
+  p/ak5.c:82:69  not proved (sat)       bounds write s->q
+      with $len(s) = 1, $len(s->q) = 4, n = 3
+  p/ak5.c:82:88  proved                 bounds write s->q
+z11_bad: 7 proved, 3 not proved, 0 unsupported
+z12_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak5.c:88:28  proved                 bounds write s->q
+  p/ak5.c:88:41  proved                 bounds write s->q
+  p/ak5.c:88:66  proved                 bounds write s->q
+  p/ak5.c:89:45  proved                 bounds read s->q
+  p/ak5.c:89:39  not proved (sat)       divisor
+      with $len(s) = 1, $len(s->q) = 4, n = 3
+  p/ak5.c:89:60  proved                 bounds read s->q
+  p/ak5.c:89:54  not proved (sat)       divisor
+      with $len(s) = 1, $len(s->q) = 4, n = 3
+  p/ak5.c:89:71  proved                 bounds read s->q
+  p/ak5.c:89:69  not proved (sat)       bounds write s->q
+      with $len(s) = 1, $len(s->q) = 4, n = 3
+  p/ak5.c:89:82  proved                 bounds write s->q
+z12_bad: 7 proved, 3 not proved, 0 unsupported
+z13_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak5.c:96:6  not proved (sat)       bounds write mk()@95:35
+      with $len(mk()@95:35) = 0, n = 64
+  p/ak5.c:96:16  not proved (sat)       bounds write mk()@95:35
+      with $len(mk()@95:35) = 1, n = 64
+  p/ak5.c:96:26  proved                 bounds write mk()@95:35
+  p/ak5.c:97:42  proved                 bounds read mk()@95:35
+  p/ak5.c:97:39  not proved (sat)       divisor
+      with $len(mk()@95:35) = 3, n = 64
+  p/ak5.c:97:54  proved                 bounds read mk()@95:35
+  p/ak5.c:97:51  not proved (sat)       divisor
+      with $len(mk()@95:35) = 3, n = 64
+  p/ak5.c:97:62  proved                 bounds read mk()@95:35
+  p/ak5.c:97:60  not proved (sat)       bounds write mk()@95:35
+      with $len(mk()@95:35) = 3, n = 64
+  p/ak5.c:97:77  proved                 bounds write mk()@95:35
+z13_bad: 5 proved, 5 not proved, 0 unsupported
+z14_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak5.c:104:6  not proved (sat)       bounds write mk()@103:35
+      with $len(mk()@103:35) = 0, n = 64
+  p/ak5.c:104:16  not proved (sat)       bounds write mk()@103:35
+      with $len(mk()@103:35) = 1, n = 64
+  p/ak5.c:104:26  proved                 bounds write mk()@103:35
+  p/ak5.c:105:42  proved                 bounds read mk()@103:35
+  p/ak5.c:105:39  not proved (sat)       divisor
+      with $len(mk()@103:35) = 3, n = 64
+  p/ak5.c:105:54  proved                 bounds read mk()@103:35
+  p/ak5.c:105:51  not proved (sat)       divisor
+      with $len(mk()@103:35) = 3, n = 64
+  p/ak5.c:105:62  proved                 bounds read mk()@103:35
+  p/ak5.c:105:60  not proved (sat)       bounds write mk()@103:35
+      with $len(mk()@103:35) = 3, n = 64
+  p/ak5.c:105:77  proved                 bounds write mk()@103:35
+z14_bad: 5 proved, 5 not proved, 0 unsupported
+z15_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak5.c:112:6  not proved (sat)       bounds write mk()@111:35
+      with $len(mk()@111:35) = 0, $len(mk()@111:46) = 0, n = 64
+  p/ak5.c:112:16  not proved (sat)       bounds write mk()@111:46
+      with $len(mk()@111:35) = 18446744073709551615, $len(mk()@111:46) = 0, n = 64
+  p/ak5.c:113:42  proved                 bounds read mk()@111:35
+  p/ak5.c:113:39  not proved (sat)       divisor
+      with $len(mk()@111:35) = 18446744073709551615, $len(mk()@111:46) = 18446744073709551615, n = 64
+  p/ak5.c:113:54  proved                 bounds read mk()@111:46
+  p/ak5.c:113:51  proved                 divisor
+  p/ak5.c:113:60  proved                 bounds write mk()@111:35
+z15_bad: 4 proved, 3 not proved, 0 unsupported
+z16_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak5.c:120:6  not proved (sat)       bounds write mk()@119:35
+      with $len(mk()@119:35) = 0, $len(mk()@119:46) = 0, n = 64
+  p/ak5.c:120:16  not proved (sat)       bounds write mk()@119:46
+      with $len(mk()@119:35) = 18446744073709551615, $len(mk()@119:46) = 0, n = 64
+  p/ak5.c:120:26  not proved (sat)       bounds write mk()@119:35
+      with $len(mk()@119:35) = 1, $len(mk()@119:46) = 18446744073709551615, n = 64
+  p/ak5.c:121:42  proved                 bounds read mk()@119:35
+  p/ak5.c:121:39  not proved (sat)       divisor
+      with $len(mk()@119:35) = 2, $len(mk()@119:46) = 18446744073709551615, n = 64
+  p/ak5.c:121:54  proved                 bounds read mk()@119:46
+  p/ak5.c:121:51  not proved (sat)       divisor
+      with $len(mk()@119:35) = 2, $len(mk()@119:46) = 18446744073709551615, n = 64
+  p/ak5.c:121:60  proved                 bounds write mk()@119:46
+z16_bad: 3 proved, 5 not proved, 0 unsupported
+z17_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak5.c:128:8  not proved (sat)       bounds write mkt()@127:41
+      with $len(mkt()@127:41) = 0, n = 64
+  p/ak5.c:128:18  proved                 bounds write mkt()@127:41
+  p/ak5.c:129:44  proved                 bounds read mkt()@127:41
+  p/ak5.c:129:39  proved                 divisor
+  p/ak5.c:129:56  proved                 bounds read mkt()@127:41
+  p/ak5.c:129:51  not proved (sat)       divisor
+      with $len(mkt()@127:41) = 4611686018427387904, n = 64
+  p/ak5.c:129:62  proved                 bounds write mkt()@127:41
+z17_bad: 5 proved, 2 not proved, 0 unsupported
+z18_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak5.c:136:8  not proved (sat)       bounds write mkt()@135:41
+      with $len(mkt()@135:41) = 0, n = 64
+  p/ak5.c:136:18  proved                 bounds write mkt()@135:41
+  p/ak5.c:137:44  proved                 bounds read mkt()@135:41
+  p/ak5.c:137:39  proved                 divisor
+  p/ak5.c:137:50  proved                 bounds write mkt()@135:41
+z18_ok: 4 proved, 1 not proved, 0 unsupported
+z19_bad: unsupported: a pointer field of an indexed element
+z20_bad: unsupported: a pointer field of an indexed element
+z21_bad: unsupported: a pointer field of an indexed element
+z22_bad: unsupported: a pointer field of an indexed element
+z23_bad: unsupported: a pointer field of an indexed element

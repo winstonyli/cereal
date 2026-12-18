@@ -1,0 +1,228 @@
+--- prove_run.c
++++ prove_run.c
+@@ -7,6 +7,7 @@
+  * point ends a path and yields that point's invariant goals. */
+ #include "c/prove_int.h"
+ #include "c/prove_memo.h"
++#include "c/prove_walk.h"
+ 
+ /* ---- the graph ---- */
+ 
+@@ -445,29 +446,36 @@
+  * LS_FRESH: a store (registers included), a declaration's slots, a fresh store's length slots, or, for every field array, a call.
+  * LS_STALE: a pointer cell stored by a store that is not a fresh store (it may name another allocation, which a variable cannot say);
+  * the largest of the levels a cell is given wins. */
+-enum { LS_FRESH = 1, LS_STALE = 2 };
++enum { LS_FRESH = 1, LS_STALE = 2, LS_HARD = 4 };
+ 
+-static const uint8_t *loop_stores(Ctx *x, uint32_t t)
++static uint8_t *loop_nodes(Ctx *x, uint32_t t)
+ {
+-    const El *e = x->L->e;
+-    size_t n = st_cells(x), b, j;
+-    uint8_t *in = xa(x, e->nodes.len), *st = xa(x, n);
+-    uint32_t i;
++    uint8_t *in = xa(x, x->L->e->nodes.len);
++    size_t b;
+     for (b = 0; b < x->nblk; b++)
+         if (x->body[(size_t)t * x->nblk + b])
+             mark_block(x, in, (uint32_t)b);
++    return in;
++}
++
++static const uint8_t *loop_stores(Ctx *x, uint32_t t)
++{
++    const El *e = x->L->e;
++    size_t n = st_cells(x), j;
++    uint8_t *in = loop_nodes(x, t), *st = xa(x, n);
++    uint32_t i;
+     for (i = 0; i < e->nodes.len; i++) {
+         const TNode *nn = &e->nodes.data[i];
+         if (!in[i])
+             continue;
+         if (nn->op == TO_CALL) {
+             for (j = 0; j < x->fa.len; j++)
+-                st[x->sl.len + j] |= LS_FRESH;
++                st[x->sl.len + j] |= LS_FRESH | LS_HARD;
+         } else if (nn->op == TO_STORE) {
+             int k = store_cell(x, e->kids.data[nn->kid0]), p = fresh_store(x, i);
+             if (k < 0)                      /* an unknown target: any cell */
+                 for (j = 0; j < n; j++)
+-                    st[j] |= LS_FRESH;
++                    st[j] |= LS_FRESH | LS_HARD;
+             else
+                 st[k] |= (size_t)k < x->sl.len && x->sl.data[k].kind == SK_CELL && p < 0 ? LS_STALE : LS_FRESH;
+             for (j = 0; p >= 0 && j < x->sl.len; j++)
+@@ -484,6 +492,122 @@
+     return st;
+ }
+ 
++/* ---- the frame of an array the loop stores (u2 prototype) ---- */
++
++static bool new_var(const Ps *ps, const PsNode *n, int wm)
++{
++    (void)ps;
++    return n->op == PS_VAR && n->k >= (uint64_t)wm;
++}
++
++/* May the target tree n of a store be evaluated once, at the region start, to give the address every iteration writes?  Only constants,
++ * operators, and loads of cells the loop leaves kept (a scalar, a pointer entry or cell, an array nothing in the loop stores). */
++static bool inv_tree(Ctx *x, uint32_t n, const uint8_t *st)
++{
++    const TNode *t = nd(x->L, n);
++    uint32_t j;
++    switch (t->op) {
++    case TO_CONST: case TO_SYM:
++        return true;
++    case TO_LOAD: {
++        uint32_t lv = kid(x->L, n, 0);
++        const TNode *l = nd(x->L, lv);
++        int c;
++        if (l->op == TO_SYM) {
++            c = slot_of(x, l->sym, false);
++            if (c < 0)
++                c = pslot_of(x, l->sym, false);
++            return c < 0 || !st[c];
++        }
++        if (l->op != TO_DEREF && l->op != TO_FIELD)
++            return false;
++        c = store_cell(x, lv);
++        if (c < 0 ? !is_ptr(x->c, t->ty) : st[c])       /* a pointer cell nothing in the function stores has no slot */
++            return false;
++        break;
++    }
++    case TO_CAST: case TO_UNOP: case TO_BINOP: case TO_PTRADD: case TO_ADDR: case TO_DEREF: case TO_FIELD:
++        break;
++    default:
++        return false;
++    }
++    for (j = 0; j < t->nkids; j++)
++        if (!inv_tree(x, kid(x->L, n, j), st))
++            return false;
++    return true;
++}
++
++/* The address store node n writes, evaluated on the scratch state sc (nothing it logs or owes is kept); false when it is not the same
++ * at every iteration: a tree that reads what the loop changes, a term over a variable made at or after the region start (wm), or a refusal. */
++static bool inv_addr(Ctx *x, St *sc, uint32_t n, size_t c, const uint8_t *st, size_t wm, Addr *out)
++{
++    Cfg *L = x->L;
++    uint32_t lv = kid(L, n, 0), d = lv, off = 0, gn = x->gnode;
++    size_t g = x->goals.len, a = x->acc.len, k = x->kills.len;
++    jmp_buf save;
++    volatile bool ok = false;
++    if (!inv_tree(x, lv, st))
++        return false;
++    memcpy(&save, &x->jb, sizeof save);
++    if (!setjmp(x->jb)) {
++        Val p;
++        if (nd(L, lv)->op == TO_DEREF)
++            p = ev(x, sc, kid(L, lv, 0));
++        else
++            p = field_base(x, sc, lv, &d, &off);
++        if (p.k == V_PTR && (nd(L, lv)->op != TO_DEREF || !x->al.data[p.al].rec) && (int)x->sl.len + farr_of(x, p.al, off) == (int)c) {
++            PsSet seen = {0};
++            *out = aaddr(x, sc, p, off);
++            ok = !(out->slot && ps_any(&x->ps, &seen, out->slot, new_var, (int)wm)) && !ps_any(&x->ps, &seen, out->idx, new_var, (int)wm);
++            ps_set_free(&seen);
++        }
++    }
++    memcpy(&x->jb, &save, sizeof save);
++    x->L = L;
++    x->pool = NULL;
++    x->args = NULL;
++    x->atens = false;
++    x->inspec = false;
++    x->gnode = gn;
++    x->goals.len = g;
++    x->acc.len = a;
++    x->kills.len = k;
++    return ok;
++}
++
++/* The memory of field array cell c at the head of a loop whose stores to it all write one address each (the same at every iteration):
++ * the arrival memory with each such address holding a fresh value; 0 when some store's address varies. */
++static PsT frame_mem(Ctx *x, const St *s, size_t c, const uint8_t *in, const uint8_t *st, size_t wm)
++{
++    const El *e = x->L->e;
++    St *sc = st_copy(x, s);
++    VEC(Addr) ads = {0};
++    PsT m = s->loc[c];
++    uint32_t i;
++    size_t j;
++    bool ok = true;
++    for (i = 0; ok && i < e->nodes.len; i++) {
++        Addr ad;
++        bool dup = false;
++        if (!in[i] || e->nodes.data[i].op != TO_STORE || store_cell(x, e->kids.data[e->nodes.data[i].kid0]) != (int)c)
++            continue;
++        if (!(ok = inv_addr(x, sc, i, c, st, wm, &ad)))
++            break;
++        for (j = 0; j < ads.len; j++)
++            dup |= ads.data[j].slot == ad.slot && ads.data[j].idx == ad.idx;
++        if (!dup)
++            vec_push(&ads, ad);
++    }
++    for (j = 0; ok && j < ads.len; j++)
++        m = mem_put(x, m, ads.data[j], ps_fresh(&x->ps, PS_BV, x->fa.data[c - x->sl.len].w));
++    if (getenv("U2_DBG")) {
++        FILE *f = fopen(getenv("U2_DBG"), "a");
++        if (f) { fprintf(f, "%s %zu\n", ok ? "frame" : "decl", ads.len); fclose(f); }
++    }
++    vec_free(&ads);
++    return ok ? m : 0;
++}
++
+ /* The state head t's region (number r) starts from: the merge of the head's forward arrivals, each with a selector (a fresh Bool
+  * hypothesis) when there are several, so two arrivals from different regions never alias: their variables are disjoint, and without
+  * selectors merge's ite chain would pick the first whose path condition is satisfiable.  Then every cell the loop stores is free:
+@@ -491,7 +615,7 @@
+ static St *region_start(Ctx *x, uint32_t t, unsigned r, const uint8_t *st)
+ {
+     St *list = NULL, *s, *q;
+-    size_t i;
++    size_t i, wm;
+     if (!x->arr[t])
+         unsup(x, "a loop head no forward arrival reached");
+     for (q = x->arr[t]; q; q = q->next) {
+@@ -502,9 +626,18 @@
+         list = c;
+     }
+     s = st_copy(x, merge(x, list));
++    for (i = x->sl.len; i < st_cells(x); i++)       /* warm-up: a free object's slot and base are made by their first address: before the watermark, as they are one value for the whole function */
++        if (st[i] == LS_FRESH)
++            (void)frame_mem(x, s, i, loop_nodes(x, t), st, (size_t)1 << 30);
++    wm = x->ps.v.len;
+     for (i = 0; i < st_cells(x); i++)
+-        if (st[i])
++        if (st[i] && (i < x->sl.len || st[i] != LS_FRESH))
+             s->loc[i] = st[i] & LS_STALE ? 0 : cell_fresh(x, i, r);
++    for (i = x->sl.len; i < st_cells(x); i++)
++        if (st[i] == LS_FRESH) {
++            PsT m = getenv("U2_OFF") ? 0 : frame_mem(x, s, i, loop_nodes(x, t), st, wm);
++            s->loc[i] = m ? m : cell_fresh(x, i, r);
++        }
+     return s;
+ }
+ 
+--- prove_vc.c
++++ prove_vc.c
+@@ -259,7 +259,7 @@
+ 
+ /* The pointer the field chain fld ends at a dereference of (d is that dereference, off the chain's byte offset): a V_PTR to an
+  * allocation whose element type is d's.  The front half of a field access. */
+-static Val field_base(Ctx *x, St *s, uint32_t fld, uint32_t *d, uint32_t *off)
++Val field_base(Ctx *x, St *s, uint32_t fld, uint32_t *d, uint32_t *off)
+ {
+     const char *why;
+     Val p;
+--- prove_int.h
++++ prove_int.h
+@@ -192,6 +192,7 @@
+ 
+ /* prove_vc.c */
+ Val ev(Ctx *x, St *s, uint32_t n);
++Val field_base(Ctx *x, St *s, uint32_t fld, uint32_t *d, uint32_t *off);
+ PsT spec_expr_term(Ctx *x, St *s, uint32_t expr, const Contract *k);   /* prove_run.c */
+ PsT spec_term(Ctx *x, St *s, uint32_t spec, const Contract *k);   /* prove_run.c */
+ void mark_block(Ctx *x, uint8_t *in, uint32_t b);   /* prove_run.c: the nodes the walk evaluates in block b */

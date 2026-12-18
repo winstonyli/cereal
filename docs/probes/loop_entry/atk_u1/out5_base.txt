@@ -1,0 +1,31 @@
+atk5.c:6:16: error: '#pragma cereal invariant' must start a loop body
+    6 | #pragma cereal invariant k != 0 && i >= 0
+      |                ^
+atk5.c:19:16: error: '#pragma cereal invariant' must start a loop body
+   19 | #pragma cereal invariant k != 0 && i >= 0
+      |                ^
+atk5.c:35:16: error: '#pragma cereal invariant' must start a loop body
+   35 | #pragma cereal invariant k > 0 && i >= 0
+      |                ^
+atk5.c:40:16: error: '#pragma cereal invariant' must start a loop body
+   40 | #pragma cereal invariant k >= 0 && j >= 0
+      |                ^
+atk5.c:57:16: error: '#pragma cereal invariant' must start a loop body
+   57 | #pragma cereal invariant c == 1 && j >= 0
+      |                ^
+unit atk5.c:1:1 skipped: errors
+unit atk5.c:14:1 skipped: errors
+unit atk5.c:29:1 skipped: errors
+unit atk5.c:49:1 skipped: errors
+e04_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk5.c:74:1  not proved (sat)       invariant holds on entry
+      with n = 16, k = 64
+  atk5.c:74:1  proved                 invariant preserved
+  atk5.c:77:13  proved                 divisor
+e04_bad: 2 proved, 1 not proved, 0 unsupported
+e05_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk5.c:89:1  not proved (sat)       invariant holds on entry
+      with n = 16, k = 64
+  atk5.c:89:1  proved                 invariant preserved
+  atk5.c:92:13  proved                 divisor
+e05_bad: 2 proved, 1 not proved, 0 unsupported

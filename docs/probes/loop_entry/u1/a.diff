@@ -1,0 +1,29 @@
+--- base/src/c/prove_run.c	2026-12-17 16:42:36.262747300 -0800
++++ a/src/c/prove_run.c	2026-12-17 17:54:06.731448171 -0800
+@@ -576,6 +576,8 @@
+                          back ? "invariant preserved" : "invariant holds on entry",
+                          spec_term(x, s, x->inv.data[i].node, NULL));
+         if (!back) {                /* E1 */
++            for (i = x->ninv; i < x->base.len; i++)     /* the region's invariants travel with the state */
++                push_hy(s, x->base.data[i]);
+             s->next = x->arr[t];
+             x->arr[t] = s;
+         }
+@@ -731,6 +733,7 @@
+         }
+         for (k = 0; k < x->reqt.len; k++)
+             vec_push(&x->base, x->reqt.data[k]);
++        x->ninv = x->base.len;      /* the head's invariants follow: they go with the region's states to the heads they reach */
+         if (r > 0)
+             for (k = 0; k < x->inv.len; k++)
+                 if (x->inv.data[k].cut == x->regs.data[r].blk)
+--- base/src/c/prove_int.h	2026-12-17 16:04:44.675820100 -0800
++++ a/src/c/prove_int.h	2026-12-17 17:54:06.732031579 -0800
+@@ -101,6 +101,7 @@
+     VEC(struct St *) sts;
+     VEC(uint32_t) es, et;
+     VEC(PsT) base;
++    size_t ninv;
+     St **pend;              /* per block: the states that arrived and wait for the block to run */
+     St **arr;               /* per loop head: the forward arrivals, a list through next, kept for its region's start (E1) */
+     HeadRef *ref;           /* per loop head: its region's saved start, set once the region has started (E2, E5) */

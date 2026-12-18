@@ -1,0 +1,658 @@
+gt1_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:20:13  proved                 divisor
+gt1_ok: 1 proved, 0 not proved, 0 unsupported
+gt2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:32:13  not proved (sat)       divisor
+      with n = 0, c = 0, k = 0
+gt2_bad: 0 proved, 1 not proved, 0 unsupported
+gt3_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:44:29  proved                 divisor
+gt3_ok: 1 proved, 0 not proved, 0 unsupported
+gt3_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:55:29  not proved (sat)       divisor
+      with n = 0, c = -1
+gt3_bad: 0 proved, 1 not proved, 0 unsupported
+gt4_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:66:29  proved                 divisor
+gt4_ok: 1 proved, 0 not proved, 0 unsupported
+gt4_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:77:29  not proved (sat)       divisor
+      with n = 0, c = 0, k = 0
+gt4_bad: 0 proved, 1 not proved, 0 unsupported
+gt5_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:89:29  not proved (sat)       divisor
+      with n = 0, c = 0, k = 0, d = 0
+gt5_bad: 0 proved, 1 not proved, 0 unsupported
+gt5_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:100:29  proved                 divisor
+gt5_ok: 1 proved, 0 not proved, 0 unsupported
+gt6_bad: unsupported: a loop with more than one entry
+gt7_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:125:17  proved                 divisor
+gt7_ok: 1 proved, 0 not proved, 0 unsupported
+gt7_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:139:17  not proved (sat)       divisor
+      with n = 0, k = 25
+gt7_bad: 0 proved, 1 not proved, 0 unsupported
+gt8_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:156:29  not proved (sat)       divisor
+      with n = 0, c = -1, k = 0
+gt8_bad: 0 proved, 1 not proved, 0 unsupported
+gt8_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:170:29  proved                 divisor
+gt8_ok: 1 proved, 0 not proved, 0 unsupported
+en1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:177:30  not proved (sat)       divisor
+en1_bad: 0 proved, 1 not proved, 0 unsupported
+en2_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:184:29  proved                 divisor
+en2_ok: 1 proved, 0 not proved, 0 unsupported
+dw1_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:193:18  proved                 divisor
+dw1_ok: 1 proved, 0 not proved, 0 unsupported
+dw1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:201:18  not proved (sat)       divisor
+      with n = 64, k = -1
+dw1_bad: 0 proved, 1 not proved, 0 unsupported
+bc1_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:213:17  proved                 divisor
+bc1_ok: 1 proved, 0 not proved, 0 unsupported
+bc1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:225:17  not proved (sat)       divisor
+      with n = 0, k = -1
+bc1_bad: 0 proved, 1 not proved, 0 unsupported
+bc2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:237:17  not proved (sat)       divisor
+      with n = 0, k = -1
+bc2_bad: 0 proved, 1 not proved, 0 unsupported
+er1_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:250:17  proved                 divisor
+  loop_entry_adv.c:252:15  proved                 divisor
+er1_ok: 2 proved, 0 not proved, 0 unsupported
+er1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:262:15  not proved (sat)       divisor
+      with n = 0, k = 0
+er1_bad: 0 proved, 1 not proved, 0 unsupported
+ne1_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:272:41  proved                 divisor
+ne1_ok: 1 proved, 0 not proved, 0 unsupported
+ne2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:282:41  not proved (sat)       divisor
+      with n = 0, k = 512
+ne2_bad: 0 proved, 1 not proved, 0 unsupported
+ne3_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:294:41  not proved (sat)       divisor
+      with n = 0, k = -1
+ne3_bad: 0 proved, 1 not proved, 0 unsupported
+ne4_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:305:41  not proved (sat)       divisor
+      with n = 0
+ne4_bad: 0 proved, 1 not proved, 0 unsupported
+ne4_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+ne4_ok: 0 proved, 0 not proved, 0 unsupported
+ne5_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:327:1  proved                 invariant holds on entry
+  loop_entry_adv.c:328:41  proved                 divisor
+  loop_entry_adv.c:327:1  proved                 invariant preserved
+ne5_ok: 3 proved, 0 not proved, 0 unsupported
+ne6_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:339:17  not proved (sat)       divisor
+      with n = 32, k = 512
+ne6_bad: 0 proved, 1 not proved, 0 unsupported
+ne7_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:352:17  not proved (sat)       divisor
+      with n = 0, k = -1
+ne7_bad: 0 proved, 1 not proved, 0 unsupported
+ne8_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:363:45  not proved (sat)       divisor
+      with n = 16, k = 512
+ne8_bad: 0 proved, 1 not proved, 0 unsupported
+ne8_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:375:45  proved                 divisor
+ne8_ok: 1 proved, 0 not proved, 0 unsupported
+ne9_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:387:45  not proved (sat)       divisor
+      with n = 16, k = 512
+ne9_bad: 0 proved, 1 not proved, 0 unsupported
+ne10_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:401:41  not proved (sat)       divisor
+      with n = 0, k = -1
+ne10_bad: 0 proved, 1 not proved, 0 unsupported
+ne10_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:412:41  proved                 divisor
+ne10_ok: 1 proved, 0 not proved, 0 unsupported
+sb1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:423:37  not proved (sat)       divisor
+      with n = 16, k = -1
+sb1_bad: 0 proved, 1 not proved, 0 unsupported
+sb2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:433:37  not proved (sat)       divisor
+      with n = 0, k = -2147483648, c = -1
+sb2_bad: 0 proved, 1 not proved, 0 unsupported
+sb2_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:442:37  proved                 divisor
+sb2_ok: 1 proved, 0 not proved, 0 unsupported
+sb3_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:453:37  not proved (sat)       divisor
+      with n = 0, k = -1, c = 0
+sb3_bad: 0 proved, 1 not proved, 0 unsupported
+sb3_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:463:37  proved                 divisor
+sb3_ok: 1 proved, 0 not proved, 0 unsupported
+sb4_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:472:1  proved                 invariant holds on entry
+  loop_entry_adv.c:472:1  proved                 invariant preserved
+  loop_entry_adv.c:475:37  proved                 divisor
+sb4_ok: 3 proved, 0 not proved, 0 unsupported
+sb4_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:484:1  proved                 invariant holds on entry
+  loop_entry_adv.c:484:1  not proved (sat)       invariant preserved
+      with n = 8
+  loop_entry_adv.c:487:37  not proved (sat)       divisor
+      with n = 0
+sb4_bad: 1 proved, 2 not proved, 0 unsupported
+sb5_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:496:1  proved                 invariant holds on entry
+  loop_entry_adv.c:496:1  proved                 invariant preserved
+  loop_entry_adv.c:499:37  proved                 divisor
+sb5_ok: 3 proved, 0 not proved, 0 unsupported
+sb5_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:507:1  proved                 invariant holds on entry
+  loop_entry_adv.c:507:1  proved                 invariant preserved
+  loop_entry_adv.c:510:37  not proved (sat)       divisor
+      with n = 16
+sb5_bad: 2 proved, 1 not proved, 0 unsupported
+ca1_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  loop_entry_adv.c:524:6  proved                 bounds write a
+  loop_entry_adv.c:526:44  proved                 bounds read a
+  loop_entry_adv.c:526:41  not proved (sat)       divisor
+      with $len(a) = 1, n = 0
+ca1_bad: 2 proved, 1 not proved, 0 unsupported
+ca2_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  loop_entry_adv.c:536:6  proved                 bounds write a
+  loop_entry_adv.c:538:20  proved                 bounds read a
+  loop_entry_adv.c:538:17  not proved (sat)       divisor
+      with $len(a) = 1, n = 0
+ca2_bad: 2 proved, 1 not proved, 0 unsupported
+ca3_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  loop_entry_adv.c:549:6  proved                 bounds write a
+  loop_entry_adv.c:550:40  proved                 bounds read a
+  loop_entry_adv.c:550:37  proved                 divisor
+ca3_ok: 3 proved, 0 not proved, 0 unsupported
+ca3_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  loop_entry_adv.c:558:6  proved                 bounds write a
+  loop_entry_adv.c:560:40  proved                 bounds read a
+  loop_entry_adv.c:560:37  not proved (sat)       divisor
+      with $len(a) = 1, n = 0
+ca3_bad: 2 proved, 1 not proved, 0 unsupported
+ca4_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  loop_entry_adv.c:568:6  proved                 bounds write a
+  loop_entry_adv.c:570:40  proved                 bounds read a
+  loop_entry_adv.c:570:37  not proved (sat)       divisor
+      with $len(a) = 262144, n = 0, c = -1
+ca4_bad: 2 proved, 1 not proved, 0 unsupported
+ca5_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  loop_entry_adv.c:578:6  proved                 bounds write a
+  loop_entry_adv.c:579:42  proved                 bounds read a
+  loop_entry_adv.c:579:39  not proved (sat)       divisor
+      with $len(a) = 1, n = 0
+ca5_bad: 2 proved, 1 not proved, 0 unsupported
+ca6_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  loop_entry_adv.c:587:6  proved                 bounds write a
+  loop_entry_adv.c:588:48  proved                 bounds read a
+  loop_entry_adv.c:588:45  not proved (sat)       divisor
+      with $len(a) = 1, n = 0
+ca6_bad: 2 proved, 1 not proved, 0 unsupported
+ca7_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  loop_entry_adv.c:596:6  proved                 bounds write a
+  loop_entry_adv.c:597:61  proved                 bounds read a
+  loop_entry_adv.c:597:58  not proved (sat)       divisor
+      with $len(a) = 1, n = 0
+ca7_bad: 2 proved, 1 not proved, 0 unsupported
+ca8_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  loop_entry_adv.c:605:6  proved                 bounds write a
+  loop_entry_adv.c:606:40  proved                 bounds read a
+  loop_entry_adv.c:606:37  proved                 divisor
+ca8_ok: 3 proved, 0 not proved, 0 unsupported
+fa1_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:615:6  proved                 bounds write a
+  loop_entry_adv.c:616:32  proved                 bounds write b
+  loop_entry_adv.c:616:52  proved                 bounds read a
+  loop_entry_adv.c:616:49  proved                 divisor
+fa1_ok: 4 proved, 0 not proved, 0 unsupported
+fa2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:624:6  proved                 bounds write a
+  loop_entry_adv.c:625:32  not proved (sat)       bounds write a
+      with $len(a) = 40, n = 0
+  loop_entry_adv.c:625:52  proved                 bounds read a
+  loop_entry_adv.c:625:49  not proved (sat)       divisor
+      with $len(a) = 65, n = 1
+fa2_bad: 2 proved, 2 not proved, 0 unsupported
+fa3_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:633:6  proved                 bounds write a
+  loop_entry_adv.c:634:42  proved                 bounds read a
+  loop_entry_adv.c:634:39  proved                 divisor
+  loop_entry_adv.c:634:62  proved                 bounds write a
+fa3_ok: 4 proved, 0 not proved, 0 unsupported
+fa4_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:642:6  proved                 bounds write a
+  loop_entry_adv.c:643:46  proved                 bounds write a
+  loop_entry_adv.c:644:22  proved                 bounds read a
+  loop_entry_adv.c:644:19  not proved (sat)       divisor
+      with $len(a) = 64, n = 6
+fa4_bad: 3 proved, 1 not proved, 0 unsupported
+al1_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:651:11  proved                 bounds write u->a
+  loop_entry_adv.c:652:37  proved                 bounds write u->b
+  loop_entry_adv.c:652:60  proved                 bounds read u->a
+  loop_entry_adv.c:652:52  not proved (sat)       divisor
+      with $len(u) = 2, $len(u->a) = 2, $len(u->b) = 2, n = 0
+al1_bad: 3 proved, 1 not proved, 0 unsupported
+al1_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:659:11  proved                 bounds write u->a
+  loop_entry_adv.c:660:37  proved                 bounds write u->b
+  loop_entry_adv.c:660:60  proved                 bounds read u->a
+  loop_entry_adv.c:660:52  not proved (sat)       divisor
+      with $len(u) = 2, $len(u->a) = 2, $len(u->b) = 2, n = 0
+al1_ok: 3 proved, 1 not proved, 0 unsupported
+al2_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:668:11  proved                 bounds write u->a
+  loop_entry_adv.c:669:37  proved                 bounds write u->b
+  loop_entry_adv.c:670:47  proved                 bounds read u->a
+  loop_entry_adv.c:670:39  not proved (sat)       divisor
+      with $len(u) = 2, $len(u->a) = 2, $len(u->b) = 2, n = 0
+al2_bad: 3 proved, 1 not proved, 0 unsupported
+al3_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:678:6  proved                 bounds write p
+  loop_entry_adv.c:679:32  not proved (sat)       bounds write p
+      with $len(p) = 40, n = 0
+  loop_entry_adv.c:679:54  proved                 bounds read p
+  loop_entry_adv.c:679:51  not proved (sat)       divisor
+      with $len(p) = 65, n = 1
+al3_bad: 2 proved, 2 not proved, 0 unsupported
+al3_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:686:6  proved                 bounds write p
+  loop_entry_adv.c:687:32  not proved (sat)       bounds write p
+      with $len(p) = 40, n = 0
+  loop_entry_adv.c:687:54  proved                 bounds read p
+  loop_entry_adv.c:687:51  proved                 divisor
+al3_ok: 3 proved, 1 not proved, 0 unsupported
+al4_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:696:49  proved                 divisor
+al4_ok: 1 proved, 0 not proved, 0 unsupported
+al5_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:704:11  proved                 bounds write u->a
+  loop_entry_adv.c:706:11  proved                 bounds write u->b
+  loop_entry_adv.c:707:47  proved                 bounds read u->a
+  loop_entry_adv.c:707:39  not proved (sat)       divisor
+      with $len(u) = 2, $len(u->a) = 2, $len(u->b) = 2, n = 0
+al5_bad: 3 proved, 1 not proved, 0 unsupported
+lo1_bad: unsupported: the addr operation
+lo2_bad: unsupported: the addr operation
+lo3_bad: unsupported: the addr operation
+lo4_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:739:32  not proved (sat)       bounds write b
+      with n = 1
+  loop_entry_adv.c:739:49  not proved (sat)       divisor
+      with n = 1
+lo4_bad: 0 proved, 2 not proved, 0 unsupported
+lo4_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:747:39  proved                 divisor
+lo4_ok: 1 proved, 0 not proved, 0 unsupported
+lo5_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:755:63  not proved (sat)       divisor
+      with n = 1
+  loop_entry_adv.c:755:72  not proved (sat)       bounds write b
+      with n = 1
+lo5_bad: 0 proved, 2 not proved, 0 unsupported
+mk: unsupported: an ensures naming return on a path that returns no value
+imk: unsupported: an ensures naming return on a path that returns no value
+pc1_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:779:16  proved                 requires of mk
+  loop_entry_adv.c:780:40  proved                 bounds read s->buf
+pc1_ok: 2 proved, 0 not proved, 0 unsupported
+pc2_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:788:16  proved                 requires of mk
+  loop_entry_adv.c:789:40  proved                 requires of mk
+  loop_entry_adv.c:790:22  not proved (sat)       bounds read s->buf
+      with $len(s) = 1, $len(mk()@788:16) = 8, n = 0
+pc2_bad: 2 proved, 1 not proved, 0 unsupported
+pc3_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:797:16  proved                 requires of mk
+  loop_entry_adv.c:798:42  not proved (sat)       bounds read s->buf
+      with $len(s) = 1, $len(mk()@797:16) = 8, n = 0
+  loop_entry_adv.c:798:58  proved                 requires of mk
+pc3_bad: 2 proved, 1 not proved, 0 unsupported
+pc4_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:806:16  proved                 requires of mk
+  loop_entry_adv.c:807:40  proved                 requires of mk
+  loop_entry_adv.c:808:40  not proved (sat)       bounds read s->buf
+      with $len(s) = 1, $len(mk()@806:16) = 8, n = 0
+pc4_bad: 2 proved, 1 not proved, 0 unsupported
+pc5_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:816:16  proved                 requires of mk
+  loop_entry_adv.c:818:44  not proved (sat)       bounds read s->buf
+      with $len(s) = 1, $len(mk()@816:16) = 8, n = 0
+  loop_entry_adv.c:819:20  proved                 requires of mk
+pc5_bad: 2 proved, 1 not proved, 0 unsupported
+pc6_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:828:20  proved                 requires of mk
+  loop_entry_adv.c:829:44  proved                 bounds read s->buf
+pc6_ok: 2 proved, 0 not proved, 0 unsupported
+pc7_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:838:16  proved                 requires of mk
+  loop_entry_adv.c:840:20  not proved (sat)       bounds read s->buf
+      with $len(s) = 1, $len(mk()@838:16) = 8, n = 0
+  loop_entry_adv.c:841:44  proved                 requires of mk
+pc7_bad: 2 proved, 1 not proved, 0 unsupported
+pc8_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:850:16  proved                 requires of mk
+  loop_entry_adv.c:851:49  proved                 requires of mk
+  loop_entry_adv.c:852:40  not proved (sat)       bounds read s->buf
+      with $len(s) = 1, $len(mk()@850:16) = 8, n = 0, c = -1
+pc8_bad: 2 proved, 1 not proved, 0 unsupported
+pc9_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:860:16  proved                 requires of mk
+  loop_entry_adv.c:861:42  not proved (sat)       bounds read s->buf
+      with $len(s) = 1, $len(o) = 1, $len(mk()@860:16) = 8, n = 0
+pc9_bad: 1 proved, 1 not proved, 0 unsupported
+pi1_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:869:16  proved                 requires of imk
+  loop_entry_adv.c:870:39  proved                 bounds read s->ip
+pi1_ok: 2 proved, 0 not proved, 0 unsupported
+pi2_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:877:16  proved                 requires of imk
+  loop_entry_adv.c:878:41  not proved (sat)       bounds read s->ip
+      with $len(s) = 9223372036854775808, $len(imk()@877:16) = 4, n = 0
+  loop_entry_adv.c:878:57  proved                 requires of imk
+pi2_bad: 2 proved, 1 not proved, 0 unsupported
+pi3_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:886:16  proved                 requires of imk
+  loop_entry_adv.c:887:10  proved                 bounds write s->ip
+  loop_entry_adv.c:888:46  not proved (sat)       bounds read s->ip
+      with $len(s) = 1, $len(imk()@886:16) = 9223372036854775808, n = 0
+  loop_entry_adv.c:888:39  not proved (sat)       divisor
+      with $len(s) = 1, $len(imk()@886:16) = 9223372036854775808, n = 0
+  loop_entry_adv.c:888:62  proved                 requires of imk
+pi3_bad: 3 proved, 2 not proved, 0 unsupported
+pi3_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:895:16  proved                 requires of imk
+  loop_entry_adv.c:896:10  proved                 bounds write s->ip
+  loop_entry_adv.c:897:46  proved                 bounds read s->ip
+  loop_entry_adv.c:897:39  proved                 divisor
+pi3_ok: 4 proved, 0 not proved, 0 unsupported
+pn1_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:905:20  proved                 requires of mk
+  loop_entry_adv.c:905:12  proved                 bounds write s->nx
+  loop_entry_adv.c:906:43  proved                 valid pointer for s->nx
+  loop_entry_adv.c:906:46  not proved (sat)       bounds read s->nx->buf
+      with $len(s) = 1, $len(s->nx) = 1, $len(mk()@905:20) = 8, n = 0
+  loop_entry_adv.c:906:66  proved                 requires of mk
+  loop_entry_adv.c:906:58  proved                 bounds write s->nx
+pn1_bad: 5 proved, 1 not proved, 0 unsupported
+pe1_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:915:6  proved                 bounds write a
+  loop_entry_adv.c:916:40  proved                 bounds read a
+  loop_entry_adv.c:916:37  proved                 divisor
+pe1_ok: 3 proved, 0 not proved, 0 unsupported
+pe2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:924:6  proved                 bounds write a
+  loop_entry_adv.c:925:6  proved                 bounds write a
+  loop_entry_adv.c:926:42  not proved (sat)       bounds read a
+      with $len(a) = 3, n = 0
+  loop_entry_adv.c:926:39  not proved (sat)       divisor
+      with $len(a) = 5, n = 0
+pe2_bad: 2 proved, 2 not proved, 0 unsupported
+pe3_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:934:6  proved                 bounds write a
+  loop_entry_adv.c:935:6  proved                 bounds write a
+  loop_entry_adv.c:937:44  not proved (sat)       bounds read a
+      with $len(a) = 4, n = 0
+  loop_entry_adv.c:937:41  not proved (sat)       divisor
+      with $len(a) = 11, n = 0
+pe3_bad: 2 proved, 2 not proved, 0 unsupported
+pe4_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:948:6  proved                 bounds write a
+  loop_entry_adv.c:949:42  proved                 bounds read a
+  loop_entry_adv.c:949:39  not proved (sat)       divisor
+      with $len(a) = 3, n = 0
+  loop_entry_adv.c:949:48  proved                 bounds write a
+pe4_bad: 3 proved, 1 not proved, 0 unsupported
+pe4_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:957:6  proved                 bounds write a
+  loop_entry_adv.c:958:42  proved                 bounds read a
+  loop_entry_adv.c:958:39  proved                 divisor
+  loop_entry_adv.c:958:48  proved                 bounds write a
+pe4_ok: 4 proved, 0 not proved, 0 unsupported
+pe5_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:967:6  proved                 bounds write a
+  loop_entry_adv.c:969:40  not proved (sat)       bounds read a
+      with $len(a) = 200, n = 0
+  loop_entry_adv.c:969:37  not proved (sat)       divisor
+      with $len(a) = 4611686018427387907, n = 0
+pe5_bad: 1 proved, 2 not proved, 0 unsupported
+pe5_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:977:6  proved                 bounds write a
+  loop_entry_adv.c:979:40  proved                 bounds read a
+  loop_entry_adv.c:979:37  proved                 divisor
+pe5_ok: 3 proved, 0 not proved, 0 unsupported
+pe6_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:988:6  proved                 bounds write a
+  loop_entry_adv.c:988:16  proved                 bounds write a
+  loop_entry_adv.c:990:40  proved                 bounds read a
+  loop_entry_adv.c:990:37  not proved (sat)       divisor
+      with $len(a) = 18014398509481986, n = 0, c = 0
+pe6_bad: 3 proved, 1 not proved, 0 unsupported
+pe6_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:998:6  proved                 bounds write a
+  loop_entry_adv.c:998:16  proved                 bounds write a
+  loop_entry_adv.c:1000:40  proved                 bounds read a
+  loop_entry_adv.c:1000:37  proved                 divisor
+pe6_ok: 4 proved, 0 not proved, 0 unsupported
+pe7_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1010:6  proved                 bounds write a
+  loop_entry_adv.c:1010:16  proved                 bounds write a
+  loop_entry_adv.c:1011:42  proved                 bounds read a
+  loop_entry_adv.c:1011:39  not proved (sat)       divisor
+      with $len(a) = 134217730, n = 0, c = -1
+pe7_bad: 3 proved, 1 not proved, 0 unsupported
+st1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1019:39  not proved (sat)       divisor
+      with n = 0, k = 64
+st1_bad: 0 proved, 1 not proved, 0 unsupported
+st2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1026:39  not proved (sat)       divisor
+      with n = 0, k = 64
+st2_bad: 0 proved, 1 not proved, 0 unsupported
+st3_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1033:39  not proved (sat)       divisor
+      with n = 0, k = 64
+st3_bad: 0 proved, 1 not proved, 0 unsupported
+st4_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1040:39  not proved (sat)       divisor
+      with n = 0, k = 64
+st4_bad: 0 proved, 1 not proved, 0 unsupported
+st5_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1047:39  not proved (sat)       divisor
+      with n = 0, k = 64
+st5_bad: 0 proved, 1 not proved, 0 unsupported
+st6_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1054:39  not proved (sat)       divisor
+      with n = 0, k = 64
+st6_bad: 0 proved, 1 not proved, 0 unsupported
+st7_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1061:39  not proved (sat)       divisor
+      with n = 0, k = 64
+st7_bad: 0 proved, 1 not proved, 0 unsupported
+st8_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1068:46  not proved (sat)       divisor
+      with n = 0, k = 64
+st8_bad: 0 proved, 1 not proved, 0 unsupported
+st9_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1075:61  not proved (sat)       divisor
+      with n = 3, k = 32
+st9_bad: 0 proved, 1 not proved, 0 unsupported
+st10_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1082:49  not proved (sat)       divisor
+      with n = 0, k = 64
+st10_bad: 0 proved, 1 not proved, 0 unsupported
+st11_bad: unsupported: a load through a pointer in a spec
+st12_bad: unsupported: a pointer that is not a parameter plus an index
+st13_bad: unsupported: a loop changes a cell the loop scan missed
+st14_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1112:6  proved                 bounds write a
+  loop_entry_adv.c:1113:42  proved                 bounds read a
+  loop_entry_adv.c:1113:39  not proved (sat)       divisor
+      with $len(a) = 40, n = 16
+  loop_entry_adv.c:1113:72  proved                 bounds write a
+st14_bad: 3 proved, 1 not proved, 0 unsupported
+st15_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1120:6  proved                 bounds write a
+  loop_entry_adv.c:1121:42  proved                 bounds read a
+  loop_entry_adv.c:1121:39  proved                 divisor
+  loop_entry_adv.c:1121:72  proved                 bounds write a
+st15_ok: 4 proved, 0 not proved, 0 unsupported
+w1_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1129:6  proved                 bounds write a
+  loop_entry_adv.c:1130:32  proved                 bounds write b
+  loop_entry_adv.c:1130:52  proved                 bounds read a
+  loop_entry_adv.c:1130:49  proved                 divisor
+w1_ok: 4 proved, 0 not proved, 0 unsupported
+w2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1137:6  proved                 bounds write b
+  loop_entry_adv.c:1138:42  proved                 bounds read b
+  loop_entry_adv.c:1138:39  not proved (sat)       divisor
+      with $len(b) = 2, n = 0
+  loop_entry_adv.c:1138:48  proved                 bounds write b
+w2_bad: 3 proved, 1 not proved, 0 unsupported
+w3_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1145:6  proved                 bounds write b
+  loop_entry_adv.c:1146:42  proved                 bounds read b
+  loop_entry_adv.c:1146:39  not proved (sat)       divisor
+      with $len(b) = 2, n = 0
+  loop_entry_adv.c:1146:55  proved                 bounds read b
+  loop_entry_adv.c:1146:48  proved                 bounds write b
+w3_bad: 4 proved, 1 not proved, 0 unsupported
+w4_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1153:6  proved                 bounds write b
+  loop_entry_adv.c:1154:42  proved                 bounds read b
+  loop_entry_adv.c:1154:39  proved                 divisor
+  loop_entry_adv.c:1154:48  proved                 bounds write b
+w4_ok: 4 proved, 0 not proved, 0 unsupported
+uw1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1162:39  not proved (sat)       divisor
+      with n = 16, k = 2
+uw1_bad: 0 proved, 1 not proved, 0 unsupported
+ac1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1170:39  not proved (sat)       divisor
+      with n = 16
+ac1_bad: 0 proved, 1 not proved, 0 unsupported
+ac2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1179:39  not proved (sat)       divisor
+      with n = 16
+ac2_bad: 0 proved, 1 not proved, 0 unsupported
+pm1_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1187:23  proved                 requires of mk
+  loop_entry_adv.c:1188:40  not proved (sat)       bounds read s->buf
+      with $len(s) = 131072, $len(s->buf) = 2, $len(mk()@1187:23) = 9171981173634827088, n = 0, c = 0
+pm1_bad: 1 proved, 1 not proved, 0 unsupported
+pm2_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1195:40  proved                 bounds read s->buf
+  loop_entry_adv.c:1196:23  proved                 requires of mk
+  loop_entry_adv.c:1197:40  not proved (sat)       bounds read s->buf
+      with $len(s) = 1, $len(s->buf) = 2, $len(mk()@1196:23) = 2, n = 0, c = -1
+pm2_bad: 2 proved, 1 not proved, 0 unsupported
+pm3_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1204:40  proved                 bounds read s->buf
+  loop_entry_adv.c:1205:40  proved                 bounds read s->buf
+pm3_ok: 2 proved, 0 not proved, 0 unsupported
+pg1_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1212:17  proved                 requires of imk
+  loop_entry_adv.c:1216:35  not proved (sat)       bounds read imk()@1212:17
+      with $len(imk()@1212:17) = 6945728221914906552, n = 1, j = 0
+pg1_bad: 1 proved, 1 not proved, 0 unsupported
+pg1_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1222:17  proved                 requires of imk
+  loop_entry_adv.c:1226:35  proved                 bounds read imk()@1222:17
+pg1_ok: 2 proved, 0 not proved, 0 unsupported
+pg2_bad: unsupported: a pointer that is assigned two allocations
+pg3_bad: unsupported: a pointer that is assigned two allocations
+pg3_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1254:17  proved                 requires of imk
+  loop_entry_adv.c:1257:39  proved                 bounds read imk()@1254:17
+pg3_ok: 2 proved, 0 not proved, 0 unsupported
+pf1_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1266:10  proved                 bounds write s->ip
+  loop_entry_adv.c:1268:6  proved                 bounds write o
+  loop_entry_adv.c:1269:44  not proved (sat)       bounds read s->ip
+      with $len(s) = 1, $len(s->ip) = 1, $len(o) = 1, n = 0
+  loop_entry_adv.c:1269:37  not proved (sat)       divisor
+      with $len(s) = 2, $len(s->ip) = 2, $len(o) = 2, n = 0
+pf1_bad: 2 proved, 2 not proved, 0 unsupported
+pf1_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1276:10  proved                 bounds write s->ip
+  loop_entry_adv.c:1278:44  proved                 bounds read s->ip
+  loop_entry_adv.c:1278:37  proved                 divisor
+pf1_ok: 3 proved, 0 not proved, 0 unsupported
+pf2_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1286:10  proved                 bounds write s->ip
+  loop_entry_adv.c:1287:36  proved                 bounds write s->ip
+  loop_entry_adv.c:1288:44  proved                 bounds read s->ip
+  loop_entry_adv.c:1288:37  not proved (sat)       divisor
+      with $len(s) = 9223372036854775808, $len(s->ip) = 1, n = 0
+pf2_bad: 3 proved, 1 not proved, 0 unsupported
+pf3_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1295:10  proved                 bounds write s->ip
+  loop_entry_adv.c:1296:70  proved                 bounds read s->ip
+  loop_entry_adv.c:1296:63  not proved (sat)       divisor
+      with $len(s) = 9223372036854775808, $len(s->ip) = 1, n = 0
+  loop_entry_adv.c:1296:80  proved                 bounds write s->ip
+pf3_bad: 3 proved, 1 not proved, 0 unsupported
+sw1_bad: unsupported: a switch, computed goto or open block
+sw2_ok: unsupported: a switch, computed goto or open block
+se1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1326:60  not proved (sat)       divisor
+      with n = 0, k = -1
+se1_bad: 0 proved, 1 not proved, 0 unsupported
+se1_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1334:60  proved                 divisor
+se1_ok: 1 proved, 0 not proved, 0 unsupported
+inf1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1342:24  not proved (sat)       divisor
+      with k = 64
+inf1_bad: 0 proved, 1 not proved, 0 unsupported
+inf1_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1348:24  proved                 divisor
+inf1_ok: 1 proved, 0 not proved, 0 unsupported
+br1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1357:37  not proved (sat)       divisor
+      with n = 16, k = -1
+br1_bad: 0 proved, 1 not proved, 0 unsupported
+br1_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1366:37  proved                 divisor
+br1_ok: 1 proved, 0 not proved, 0 unsupported
+br2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1376:37  not proved (sat)       divisor
+      with n = 0, k = -1
+br2_bad: 0 proved, 1 not proved, 0 unsupported
+br3_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1386:19  not proved (sat)       divisor
+      with n = 16, k = -1
+br3_bad: 0 proved, 1 not proved, 0 unsupported
+hc1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1394:49  proved                 divisor
+  loop_entry_adv.c:1395:19  not proved (sat)       divisor
+      with n = 16, k = -1
+hc1_bad: 1 proved, 1 not proved, 0 unsupported
+hc2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1402:18  not proved (sat)       divisor
+      with n = 16, k = 1
+hc2_bad: 0 proved, 1 not proved, 0 unsupported
+hc3_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1412:22  not proved (sat)       divisor
+      with n = 16, k = 64
+hc3_bad: 0 proved, 1 not proved, 0 unsupported
+hc3_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_entry_adv.c:1424:22  proved                 divisor
+hc3_ok: 1 proved, 0 not proved, 0 unsupported
+exit 1

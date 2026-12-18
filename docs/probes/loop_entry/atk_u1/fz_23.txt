@@ -1,0 +1,3 @@
+oracle 1s prover 2s base 3s
+seed 23 shape 3 invs bin /home/winstonyli/g2r4/x/sv_u/atk_u1/a/cereal funcs 150 proved-sites 330 violated-sites 174 gained 47 base false proofs 0 FALSE PROOFS: []
+exit 0

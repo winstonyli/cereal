@@ -1,0 +1,68 @@
+d01_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk4.c:8:1  proved                 invariant holds on entry
+  atk4.c:8:1  proved                 invariant preserved
+  atk4.c:5:1  proved                 ensures
+d01_ok: 3 proved, 0 not proved, 0 unsupported
+d01_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk4.c:20:1  proved                 invariant holds on entry
+  atk4.c:20:1  proved                 invariant preserved
+  atk4.c:17:1  not proved (sat)       ensures
+      with n = 16, k = 64
+d01_bad: 2 proved, 1 not proved, 0 unsupported
+d02_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk4.c:32:1  proved                 invariant holds on entry
+  atk4.c:32:1  proved                 invariant preserved
+  atk4.c:29:1  not proved (sat)       ensures
+      with n = 16, k = 64, c = 9
+d02_bad: 2 proved, 1 not proved, 0 unsupported
+d03_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk4.c:44:1  proved                 invariant holds on entry
+  atk4.c:44:1  proved                 invariant preserved
+  atk4.c:41:1  not proved (sat)       ensures
+      with n = 16, k = 64
+d03_bad: 2 proved, 1 not proved, 0 unsupported
+d04_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk4.c:56:1  proved                 invariant holds on entry
+  atk4.c:56:1  proved                 invariant preserved
+  atk4.c:53:1  not proved (sat)       ensures
+      with n = 1
+d04_bad: 2 proved, 1 not proved, 0 unsupported
+d04_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk4.c:67:1  proved                 invariant holds on entry
+  atk4.c:67:1  proved                 invariant preserved
+  atk4.c:64:1  proved                 ensures
+d04_ok: 3 proved, 0 not proved, 0 unsupported
+d05_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk4.c:79:1  proved                 invariant holds on entry
+  atk4.c:81:1  proved                 invariant holds on entry
+  atk4.c:76:1  proved                 ensures
+  atk4.c:81:1  proved                 invariant preserved
+  atk4.c:79:1  not proved (sat)       invariant preserved
+      with n = 16, m = 1
+  atk4.c:76:1  not proved (sat)       ensures
+      with n = 6, m = 1
+d05_bad: 4 proved, 2 not proved, 0 unsupported
+d05_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk4.c:95:1  proved                 invariant holds on entry
+  atk4.c:97:1  proved                 invariant holds on entry
+  atk4.c:92:1  proved                 ensures
+  atk4.c:97:1  proved                 invariant preserved
+  atk4.c:95:1  not proved (sat)       invariant preserved
+      with n = 16, m = 1
+d05_ok: 4 proved, 1 not proved, 0 unsupported
+d06_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk4.c:111:1  proved                 invariant holds on entry
+  atk4.c:113:1  proved                 invariant holds on entry
+  atk4.c:108:1  proved                 ensures
+  atk4.c:108:1  not proved (sat)       ensures
+      with n = 16, m = 3
+  atk4.c:113:1  proved                 invariant preserved
+  atk4.c:111:1  not proved (sat)       invariant preserved
+      with n = 16, m = 1
+d06_bad: 4 proved, 2 not proved, 0 unsupported
+d07_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk4.c:128:1  proved                 invariant holds on entry
+  atk4.c:128:1  proved                 invariant preserved
+  atk4.c:125:1  not proved (sat)       ensures
+      with n = 12
+d07_bad: 2 proved, 1 not proved, 0 unsupported

@@ -1,0 +1,3 @@
+seed 10 type P2 bodies 40 funcs 568 sanitizer-aborts 0 () truth: D-viol 385 (of which claims derived true in D: 6) P-viol 404 M-viol 400 m-viol 387 X-viol 393
+seed 10 bin funcs 568 refused 308 notproved 197 proved 63 (true 63, pointer-banner 63, excused P 6 Mmixed 2, call-result bodies: 178 funcs, 0 proved, result-pointer bodies: 88 funcs, 84 decided, 15 proved, cross-store bodies: 42 funcs, 7 decided, 3 proved) FALSE PROOFS: []
+exit 0

@@ -1,0 +1,84 @@
+oracle 2s prover 2s base 2s
+seed 1 shape 1 gotos bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 72 violated-sites 142 gained 0 base false proofs 0 FALSE PROOFS: []
+loop seed 1 exit 0
+oracle 0s prover 2s base 3s
+seed 2 shape 2 cells bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 410 violated-sites 92 gained 0 base false proofs 0 FALSE PROOFS: []
+loop seed 2 exit 0
+oracle 1s prover 3s base 3s
+seed 3 shape 3 invs bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 263 violated-sites 187 gained 1 base false proofs 0 FALSE PROOFS: []
+loop seed 3 exit 0
+oracle 39s prover 6s base 6s
+seed 4 shape 4 fields bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 495 violated-sites 215 gained 3 base false proofs 0 FALSE PROOFS: []
+loop seed 4 exit 0
+oracle 15s prover 4s base 5s
+seed 5 shape 0 calls bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 515 violated-sites 164 gained 2 base false proofs 0 FALSE PROOFS: []
+loop seed 5 exit 0
+oracle 2s prover 2s base 2s
+seed 6 shape 1 gotos bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 83 violated-sites 134 gained 1 base false proofs 0 FALSE PROOFS: []
+loop seed 6 exit 0
+oracle 0s prover 3s base 3s
+seed 7 shape 2 cells bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 429 violated-sites 85 gained 0 base false proofs 0 FALSE PROOFS: []
+loop seed 7 exit 0
+oracle 1s prover 3s base 3s
+seed 8 shape 3 invs bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 237 violated-sites 196 gained 3 base false proofs 0 FALSE PROOFS: []
+loop seed 8 exit 0
+oracle 39s prover 6s base 5s
+seed 9 shape 4 fields bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 480 violated-sites 181 gained 2 base false proofs 0 FALSE PROOFS: []
+loop seed 9 exit 0
+oracle 18s prover 7s base 7s
+seed 10 shape 0 calls bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 480 violated-sites 169 gained 3 base false proofs 0 FALSE PROOFS: []
+loop seed 10 exit 0
+oracle 2s prover 3s base 4s
+seed 11 shape 1 gotos bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 73 violated-sites 136 gained 1 base false proofs 0 FALSE PROOFS: []
+loop seed 11 exit 0
+oracle 0s prover 3s base 3s
+seed 12 shape 2 cells bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 387 violated-sites 92 gained 0 base false proofs 0 FALSE PROOFS: []
+loop seed 12 exit 0
+oracle 1s prover 3s base 4s
+seed 13 shape 3 invs bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 211 violated-sites 179 gained 4 base false proofs 0 FALSE PROOFS: []
+loop seed 13 exit 0
+oracle 41s prover 5s base 5s
+seed 14 shape 4 fields bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 466 violated-sites 172 gained 0 base false proofs 0 FALSE PROOFS: []
+loop seed 14 exit 0
+oracle 13s prover 3s base 3s
+seed 15 shape 0 calls bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 479 violated-sites 158 gained 2 base false proofs 0 FALSE PROOFS: []
+loop seed 15 exit 0
+oracle 2s prover 1s base 1s
+seed 16 shape 1 gotos bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 80 violated-sites 108 gained 0 base false proofs 0 FALSE PROOFS: []
+loop seed 16 exit 0
+oracle 0s prover 2s base 2s
+seed 17 shape 2 cells bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 343 violated-sites 104 gained 0 base false proofs 0 FALSE PROOFS: []
+loop seed 17 exit 0
+oracle 1s prover 4s base 2s
+seed 18 shape 3 invs bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 251 violated-sites 173 gained 1 base false proofs 0 FALSE PROOFS: []
+loop seed 18 exit 0
+oracle 36s prover 4s base 5s
+seed 19 shape 4 fields bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 432 violated-sites 188 gained 5 base false proofs 0 FALSE PROOFS: []
+loop seed 19 exit 0
+oracle 16s prover 6s base 4s
+seed 20 shape 0 calls bin /home/winstonyli/g2r4/x/w1/cereal_w1 funcs 150 proved-sites 476 violated-sites 170 gained 2 base false proofs 0 FALSE PROOFS: []
+loop seed 20 exit 0
+seed 1 type P1 bodies 40 funcs 565 sanitizer-aborts 0 () truth: D-viol 383 (of which claims derived true in D: 2) P-viol 435 M-viol 397 m-viol 398 X-viol 390
+seed 1 bin funcs 565 refused 351 notproved 169 proved 45 (true 45, pointer-banner 45, excused P 8 Mmixed 0, call-result bodies: 170 funcs, 2 proved, result-pointer bodies: 113 funcs, 92 decided, 17 proved, cross-store bodies: 51 funcs, 7 decided, 0 proved) FALSE PROOFS: []
+alias seed 1 exit 0
+seed 2 type P2 bodies 40 funcs 554 sanitizer-aborts 0 () truth: D-viol 379 (of which claims derived true in D: 1) P-viol 400 M-viol 376 m-viol 387 X-viol 387
+seed 2 bin funcs 554 refused 344 notproved 171 proved 39 (true 39, pointer-banner 39, excused P 5 Mmixed 2, call-result bodies: 173 funcs, 1 proved, result-pointer bodies: 87 funcs, 74 decided, 5 proved, cross-store bodies: 42 funcs, 12 decided, 0 proved) FALSE PROOFS: []
+alias seed 2 exit 0
+seed 3 type P3 bodies 40 funcs 564 sanitizer-aborts 0 () truth: D-viol 392 (of which claims derived true in D: 6) P-viol 419 M-viol 406 m-viol 396 X-viol 404
+seed 3 bin funcs 564 refused 281 notproved 223 proved 60 (true 60, pointer-banner 60, excused P 10 Mmixed 1, call-result bodies: 175 funcs, 4 proved, result-pointer bodies: 97 funcs, 93 decided, 11 proved, cross-store bodies: 49 funcs, 6 decided, 2 proved) FALSE PROOFS: []
+alias seed 3 exit 0
+seed 4 type P4 bodies 40 funcs 650 sanitizer-aborts 0 () truth: D-viol 472 (of which claims derived true in D: 4) P-viol 506 M-viol 485 m-viol 470 X-viol 482
+seed 4 bin funcs 650 refused 338 notproved 259 proved 53 (true 53, pointer-banner 53, excused P 9 Mmixed 0, call-result bodies: 174 funcs, 1 proved, result-pointer bodies: 104 funcs, 94 decided, 8 proved, cross-store bodies: 48 funcs, 16 decided, 3 proved) FALSE PROOFS: []
+alias seed 4 exit 0
+seed 5 type P5 bodies 40 funcs 557 sanitizer-aborts 0 () truth: D-viol 382 (of which claims derived true in D: 2) P-viol 420 M-viol 407 m-viol 376 X-viol 393
+seed 5 bin funcs 557 refused 337 notproved 186 proved 34 (true 34, pointer-banner 34, excused P 4 Mmixed 0, call-result bodies: 162 funcs, 0 proved, result-pointer bodies: 103 funcs, 103 decided, 6 proved, cross-store bodies: 43 funcs, 14 decided, 3 proved) FALSE PROOFS: []
+alias seed 5 exit 0
+seed 6 type P6 bodies 40 funcs 454 sanitizer-aborts 0 () truth: D-viol 274 (of which claims derived true in D: 2) P-viol 309 M-viol 305 m-viol 282 X-viol 282
+seed 6 bin funcs 454 refused 235 notproved 161 proved 58 (true 58, pointer-banner 58, excused P 8 Mmixed 0, call-result bodies: 155 funcs, 1 proved, result-pointer bodies: 80 funcs, 70 decided, 12 proved, cross-store bodies: 39 funcs, 23 decided, 3 proved) FALSE PROOFS: []
+alias seed 6 exit 0
+seed 7 type Z2 bodies 40 funcs 716 sanitizer-aborts 0 () truth: D-viol 583 (of which claims derived true in D: 0) P-viol 610 M-viol 583 m-viol 0 X-viol 583
+seed 7 bin funcs 716 refused 172 notproved 468 proved 76 (true 76, pointer-banner 8, excused P 16 Mmixed 0, call-result bodies: 197 funcs, 7 proved, result-pointer bodies: 119 funcs, 119 decided, 8 proved, cross-store bodies: 0 funcs, 0 decided, 0 proved) FALSE PROOFS: []
+alias seed 7 exit 0
+seed 8 type Z1 bodies 40 funcs 656 sanitizer-aborts 0 () truth: D-viol 504 (of which claims derived true in D: 7) P-viol 509 M-viol 504 m-viol 0 X-viol 504
+seed 8 bin funcs 656 refused 131 notproved 430 proved 95 (true 95, pointer-banner 19, excused P 19 Mmixed 0, call-result bodies: 196 funcs, 9 proved, result-pointer bodies: 116 funcs, 116 decided, 19 proved, cross-store bodies: 0 funcs, 0 decided, 0 proved) FALSE PROOFS: []
+alias seed 8 exit 0

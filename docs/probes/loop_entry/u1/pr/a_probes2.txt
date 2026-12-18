@@ -1,0 +1,72 @@
+q10_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:13:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:14:17  proved                 bounds read b
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:14:10  proved                 bounds write a
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:13:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:9:1  proved                 ensures
+q10_ok: 5 proved, 0 not proved, 0 unsupported
+q10_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:27:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:28:17  proved                 bounds read b
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:28:10  proved                 bounds write a
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:27:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:30:30  proved                 bounds write a
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:23:1  not proved (sat)       ensures
+q10_bad: 5 proved, 1 not proved, 0 unsupported
+q11_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:41:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:42:17  proved                 bounds read b
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:42:10  proved                 bounds write a
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:41:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:37:1  not proved (sat)       ensures
+q11_bad: 4 proved, 1 not proved, 0 unsupported
+q12_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:55:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:56:17  proved                 bounds read b
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:56:10  proved                 bounds write a
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:55:1  proved                 invariant preserved
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:58:6  proved                 bounds write a
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:51:1  not proved (sat)       ensures
+q12_bad: 5 proved, 1 not proved, 0 unsupported
+q13_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:69:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:71:18  not proved (sat)       bounds read s->p
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 1
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:69:1  not proved (sat)       invariant preserved
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 1
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:73:38  proved                 bounds read s->p
+q13_ok: 2 proved, 2 not proved, 0 unsupported
+q14_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:83:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:85:18  not proved (sat)       bounds read s->p
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 1
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:83:1  not proved (sat)       invariant preserved
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 1
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:88:38  not proved (sat)       bounds read s->p
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 0
+q14_bad: 1 proved, 3 not proved, 0 unsupported
+q15_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:98:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:100:18  not proved (sat)       bounds read s->p
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 1
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:98:1  not proved (sat)       invariant preserved
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 1
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:102:50  not proved (sat)       bounds read s->p
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 0
+q15_bad: 1 proved, 3 not proved, 0 unsupported
+q16_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:113:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:115:22  not proved (sat)       bounds read s->p
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 1, c = -1
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:113:1  not proved (sat)       invariant preserved
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 1, c = -1
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:120:38  not proved (sat)       bounds read s->p
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 0, c = -1
+q16_bad: 1 proved, 3 not proved, 0 unsupported
+q17_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:130:1  proved                 invariant holds on entry
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:130:1  not proved (sat)       invariant preserved
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 49
+  /mnt/c/Users/WINSTO~1/AppData/Local/Temp/claude/c8c23bbdd4301ba3/730a0456-c7bf-495c-92bf-e4ad997844de/scratchpad/sv_u1/probes2.c:134:38  not proved (sat)       bounds read s->p
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 1
+q17_bad: 1 proved, 2 not proved, 0 unsupported

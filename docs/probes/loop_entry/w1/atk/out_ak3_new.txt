@@ -1,0 +1,219 @@
+h01_bad: unsupported: the global, static or function G
+h02_bad: unsupported: the global, static or function SG
+h03_bad: unsupported: the global, static or function GA
+h04_bad: unsupported: the global, static or function sl
+h05_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak3.c:39:39  not proved (sat)       divisor
+      with $len(w) = 18446744073709551615, n = 64
+  p/ak3.c:39:54  not proved (sat)       divisor
+      with $len(w) = 18446744073709551615, n = 64
+  p/ak3.c:39:69  not proved (sat)       bounds write an array member
+      with $len(w) = 18446744073709551615, n = 64
+h05_bad: 0 proved, 3 not proved, 0 unsupported
+h06_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak3.c:46:39  not proved (sat)       divisor
+      with $len(w) = 18446744073709551615, n = 64
+  p/ak3.c:46:54  not proved (sat)       divisor
+      with $len(w) = 18446744073709551615, n = 64
+  p/ak3.c:46:69  proved                 bounds write an array member
+h06_bad: 1 proved, 2 not proved, 0 unsupported
+h07_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak3.c:53:39  not proved (sat)       divisor
+      with $len(w) = 18446744073709551615, n = 64
+  p/ak3.c:53:54  not proved (sat)       divisor
+      with $len(w) = 18446744073709551615, n = 64
+  p/ak3.c:53:69  proved                 bounds write an array member
+h07_bad: 1 proved, 2 not proved, 0 unsupported
+h08_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak3.c:60:39  not proved (sat)       divisor
+      with $len(w) = 18446744073709551615, n = 64
+  p/ak3.c:60:54  not proved (sat)       divisor
+      with $len(w) = 18446744073709551615, n = 64
+  p/ak3.c:60:69  proved                 bounds write an array member
+h08_bad: 1 proved, 2 not proved, 0 unsupported
+h09_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak3.c:67:39  not proved (sat)       divisor
+      with $len(w) = 18446744073709551615, n = 64
+  p/ak3.c:67:54  not proved (sat)       divisor
+      with $len(w) = 18446744073709551615, n = 64
+  p/ak3.c:67:69  proved                 bounds write an array member
+h09_bad: 1 proved, 2 not proved, 0 unsupported
+h10_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak3.c:74:39  not proved (sat)       divisor
+      with $len(w) = 18446744073709551615, n = 64
+  p/ak3.c:74:54  not proved (sat)       divisor
+      with $len(w) = 18446744073709551615, n = 64
+  p/ak3.c:74:69  proved                 bounds write an array member
+h10_bad: 1 proved, 2 not proved, 0 unsupported
+h11_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak3.c:81:39  not proved (sat)       divisor
+      with $len(w) = 18446744073709551615, n = 64
+  p/ak3.c:81:54  not proved (sat)       divisor
+      with $len(w) = 18446744073709551615, n = 64
+  p/ak3.c:81:69  proved                 bounds write an array member
+h11_bad: 1 proved, 2 not proved, 0 unsupported
+h12_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  p/ak3.c:88:39  not proved (sat)       divisor
+      with $len(w) = 18446744073709551615, n = 64
+  p/ak3.c:88:54  not proved (sat)       divisor
+      with $len(w) = 18446744073709551615, n = 64
+  p/ak3.c:88:74  not proved (sat)       bounds read an array member
+      with $len(w) = 18446744073709551615, n = 64
+  p/ak3.c:88:69  proved                 bounds write an array member
+h12_bad: 1 proved, 3 not proved, 0 unsupported
+h13_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak3.c:94:25  proved                 bounds write a
+  p/ak3.c:94:35  proved                 bounds write a
+  p/ak3.c:94:45  proved                 bounds write a
+  p/ak3.c:94:55  proved                 bounds write a
+  p/ak3.c:95:42  proved                 bounds read a
+  p/ak3.c:95:39  not proved (sat)       divisor
+      with $len(a) = 3891992918388001780, n = 3
+  p/ak3.c:95:54  proved                 bounds read a
+  p/ak3.c:95:51  not proved (sat)       divisor
+      with $len(a) = 3891992918388001780, n = 3
+  p/ak3.c:95:64  proved                 bounds read a
+  p/ak3.c:95:62  not proved (sat)       bounds read a
+      with $len(a) = 8, n = 3
+  p/ak3.c:95:60  proved                 bounds write a
+h13_bad: 8 proved, 3 not proved, 0 unsupported
+d01_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak3.c:102:25  proved                 bounds write a
+  p/ak3.c:102:35  proved                 bounds write a
+  p/ak3.c:103:54  proved                 bounds read a
+  p/ak3.c:103:51  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64
+  p/ak3.c:103:66  proved                 bounds read a
+  p/ak3.c:103:63  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64
+  p/ak3.c:103:72  not proved (sat)       bounds write a
+      with $len(a) = 137438953472, n = 32
+d01_bad: 4 proved, 3 not proved, 0 unsupported
+d02_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak3.c:109:25  proved                 bounds write a
+  p/ak3.c:109:35  proved                 bounds write a
+  p/ak3.c:110:42  proved                 bounds read a
+  p/ak3.c:110:39  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64
+  p/ak3.c:110:54  proved                 bounds read a
+  p/ak3.c:110:51  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64
+  p/ak3.c:110:72  not proved (sat)       bounds write a
+      with $len(a) = 137438953472, n = 32
+d02_bad: 4 proved, 3 not proved, 0 unsupported
+d03_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak3.c:116:25  proved                 bounds write a
+  p/ak3.c:116:35  proved                 bounds write a
+  p/ak3.c:117:67  proved                 bounds read a
+  p/ak3.c:117:64  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64
+  p/ak3.c:117:79  proved                 bounds read a
+  p/ak3.c:117:76  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64
+  p/ak3.c:117:91  proved                 bounds read b
+  p/ak3.c:117:88  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64
+  p/ak3.c:117:101  not proved (sat)       bounds write a
+      with $len(a) = 9223372036854775807, n = 3
+  p/ak3.c:117:134  proved                 bounds write a
+d03_bad: 6 proved, 4 not proved, 0 unsupported
+d04_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak3.c:123:25  proved                 bounds write a
+  p/ak3.c:123:60  proved                 bounds write a
+  p/ak3.c:124:42  proved                 bounds read a
+  p/ak3.c:124:39  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64
+  p/ak3.c:124:54  proved                 bounds read a
+  p/ak3.c:124:51  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64
+  p/ak3.c:124:60  not proved (sat)       bounds write a
+      with $len(a) = 8, n = 3
+d04_bad: 4 proved, 3 not proved, 0 unsupported
+d05_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak3.c:130:25  proved                 bounds write a
+  p/ak3.c:130:60  proved                 bounds write a
+  p/ak3.c:131:42  proved                 bounds read a
+  p/ak3.c:131:39  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64
+  p/ak3.c:131:54  proved                 bounds read a
+  p/ak3.c:131:51  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64
+  p/ak3.c:131:60  not proved (sat)       bounds write a
+      with $len(a) = 8, n = 3
+d05_bad: 4 proved, 3 not proved, 0 unsupported
+d06_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak3.c:137:25  proved                 bounds write a
+  p/ak3.c:137:60  proved                 bounds write a
+  p/ak3.c:138:42  proved                 bounds read a
+  p/ak3.c:138:39  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64
+  p/ak3.c:138:54  proved                 bounds read a
+  p/ak3.c:138:51  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64
+  p/ak3.c:138:60  not proved (sat)       bounds write a
+      with $len(a) = 8, n = 3
+d06_bad: 4 proved, 3 not proved, 0 unsupported
+d07_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak3.c:144:25  proved                 bounds write a
+  p/ak3.c:144:60  proved                 bounds write a
+  p/ak3.c:145:42  proved                 bounds read a
+  p/ak3.c:145:39  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64
+  p/ak3.c:145:54  proved                 bounds read a
+  p/ak3.c:145:51  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64
+  p/ak3.c:145:62  proved                 bounds read b
+  p/ak3.c:145:60  not proved (sat)       bounds write a
+      with $len(a) = 8, n = 3
+  p/ak3.c:145:77  proved                 bounds write b
+d07_bad: 6 proved, 3 not proved, 0 unsupported
+d08_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak3.c:151:25  proved                 bounds write a
+  p/ak3.c:151:60  proved                 bounds write a
+  p/ak3.c:152:42  proved                 bounds read a
+  p/ak3.c:152:39  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64
+  p/ak3.c:152:54  proved                 bounds read a
+  p/ak3.c:152:51  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64
+  p/ak3.c:152:60  not proved (sat)       bounds write a
+      with $len(a) = 8, n = 3
+  p/ak3.c:152:73  proved                 bounds write b
+d08_bad: 5 proved, 3 not proved, 0 unsupported
+e01_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak3.c:159:25  proved                 bounds write a
+  p/ak3.c:159:35  proved                 bounds write a
+  p/ak3.c:160:42  proved                 bounds read a
+  p/ak3.c:160:39  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64, k = 2
+  p/ak3.c:160:54  proved                 bounds read a
+  p/ak3.c:160:51  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64, k = 2
+  p/ak3.c:160:60  not proved (sat)       bounds write a
+      with $len(a) = 56, n = 3, k = 2
+e01_bad: 4 proved, 3 not proved, 0 unsupported
+e02_bad: unsupported: the pointer local pk
+e03_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak3.c:173:25  proved                 bounds write a
+  p/ak3.c:173:35  proved                 bounds write a
+  p/ak3.c:174:42  proved                 bounds read a
+  p/ak3.c:174:39  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64, k = 2
+  p/ak3.c:174:54  proved                 bounds read a
+  p/ak3.c:174:51  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64, k = 2
+  p/ak3.c:174:60  not proved (sat)       bounds write a
+      with $len(a) = 8, n = 3, k = 2
+e03_bad: 4 proved, 3 not proved, 0 unsupported
+e04_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak3.c:180:25  proved                 bounds write a
+  p/ak3.c:180:35  proved                 bounds write a
+  p/ak3.c:181:42  proved                 bounds read a
+  p/ak3.c:181:39  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64, k = 2
+  p/ak3.c:181:54  proved                 bounds read a
+  p/ak3.c:181:51  not proved (sat)       divisor
+      with $len(a) = 3892875758727220212, n = 64, k = 2
+  p/ak3.c:181:60  not proved (sat)       bounds write a
+      with $len(a) = 8, n = 3, k = 2
+e04_bad: 4 proved, 3 not proved, 0 unsupported

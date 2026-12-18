@@ -1,0 +1,124 @@
+--- base/src/c/prove_run.c	2026-12-17 16:42:36.262747300 -0800
++++ e/src/c/prove_run.c	2026-12-17 17:50:59.840371498 -0800
+@@ -582,7 +582,7 @@
+         if (!x->queued[t]) {
+             Region r;
+             x->queued[t] = 1;
+-            r.blk = t; r.base = NULL; r.nbase = 0;
++            r.blk = t;
+             vec_push(&x->regs, r);
+         }
+     }
+@@ -704,7 +704,7 @@
+     collect_specs(x);
+     {
+         Region r0;
+-        r0.blk = TN; r0.base = NULL; r0.nbase = 0;
++        r0.blk = TN;
+         vec_push(&x->regs, r0);
+     }
+     for (r = 0; r < x->regs.len; ) {    /* region 0, then the queued region whose head is placed first (E2) */
+@@ -712,29 +712,32 @@
+         size_t g0 = x->goals.len, k;
+         const uint8_t *ls = r > 0 ? loop_stores(x, x->regs.data[r].blk) : NULL;
+         x->cur = (unsigned)r;
+-        x->base.len = 0;
++        x->base.len = r > 0 ? x->nglob : 0;
+         x->kills.len = 0;           /* a kill of another region is foreign anyway */
+         s = r > 0 ? region_start(x, x->regs.data[r].blk, (unsigned)r, ls) : st_init(x);
+         if (r > 0)
+             stale_carried(x, s);
+-        if (r == 0) {
++        if (r == 0) {               /* the function-wide hypotheses, assumed by every goal; a head's invariants travel in the state instead */
++            for (k = 0; k < x->al.len; k++)         /* b1: a struct pointer parameter points to at least one element */
++                if (param_rec(x, (int)k))
++                    vec_push(&x->base, op2(x, PS_BVULT, ps_bvc(&x->ps, 64, 0), x->al.data[k].len0));
++            for (k = 0; k < x->al.len; k++) {        /* b2: an object fits the address space (class_fit) */
++                PsT h = class_fit(x, (int)k);
++                if (h)
++                    vec_push(&x->base, h);
++            }
+             for (k = 0; k < x->req.len; k++)
+-                vec_push(&x->reqt, spec_term(x, s, x->req.data[k], x->inh));
+-        }
+-        for (k = 0; k < x->al.len; k++)         /* b1: a struct pointer parameter points to at least one element */
+-            if (param_rec(x, (int)k))
+-                vec_push(&x->base, op2(x, PS_BVULT, ps_bvc(&x->ps, 64, 0), x->al.data[k].len0));
+-        for (k = 0; k < x->al.len; k++) {        /* b2: an object fits the address space (class_fit) */
+-            PsT h = class_fit(x, (int)k);
+-            if (h)
+-                vec_push(&x->base, h);
+-        }
+-        for (k = 0; k < x->reqt.len; k++)
+-            vec_push(&x->base, x->reqt.data[k]);
+-        if (r > 0)
++                vec_push(&x->base, spec_term(x, s, x->req.data[k], x->inh));
++            x->nglob = x->base.len;
++        } else {
+             for (k = 0; k < x->inv.len; k++)
+                 if (x->inv.data[k].cut == x->regs.data[r].blk)
+-                    vec_push(&x->base, spec_term(x, s, x->inv.data[k].node, NULL));
++                {
++                    PsT iv = spec_term(x, s, x->inv.data[k].node, NULL);
++                    push_hy(s, iv);
++                    vec_push(&x->base, iv);
++                }
++        }
+         if (r > 0)
+             head_save(x, s, x->regs.data[r].blk, ls);
+         if (r == 0)
+@@ -831,5 +834,5 @@
+     vec_free(&x.blobs);
+     ps_free(&x.ps);
+     vec_free(&x.sl); vec_free(&x.al); vec_free(&x.lb); vec_free(&x.fa); vec_free(&x.inv); vec_free(&x.ens); vec_free(&x.req); vec_free(&x.psym);
+-    vec_free(&x.reqt); vec_free(&x.goals); vec_free(&x.regs); vec_free(&x.acc); vec_free(&x.kills);
++    vec_free(&x.goals); vec_free(&x.regs); vec_free(&x.acc); vec_free(&x.kills);
+ }
+--- base/src/c/prove_int.h	2026-12-17 16:04:44.675820100 -0800
++++ e/src/c/prove_int.h	2026-12-17 17:50:59.840568307 -0800
+@@ -70,7 +70,7 @@
+ #define ACCN(x) ((uint32_t)(x)->acc.len)
+ 
+ typedef struct Goal { SrcLoc loc; const char *label; uint32_t region; PsT conj; } Goal;
+-typedef struct Region { uint32_t blk; PsT *base; size_t nbase; } Region;
++typedef struct Region { uint32_t blk; } Region;
+ typedef struct SpecAt { uint32_t cut, node; } SpecAt;
+ 
+ typedef struct Ctx {
+@@ -94,13 +94,13 @@
+     uint8_t *queued;
+     VEC(SpecAt) inv;
+     VEC(uint32_t) ens, req;
+-    VEC(PsT) reqt;
+     VEC(Goal) goals;
+     VEC(Region) regs;
+     VEC(void *) blobs;
+     VEC(struct St *) sts;
+     VEC(uint32_t) es, et;
+     VEC(PsT) base;
++    size_t nglob;
+     St **pend;              /* per block: the states that arrived and wait for the block to run */
+     St **arr;               /* per loop head: the forward arrivals, a list through next, kept for its region's start (E1) */
+     HeadRef *ref;           /* per loop head: its region's saved start, set once the region has started (E2, E5) */
+--- base/src/c/prove_state.c	2026-12-17 16:04:36.808005900 -0800
++++ e/src/c/prove_state.c	2026-12-17 17:53:19.230000942 -0800
+@@ -787,8 +787,17 @@
+ 
+ void add_goal(Ctx *x, St *s, SrcLoc loc, const char *label, PsT g)
+ {
+-    PsT pc = and_all(x, s->hy.data, s->hy.len), term = pc ? op2(x, PS_IMP, pc, g) : g;
+-    size_t i;
++    PsT pc, term;
++    size_t i, j, m = 0;
++    PsT *keep = xa(x, (s->hy.len + 1) * sizeof *keep);
++    for (i = 0; i < s->hy.len; i++) {           /* what the region assumes anyway (x->base) is not repeated in the path condition */
++        for (j = 0; j < x->base.len && x->base.data[j] != s->hy.data[i]; j++)
++            ;
++        if (j == x->base.len)
++            keep[m++] = s->hy.data[i];
++    }
++    pc = and_all(x, keep, m);
++    term = pc ? op2(x, PS_IMP, pc, g) : g;
+     Goal n;
+     for (i = 0; i < x->goals.len; i++) {
+         Goal *o = &x->goals.data[i];

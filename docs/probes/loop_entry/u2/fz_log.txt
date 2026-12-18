@@ -1,0 +1,60 @@
+oracle 2s prover 2s base 2s
+seed 1 shape 1 gotos bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 72 violated-sites 142 gained 0 base false proofs 0 FALSE PROOFS: []
+loop seed 1 exit 0
+oracle 0s prover 2s base 3s
+seed 2 shape 2 cells bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 375 violated-sites 92 gained 0 base false proofs 0 FALSE PROOFS: []
+loop seed 2 exit 0
+oracle 1s prover 3s base 3s
+seed 3 shape 3 invs bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 228 violated-sites 187 gained 2 base false proofs 0 FALSE PROOFS: []
+loop seed 3 exit 0
+oracle 71s prover 17s base 14s
+seed 4 shape 4 fields bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 440 violated-sites 215 gained 3 base false proofs 0 FALSE PROOFS: []
+oracle 23s prover 6s base 10s
+seed 5 shape 0 calls bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 470 violated-sites 164 gained 2 base false proofs 0 FALSE PROOFS: []
+loop seed 5 exit 0
+oracle 5s prover 5s base 2s
+seed 6 shape 1 gotos bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 83 violated-sites 134 gained 1 base false proofs 0 FALSE PROOFS: []
+loop seed 6 exit 0
+oracle 1s prover 4s base 4s
+seed 7 shape 2 cells bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 379 violated-sites 85 gained 0 base false proofs 0 FALSE PROOFS: []
+loop seed 7 exit 0
+oracle 2s prover 5s base 6s
+seed 8 shape 3 invs bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 219 violated-sites 196 gained 3 base false proofs 0 FALSE PROOFS: []
+loop seed 8 exit 0
+oracle 65s prover 13s base 8s
+seed 9 shape 4 fields bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 433 violated-sites 181 gained 2 base false proofs 0 FALSE PROOFS: []
+loop seed 9 exit 0
+oracle 24s prover 9s base 9s
+seed 10 shape 0 calls bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 450 violated-sites 169 gained 3 base false proofs 0 FALSE PROOFS: []
+loop seed 10 exit 0
+oracle 4s prover 4s base 4s
+seed 11 shape 1 gotos bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 73 violated-sites 136 gained 1 base false proofs 0 FALSE PROOFS: []
+loop seed 11 exit 0
+oracle 0s prover 3s base 3s
+seed 12 shape 2 cells bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 354 violated-sites 92 gained 0 base false proofs 0 FALSE PROOFS: []
+loop seed 12 exit 0
+oracle 2s prover 4s base 4s
+seed 13 shape 3 invs bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 172 violated-sites 179 gained 4 base false proofs 0 FALSE PROOFS: []
+loop seed 13 exit 0
+oracle 55s prover 9s base 10s
+seed 14 shape 4 fields bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 431 violated-sites 172 gained 0 base false proofs 0 FALSE PROOFS: []
+loop seed 14 exit 0
+oracle 27s prover 5s base 5s
+seed 15 shape 0 calls bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 423 violated-sites 158 gained 2 base false proofs 0 FALSE PROOFS: []
+loop seed 15 exit 0
+oracle 3s prover 4s base 4s
+seed 16 shape 1 gotos bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 80 violated-sites 108 gained 0 base false proofs 0 FALSE PROOFS: []
+loop seed 16 exit 0
+oracle 2s prover 4s base 3s
+seed 17 shape 2 cells bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 316 violated-sites 104 gained 0 base false proofs 0 FALSE PROOFS: []
+loop seed 17 exit 0
+oracle 2s prover 4s base 4s
+seed 18 shape 3 invs bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 230 violated-sites 173 gained 2 base false proofs 0 FALSE PROOFS: []
+loop seed 18 exit 0
+oracle 63s prover 13s base 19s
+seed 19 shape 4 fields bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 399 violated-sites 188 gained 5 base false proofs 0 FALSE PROOFS: []
+loop seed 19 exit 0
+oracle 29s prover 13s base 5s
+seed 20 shape 0 calls bin /home/winstonyli/g2r4/x/sv_u/u2/cereal_n2 funcs 150 proved-sites 426 violated-sites 170 gained 2 base false proofs 0 FALSE PROOFS: []
+loop seed 20 exit 0
+LOOPDONE

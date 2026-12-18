@@ -1,0 +1,32 @@
+f01_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk6.c:7:1  proved                 invariant holds on entry
+  atk6.c:10:1  proved                 invariant holds on entry
+  atk6.c:10:1  not proved (sat)       invariant preserved
+      with n = 16, m = 16, k = 64
+  atk6.c:7:1  not proved (sat)       invariant preserved
+      with n = 16, m = 12, k = 16
+f01_bad: 2 proved, 2 not proved, 0 unsupported
+f02_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk6.c:25:1  proved                 invariant holds on entry
+  atk6.c:27:1  not proved (sat)       invariant holds on entry
+      with n = 16, m = 1, k = 64
+  atk6.c:27:1  proved                 invariant preserved
+  atk6.c:25:1  proved                 invariant preserved
+  atk6.c:34:37  not proved (sat)       divisor
+      with n = 16, m = 16, k = 16
+f02_bad: 3 proved, 2 not proved, 0 unsupported
+f03_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk6.c:43:1  proved                 invariant holds on entry
+  atk6.c:45:1  proved                 invariant holds on entry
+  atk6.c:45:1  proved                 invariant preserved
+  atk6.c:43:1  proved                 invariant preserved
+  atk6.c:52:37  not proved (sat)       divisor
+      with n = 1, k = 64
+f03_bad: 4 proved, 1 not proved, 0 unsupported
+f03_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk6.c:60:1  proved                 invariant holds on entry
+  atk6.c:62:1  proved                 invariant holds on entry
+  atk6.c:62:1  proved                 invariant preserved
+  atk6.c:60:1  proved                 invariant preserved
+  atk6.c:68:37  proved                 divisor
+f03_ok: 5 proved, 0 not proved, 0 unsupported

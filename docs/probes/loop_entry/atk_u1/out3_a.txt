@@ -1,0 +1,90 @@
+c01_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk3.c:8:1  proved                 invariant holds on entry
+  atk3.c:8:1  proved                 invariant preserved
+  atk3.c:12:19  not proved (sat)       divisor
+      with n = 1, k = 4, c = 3
+c01_bad: 2 proved, 1 not proved, 0 unsupported
+c02_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk3.c:20:1  proved                 invariant holds on entry
+  atk3.c:20:1  proved                 invariant preserved
+  atk3.c:24:19  not proved (sat)       divisor
+      with n = 1, k = 64
+c02_bad: 2 proved, 1 not proved, 0 unsupported
+c03_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk3.c:32:1  proved                 invariant holds on entry
+  atk3.c:32:1  proved                 invariant preserved
+  atk3.c:36:19  not proved (sat)       divisor
+      with n = 1, k = 16, c = 3
+c03_bad: 2 proved, 1 not proved, 0 unsupported
+c04_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk3.c:44:1  proved                 invariant holds on entry
+  atk3.c:44:1  proved                 invariant preserved
+  atk3.c:48:19  not proved (sat)       divisor
+      with n = 1, k = 64
+c04_bad: 2 proved, 1 not proved, 0 unsupported
+c05_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk3.c:56:1  proved                 invariant holds on entry
+  atk3.c:56:1  proved                 invariant preserved
+  atk3.c:60:19  not proved (sat)       divisor
+      with n = 1, k = 64
+c05_bad: 2 proved, 1 not proved, 0 unsupported
+c06_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk3.c:68:1  proved                 invariant holds on entry
+  atk3.c:68:1  proved                 invariant preserved
+  atk3.c:72:19  not proved (sat)       divisor
+      with n = 1, k = 64
+c06_bad: 2 proved, 1 not proved, 0 unsupported
+c07_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk3.c:80:1  proved                 invariant holds on entry
+  atk3.c:80:1  proved                 invariant preserved
+  atk3.c:84:19  not proved (sat)       divisor
+      with n = 1, k = 64
+c07_bad: 2 proved, 1 not proved, 0 unsupported
+c08_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk3.c:92:1  proved                 invariant holds on entry
+  atk3.c:92:1  proved                 invariant preserved
+  atk3.c:96:19  not proved (sat)       divisor
+      with n = 9, k = 33
+c08_bad: 2 proved, 1 not proved, 0 unsupported
+c09_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk3.c:104:1  proved                 invariant holds on entry
+  atk3.c:104:1  proved                 invariant preserved
+  atk3.c:108:19  proved                 divisor
+c09_bad: 3 proved, 0 not proved, 0 unsupported
+c10_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk3.c:116:1  proved                 invariant holds on entry
+  atk3.c:116:1  proved                 invariant preserved
+  atk3.c:120:19  not proved (sat)       divisor
+      with n = 1, k = 64
+c10_bad: 2 proved, 1 not proved, 0 unsupported
+c11_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk3.c:128:1  proved                 invariant holds on entry
+  atk3.c:128:1  proved                 invariant preserved
+  atk3.c:132:19  not proved (sat)       divisor
+      with n = 1, k = 64
+c11_bad: 2 proved, 1 not proved, 0 unsupported
+c12_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk3.c:140:1  proved                 invariant holds on entry
+  atk3.c:140:1  proved                 invariant preserved
+  atk3.c:144:19  not proved (sat)       divisor
+      with n = 1, k = 64
+c12_bad: 2 proved, 1 not proved, 0 unsupported
+c13_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk3.c:152:1  proved                 invariant holds on entry
+  atk3.c:152:1  proved                 invariant preserved
+  atk3.c:156:19  not proved (sat)       divisor
+      with n = 1, k = 64
+c13_bad: 2 proved, 1 not proved, 0 unsupported
+c14_bad: unsupported: a switch, computed goto or open block
+c15_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk3.c:176:1  proved                 invariant holds on entry
+  atk3.c:176:1  proved                 invariant preserved
+  atk3.c:180:19  not proved (sat)       divisor
+      with n = 1, k = 64
+c15_bad: 2 proved, 1 not proved, 0 unsupported
+c16_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk3.c:188:1  proved                 invariant holds on entry
+  atk3.c:188:1  proved                 invariant preserved
+  atk3.c:192:19  not proved (sat)       divisor
+      with n = 1, k = 64
+c16_bad: 2 proved, 1 not proved, 0 unsupported

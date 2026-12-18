@@ -1,0 +1,44 @@
+b01_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  atk2.c:16:1  proved                 invariant holds on entry
+  atk2.c:17:17  proved                 bounds read b
+  atk2.c:17:10  proved                 bounds write a
+  atk2.c:16:1  proved                 invariant preserved
+  atk2.c:19:38  proved                 bounds read b
+  atk2.c:19:30  proved                 bounds write a
+  atk2.c:11:1  not proved (sat)       ensures
+b01_bad: 6 proved, 1 not proved, 0 unsupported
+b02_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  atk2.c:28:1  proved                 invariant holds on entry
+  atk2.c:28:1  proved                 invariant preserved
+  atk2.c:32:19  not proved (sat)       divisor
+      with $len(t) = 18446744073709551615, n = 1
+b02_bad: 2 proved, 1 not proved, 0 unsupported
+b02_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  atk2.c:39:1  proved                 invariant holds on entry
+  atk2.c:39:1  proved                 invariant preserved
+  atk2.c:43:19  proved                 divisor
+b02_ok: 3 proved, 0 not proved, 0 unsupported
+b03_bad: unsupported: the global, static or function g
+b03b_bad: unsupported: the global, static or function g
+b04_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  atk2.c:74:1  proved                 invariant holds on entry
+  atk2.c:74:1  proved                 invariant preserved
+  atk2.c:80:37  not proved (sat)       divisor
+      with $len(t) = 18446744073709551615, n = 1, c = -1
+b04_bad: 2 proved, 1 not proved, 0 unsupported
+b05_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  atk2.c:89:1  proved                 invariant holds on entry
+  atk2.c:89:1  proved                 invariant preserved
+  atk2.c:94:19  not proved (sat)       divisor
+      with $len(t) = 18446744073709551615, n = 1
+b05_bad: 2 proved, 1 not proved, 0 unsupported
+b06_bad: unsupported: the global, static or function gl
+b07_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  atk2.c:114:1  proved                 invariant holds on entry
+  atk2.c:116:1  not proved (sat)       invariant holds on entry
+      with $len(t) = 18446744073709551615, n = 19
+  atk2.c:121:19  not proved (sat)       divisor
+      with $len(t) = 18446744073709551615, n = 2
+  atk2.c:116:1  proved                 invariant preserved
+  atk2.c:114:1  proved                 invariant preserved
+b07_bad: 3 proved, 2 not proved, 0 unsupported

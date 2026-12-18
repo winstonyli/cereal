@@ -1,0 +1,88 @@
+sh tests/run.sh
+job eval_lazy chain:1234: start 0 s, 16 s, 1 passed, 0 failed
+job eval_lazy chaingcc: start 0 s, 16 s, 1 passed, 0 failed
+job eval_lazy downcast: start 17 s, 0 s, 1 passed, 0 failed
+job eval_lazy guard: start 17 s, 0 s, 1 passed, 0 failed
+job eval_lazy chain:1: start 0 s, 18 s, 1 passed, 0 failed
+job eval_lazy paralias: start 18 s, 1 s, 1 passed, 0 failed
+job eval_lazy list: start 19 s, 1 s, 1 passed, 0 failed
+job eval_lazy chain:7: start 0 s, 20 s, 1 passed, 0 failed
+job eval_lazy size: start 20 s, 1 s, 1 passed, 0 failed
+job eval_lazy stop: start 17 s, 4 s, 1 passed, 0 failed
+job eval_lazy selfptr: start 20 s, 1 s, 1 passed, 0 failed
+job eval_lazy igoto: start 21 s, 1 s, 1 passed, 0 failed
+job eval_lazy solver: start 16 s, 6 s, 1 passed, 0 failed
+job eval_lazy free: start 21 s, 1 s, 1 passed, 0 failed
+job eval_lazy realloc: start 21 s, 1 s, 1 passed, 0 failed
+job eval_lazy uninit: start 22 s, 1 s, 1 passed, 0 failed
+job eval_lazy addr: start 22 s, 2 s, 1 passed, 0 failed
+job sv: start 22 s, 19 s, 4 passed, 0 failed
+job par: start 24 s, 19 s, 215 passed, 0 failed
+job check_goldens: start 22 s, 34 s, 1342 passed, 0 failed
+job poswrite: start 57 s, 0 s, 1 passed, 0 failed
+job parse_self: start 41 s, 17 s, 121 passed, 0 failed
+job fuzz_cells: start 58 s, 12 s, 1 passed, 0 failed
+job eval: start 57 s, 18 s, 1 passed, 0 failed
+job asm_exec: start 23 s, 61 s, 1 passed, 0 failed
+job fix_cases: start 75 s, 14 s, 13 passed, 0 failed
+job proj restart: start 89 s, 1 s, 1 passed, 0 failed
+job proj invalidate: start 89 s, 1 s, 1 passed, 0 failed
+job proj cancel: start 90 s, 1 s, 1 passed, 0 failed
+job proj fault: start 91 s, 1 s, 1 passed, 0 failed
+job proj memory: start 92 s, 1 s, 1 passed, 0 failed
+job proj readers: start 94 s, 2 s, 1 passed, 0 failed
+job proj progress: start 95 s, 1 s, 1 passed, 0 failed
+job proj paths: start 96 s, 1 s, 1 passed, 0 failed
+job proj wsym: start 96 s, 1 s, 1 passed, 0 failed
+job proj takeover: start 97 s, 2 s, 1 passed, 0 failed
+job proj spin: start 99 s, 4 s, 1 passed, 0 failed
+job proj corrupt: start 103 s, 1 s, 1 passed, 0 failed
+job diff: start 84 s, 20 s, 171 passed, 0 failed
+job proj config: start 104 s, 1 s, 1 passed, 0 failed
+job proj evict: start 104 s, 1 s, 1 passed, 0 failed
+job proj private: start 105 s, 1 s, 1 passed, 0 failed
+job proj wpos: start 105 s, 1 s, 1 passed, 0 failed
+job proj xref: start 105 s, 3 s, 1 passed, 0 failed
+job proj configs: start 108 s, 2 s, 1 passed, 0 failed
+job proj badoverlay: start 110 s, 3 s, 1 passed, 0 failed
+job proj rename: start 106 s, 9 s, 1 passed, 0 failed
+job proj renamecfg: start 112 s, 4 s, 1 passed, 0 failed
+job proj renamehdr: start 114 s, 3 s, 1 passed, 0 failed
+job fuzz_par: start 118 s, 5 s, 1 passed, 0 failed
+job graph: start 123 s, 2 s, 81 passed, 0 failed
+job eval_sweep: start 125 s, 7 s, 1 passed, 0 failed
+job selftest: start 43 s, 89 s, 284 passed, 0 failed
+job query: start 132 s, 2 s, 8 passed, 0 failed
+job lib_oracle: start 134 s, 0 s, 0 passed, 0 failed
+job solve: start 134 s, 0 s, 0 passed, 0 failed
+job parse_goldens: start 134 s, 0 s, 20 passed, 0 failed
+job stale: start 134 s, 1 s, 21 passed, 0 failed
+job fuzz_gcc: start 133 s, 3 s, 1 passed, 0 failed
+job symidx: start 135 s, 0 s, 22 passed, 0 failed
+job index: start 135 s, 1 s, 20 passed, 0 failed
+job deps: start 116 s, 21 s, 112 passed, 0 failed
+job ccdb: start 135 s, 1 s, 22 passed, 0 failed
+job fix_edits: start 137 s, 0 s, 6 passed, 0 failed
+job fixit_cols: start 137 s, 0 s, 4 passed, 0 failed
+job eval_link: start 136 s, 1 s, 1 passed, 0 failed
+job eval_state: start 137 s, 1 s, 1 passed, 0 failed
+job halt: start 138 s, 0 s, 1 passed, 0 failed
+job graph_fuzz: start 137 s, 0 s, 1 passed, 0 failed
+job errcases: start 138 s, 0 s, 6 passed, 0 failed
+job lint: start 138 s, 1 s, 8 passed, 0 failed
+job summary: start 138 s, 0 s, 5 passed, 0 failed
+job jobs: start 137 s, 1 s, 5 passed, 0 failed
+job layout: start 138 s, 1 s, 6 passed, 0 failed
+job options: start 139 s, 0 s, 35 passed, 0 failed
+job cfg: start 139 s, 0 s, 8 passed, 0 failed
+job builtin: start 139 s, 0 s, 2 passed, 0 failed
+job bom: start 139 s, 0 s, 2 passed, 0 failed
+job rsp: start 139 s, 1 s, 23 passed, 0 failed
+job posix: start 139 s, 0 s, 1 passed, 0 failed
+job size: start 140 s, 0 s, 15 passed, 0 failed
+job pc: start 139 s, 0 s, 19 passed, 0 failed
+job creators: start 140 s, 0 s, 1 passed, 0 failed
+job arrayterms: start 140 s, 0 s, 1 passed, 0 failed
+job tast: start 139 s, 2 s, 57 passed, 0 failed
+job lsp: start 70 s, 129 s, 70 passed, 0 failed
+2780 passed, 0 failed

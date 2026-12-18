@@ -1,0 +1,176 @@
+y01_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  p/ak4.c:8:25  proved                 bounds write p
+  p/ak4.c:8:37  proved                 bounds write p
+  p/ak4.c:8:49  proved                 bounds write p
+  p/ak4.c:8:61  proved                 bounds write p
+  p/ak4.c:8:73  proved                 bounds write p
+  p/ak4.c:9:42  proved                 bounds read p
+  p/ak4.c:9:39  not proved (sat)       divisor
+      with $len(p) = 7785751517452343275, n = 8
+  p/ak4.c:9:57  proved                 bounds read p
+  p/ak4.c:9:50  proved                 bounds write p
+y01_bad: 8 proved, 1 not proved, 0 unsupported
+y02_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  p/ak4.c:15:25  proved                 bounds write p
+  p/ak4.c:15:37  proved                 bounds write p
+  p/ak4.c:15:49  proved                 bounds write p
+  p/ak4.c:15:61  proved                 bounds write p
+  p/ak4.c:15:73  proved                 bounds write p
+  p/ak4.c:16:42  proved                 bounds read p
+  p/ak4.c:16:39  not proved (sat)       divisor
+      with $len(p) = 7785751517452343275, n = 8
+  p/ak4.c:16:50  proved                 bounds write p
+  p/ak4.c:16:69  proved                 bounds read p
+  p/ak4.c:16:62  proved                 bounds write p
+y02_bad: 9 proved, 1 not proved, 0 unsupported
+y03_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  p/ak4.c:23:39  not proved (sat)       divisor
+      with $len(q) = 18446744073709551615, n = 64
+y03_bad: 0 proved, 1 not proved, 0 unsupported
+y04_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  p/ak4.c:30:39  not proved (sat)       divisor
+      with $len(q) = 18446744073709551615, n = 64
+y04_bad: 0 proved, 1 not proved, 0 unsupported
+y05_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  p/ak4.c:36:25  proved                 bounds write p
+  p/ak4.c:36:37  proved                 bounds write p
+  p/ak4.c:36:71  proved                 bounds write p
+  p/ak4.c:37:42  proved                 bounds read p
+  p/ak4.c:37:39  not proved (sat)       divisor
+      with $len(p) = 4, $len(r2) = 1, n = 3
+  p/ak4.c:37:50  proved                 bounds write p
+  p/ak4.c:37:62  proved                 bounds write p
+y05_bad: 6 proved, 1 not proved, 0 unsupported
+y06_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  p/ak4.c:43:25  proved                 bounds write p
+  p/ak4.c:43:37  proved                 bounds write p
+  p/ak4.c:43:49  proved                 bounds write p
+  p/ak4.c:43:61  proved                 bounds write p
+  p/ak4.c:43:86  proved                 bounds read p
+  p/ak4.c:44:42  proved                 bounds read p
+  p/ak4.c:44:39  not proved (sat)       divisor
+      with $len(p) = 7785751517452343275, n = 8
+  p/ak4.c:44:50  proved                 bounds write p
+  p/ak4.c:44:62  proved                 bounds write p
+y06_bad: 8 proved, 1 not proved, 0 unsupported
+y07_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  p/ak4.c:50:25  proved                 bounds write p
+  p/ak4.c:50:37  proved                 bounds write p
+  p/ak4.c:50:49  proved                 bounds write p
+  p/ak4.c:50:61  proved                 bounds write p
+  p/ak4.c:51:45  proved                 bounds read p
+  p/ak4.c:51:61  proved                 bounds read p
+  p/ak4.c:51:58  not proved (sat)       divisor
+      with $len(p) = 7785751517452343275, n = 8
+  p/ak4.c:51:69  proved                 bounds write p
+  p/ak4.c:51:81  proved                 bounds write p
+y07_bad: 8 proved, 1 not proved, 0 unsupported
+y08_bad: unsupported: a field of something but a dereferenced pointer parameter
+y09_bad: unsupported: the intrin operation
+y10_bad: unsupported: pointer arithmetic with another element size
+y11_bad: unsupported: pointer arithmetic on the address of a member
+y12_bad: unsupported: pointer arithmetic on the address of a member
+y13_bad: unsupported: pointer arithmetic on the address of a member
+y14_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak4.c:99:25  proved                 bounds write a
+  p/ak4.c:99:35  proved                 bounds write a
+  p/ak4.c:100:42  proved                 bounds read a
+  p/ak4.c:100:39  not proved (sat)       divisor
+      with $len(a) = 15567971673552007126, n = 4
+  p/ak4.c:100:54  proved                 bounds read a
+  p/ak4.c:100:51  proved                 divisor
+  p/ak4.c:100:60  proved                 bounds write a
+  p/ak4.c:100:70  proved                 bounds write a
+y14_bad: 7 proved, 1 not proved, 0 unsupported
+y15_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak4.c:106:25  proved                 bounds write a
+  p/ak4.c:106:35  proved                 bounds write a
+  p/ak4.c:107:42  proved                 bounds read a
+  p/ak4.c:107:39  not proved (sat)       divisor
+      with $len(a) = 15567971673552007126, n = 4
+  p/ak4.c:107:54  proved                 bounds read a
+  p/ak4.c:107:51  proved                 divisor
+  p/ak4.c:107:60  proved                 bounds write a
+  p/ak4.c:107:69  proved                 bounds write a
+y15_bad: 7 proved, 1 not proved, 0 unsupported
+y16_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak4.c:113:25  proved                 bounds write a
+  p/ak4.c:113:35  proved                 bounds write a
+  p/ak4.c:114:42  proved                 bounds read a
+  p/ak4.c:114:39  not proved (sat)       divisor
+      with $len(a) = 15567971673552007126, n = 4
+  p/ak4.c:114:54  proved                 bounds read a
+  p/ak4.c:114:51  proved                 divisor
+  p/ak4.c:114:60  proved                 bounds write a
+  p/ak4.c:114:70  proved                 bounds write a
+y16_bad: 7 proved, 1 not proved, 0 unsupported
+y17_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak4.c:120:25  proved                 bounds write a
+  p/ak4.c:120:35  proved                 bounds write a
+  p/ak4.c:121:42  proved                 bounds read a
+  p/ak4.c:121:39  not proved (sat)       divisor
+      with $len(a) = 15567971673552007126, n = 4
+  p/ak4.c:121:54  proved                 bounds read a
+  p/ak4.c:121:51  proved                 divisor
+  p/ak4.c:121:60  proved                 bounds write a
+  p/ak4.c:121:76  proved                 bounds write a
+y17_bad: 7 proved, 1 not proved, 0 unsupported
+y18_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak4.c:127:25  proved                 bounds write a
+  p/ak4.c:127:35  proved                 bounds write a
+  p/ak4.c:128:42  proved                 bounds read a
+  p/ak4.c:128:39  not proved (sat)       divisor
+      with $len(a) = 15567971673552007126, n = 4
+  p/ak4.c:128:54  proved                 bounds read a
+  p/ak4.c:128:51  proved                 divisor
+  p/ak4.c:128:60  proved                 bounds write a
+  p/ak4.c:128:69  proved                 bounds write a
+y18_bad: 7 proved, 1 not proved, 0 unsupported
+y19_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak4.c:134:25  proved                 bounds write a
+  p/ak4.c:134:35  proved                 bounds write a
+  p/ak4.c:135:42  proved                 bounds read a
+  p/ak4.c:135:39  not proved (sat)       divisor
+      with $len(a) = 15567971673552007126, n = 4
+  p/ak4.c:135:54  proved                 bounds read a
+  p/ak4.c:135:51  not proved (sat)       divisor
+      with $len(a) = 15567971673552007126, n = 4
+  p/ak4.c:135:60  proved                 bounds write a
+  p/ak4.c:135:70  proved                 bounds write a
+y19_bad: 6 proved, 2 not proved, 0 unsupported
+y20_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak4.c:141:25  proved                 bounds write a
+  p/ak4.c:141:35  proved                 bounds write a
+  p/ak4.c:142:42  proved                 bounds read a
+  p/ak4.c:142:39  not proved (sat)       divisor
+      with $len(a) = 15567971673552007126, n = 4
+  p/ak4.c:142:54  proved                 bounds read a
+  p/ak4.c:142:51  not proved (sat)       divisor
+      with $len(a) = 15567971673552007126, n = 4
+  p/ak4.c:142:60  proved                 bounds write a
+  p/ak4.c:142:70  proved                 bounds write a
+y20_bad: 6 proved, 2 not proved, 0 unsupported
+y21_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak4.c:148:25  proved                 bounds write a
+  p/ak4.c:148:35  proved                 bounds write a
+  p/ak4.c:149:42  proved                 bounds read a
+  p/ak4.c:149:39  not proved (sat)       divisor
+      with $len(a) = 15567971673552007126, n = 4
+  p/ak4.c:149:54  proved                 bounds read a
+  p/ak4.c:149:51  not proved (sat)       divisor
+      with $len(a) = 15567971673552007126, n = 4
+  p/ak4.c:149:60  proved                 bounds write a
+  p/ak4.c:149:70  proved                 bounds write a
+y21_bad: 6 proved, 2 not proved, 0 unsupported
+y22_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  p/ak4.c:155:25  proved                 bounds write a
+  p/ak4.c:155:35  proved                 bounds write a
+  p/ak4.c:156:42  proved                 bounds read a
+  p/ak4.c:156:39  not proved (sat)       divisor
+      with $len(a) = 15567971673552007126, n = 4
+  p/ak4.c:156:54  proved                 bounds read a
+  p/ak4.c:156:51  proved                 divisor
+  p/ak4.c:156:60  proved                 bounds write a
+  p/ak4.c:156:77  proved                 bounds read a
+  p/ak4.c:156:70  proved                 bounds write a
+y22_bad: 8 proved, 1 not proved, 0 unsupported

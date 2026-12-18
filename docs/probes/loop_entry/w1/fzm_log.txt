@@ -1,0 +1,15 @@
+oracle 1s prover 1s base 1s
+seed 1 shape 1 gotos bin /home/winstonyli/g2r4/x/w1/cereal_mut funcs 150 proved-sites 72 violated-sites 142 gained 0 base false proofs 0 FALSE PROOFS: []
+mut loop seed 1 exit 0
+oracle 0s prover 2s base 2s
+seed 2 shape 2 cells bin /home/winstonyli/g2r4/x/w1/cereal_mut funcs 150 proved-sites 410 violated-sites 92 gained 0 base false proofs 0 FALSE PROOFS: []
+mut loop seed 2 exit 0
+oracle 1s prover 2s base 2s
+seed 3 shape 3 invs bin /home/winstonyli/g2r4/x/w1/cereal_mut funcs 150 proved-sites 233 violated-sites 187 gained 1 base false proofs 0 FALSE PROOFS: []
+mut loop seed 3 exit 0
+oracle 31s prover 4s base 7s
+seed 4 shape 4 fields bin /home/winstonyli/g2r4/x/w1/cereal_mut funcs 150 proved-sites 480 violated-sites 215 gained 3 base false proofs 0 FALSE PROOFS: []
+mut loop seed 4 exit 0
+oracle 14s prover 4s base 4s
+seed 5 shape 0 calls bin /home/winstonyli/g2r4/x/w1/cereal_mut funcs 150 proved-sites 479 violated-sites 164 gained 2 base false proofs 0 FALSE PROOFS: []
+mut loop seed 5 exit 0
