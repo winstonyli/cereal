@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 ---
 
 # `--prove`: a loop starts from what reaches it

@@ -21,7 +21,7 @@ First refusal reason per function (top of the list):
 | 126 | a call | none |
 | 104 | a switch, computed goto or open block | none |
 
-None of the refusals is index arithmetic: the Int tier's gaps (conversions, path facts into loops) do not show up here.
+None of the refusals is index arithmetic: the Int tier's gaps (conversions, path facts into loops; the second built 2026-12-17, entry "After a loop starts from what reaches it" below) do not show up here.
 Next steps by count: see the correction below (the counts are per translation unit).
 
 ## Correction (2026-11-22, o1 survey)
@@ -292,3 +292,16 @@ result may be the object `f->nlinemap` is read from). No corpus call to a contra
 call rule (section 14, A7) changes nothing here. Runs: `2026-12-15-alias-classes-corpus-suite`,
 `2026-12-15-alias-banner-corpus-suite`. Against the plan's candidate tree the verdict lines are identical; 9 files differ in
 witness values only (the slot and base variables are now made on first use, which changes the model z3 returns).
+
+## After a loop starts from what reaches it (loop-entry plan, built 2026-12-17, `docs/PROVE_LOOP_ENTRY_PLAN.md`; corpus `~/g2r4/x/n1/lev/corp` against `~/g2r4/x/l1/out/base`, the 43043e7 build)
+
+| Build | functions, translated, reaching, fully proved, proved goals, goals |
+|---|---|
+| Before (43043e7) | 3777, 1372, 1164, 377, 4235, 6217 |
+| After (T1) | 3777, 1372, 1164, 377, 4318, 6217 |
+
+83 goals gained and none lost by (location, label); no function becomes fully proved (the gains are in functions with other open
+goals). No back-edge refusal ("a loop changes a cell the loop scan missed") and no region-order refusal anywhere in the corpus. The
+gains are facts from before a loop now reaching its body: an early-return guard, a field array no call in the loop touches, a fresh
+store before the loop keeping its length (e.g. `lsp_document_symbols` bounds read `r->snap`). Run `2026-12-17-loop-entry-verify`,
+which also ran `tests/fuzz_loop.py` seeds 1-40 and `tests/fuzz_alias.py` seeds 1-8: no false proof.
