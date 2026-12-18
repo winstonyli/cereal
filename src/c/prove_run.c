@@ -441,13 +441,7 @@ static void stale_carried(Ctx *x, St *s)
     }
 }
 
-/* How the blocks of head t's loop leave each cell (st_cells order) at the head (E4).  Kept (0): the cell holds its arrival value.
- * LS_FRESH: a store (registers included), a declaration's slots, a fresh store's length slots, or, for every field array, a call.
- * LS_STALE: a pointer cell stored by a store that is not a fresh store (it may name another allocation, which a variable cannot say);
- * LS_HARD (with LS_FRESH): a call or a store of unknown target, so no frame can describe the cell's change;
- * the levels a cell is given combine as bits. */
-enum { LS_FRESH = 1, LS_STALE = 2, LS_HARD = 4 };
-
+/* The nodes the blocks of head t's loop evaluate. */
 static uint8_t *loop_nodes(Ctx *x, uint32_t t)
 {
     uint8_t *in = xa(x, x->L->e->nodes.len);
@@ -458,11 +452,24 @@ static uint8_t *loop_nodes(Ctx *x, uint32_t t)
     return in;
 }
 
-static const uint8_t *loop_stores(Ctx *x, uint32_t t)
+/* How a loop's nodes in (loop_nodes) leave each cell (st_cells order) at its head (E4).  Kept (0): the cell holds its arrival value.
+ * LS_FRESH: a store (registers included), a declaration's slots, a fresh store's length slots, or, for every field array, a call.
+ * LS_STALE: a pointer cell stored by a store that is not a fresh store (it may name another allocation, which a variable cannot say);
+ * LS_HARD (with LS_FRESH): a call or a store of unknown target, so no frame can describe the cell's change;
+ * the levels a cell is given combine as bits. */
+enum { LS_FRESH = 1, LS_STALE = 2, LS_HARD = 4 };
+
+/* Whether cell i is a field array the loop only stores (no call, no unknown target), so it may keep a frame (E7). */
+static bool frame_cand(const Ctx *x, const uint8_t *st, size_t i)
+{
+    return i >= x->sl.len && st[i] == LS_FRESH;
+}
+
+static const uint8_t *loop_stores(Ctx *x, const uint8_t *in)
 {
     const El *e = x->L->e;
     size_t n = st_cells(x), j;
-    uint8_t *in = loop_nodes(x, t), *st = xa(x, n);
+    uint8_t *st = xa(x, n);
     uint32_t i;
     for (i = 0; i < e->nodes.len; i++) {
         const TNode *nn = &e->nodes.data[i];
@@ -497,11 +504,10 @@ static const uint8_t *loop_stores(Ctx *x, uint32_t t)
  * selectors merge's ite chain would pick the first whose path condition is satisfiable.  Then every cell the loop stores is free:
  * fresh, or for a pointer cell stale (E3, E4); except a field array whose every store writes an address the same at every iteration,
  * which holds the arrival memory with those addresses fresh (frame_mem). */
-static St *region_start(Ctx *x, uint32_t t, unsigned r, const uint8_t *st)
+static St *region_start(Ctx *x, uint32_t t, unsigned r, const uint8_t *in, const uint8_t *st)
 {
     St *list = NULL, *s, *q;
     HeadRef *h = &x->ref[t];
-    const uint8_t *in = loop_nodes(x, t);
     size_t i, wm;
     if (!x->arr[t])
         unsup(x, "a loop head no forward arrival reached");
@@ -517,11 +523,11 @@ static St *region_start(Ctx *x, uint32_t t, unsigned r, const uint8_t *st)
     wm = x->ps.v.len;
     h->fr = xa(x, st_cells(x) * sizeof *h->fr);
     h->nfr = xa(x, st_cells(x) * sizeof *h->nfr);
-    for (i = 0; i < st_cells(x); i++)
-        if (st[i] && (i < x->sl.len || st[i] != LS_FRESH))
+    for (i = 0; i < st_cells(x); i++)       /* every other stored cell first, so a frame address that reads one sees a new variable */
+        if (st[i] && !frame_cand(x, st, i))
             s->loc[i] = st[i] & LS_STALE ? 0 : cell_fresh(x, i, r);
     for (i = x->sl.len; i < st_cells(x); i++)
-        if (st[i] == LS_FRESH) {
+        if (frame_cand(x, st, i)) {
             PsT m = frame_mem(x, s, i, in, st, wm, h);
             s->loc[i] = m ? m : cell_fresh(x, i, r);
         }
@@ -734,11 +740,11 @@ static void analyse(Ctx *x, FILE *out)
     for (r = 0; r < x->regs.len; ) {    /* region 0, then the queued region whose head is placed first (E2) */
         St *s;
         size_t g0 = x->goals.len, k;
-        const uint8_t *ls = r > 0 ? loop_stores(x, x->regs.data[r].blk) : NULL;
+        const uint8_t *in = r > 0 ? loop_nodes(x, x->regs.data[r].blk) : NULL, *ls = r > 0 ? loop_stores(x, in) : NULL;
         x->cur = (unsigned)r;
         x->base.len = 0;
         x->kills.len = 0;           /* a kill of another region is foreign anyway */
-        s = r > 0 ? region_start(x, x->regs.data[r].blk, (unsigned)r, ls) : st_init(x);
+        s = r > 0 ? region_start(x, x->regs.data[r].blk, (unsigned)r, in, ls) : st_init(x);
         if (r > 0)
             stale_carried(x, s);
         if (r == 0) {
