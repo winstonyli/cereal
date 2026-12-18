@@ -293,7 +293,7 @@ call rule (section 14, A7) changes nothing here. Runs: `2026-12-15-alias-classes
 `2026-12-15-alias-banner-corpus-suite`. Against the plan's candidate tree the verdict lines are identical; 9 files differ in
 witness values only (the slot and base variables are now made on first use, which changes the model z3 returns).
 
-## After a loop starts from what reaches it (loop-entry plan, built 2026-12-17, `docs/PROVE_LOOP_ENTRY_PLAN.md`; corpus `~/g2r4/x/n1/lev/corp` against `~/g2r4/x/l1/out/base`, the 43043e7 build)
+## After a loop starts from what reaches it (loop-entry plan, built 2026-12-17, `docs/PROVE_LOOP_ENTRY_PLAN.md`; corpus `~/g2r4/out/le_t1` against `~/g2r4/out/le_base`, the 43043e7 build)
 
 | Build | functions, translated, reaching, fully proved, proved goals, goals |
 |---|---|
