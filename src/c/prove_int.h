@@ -50,9 +50,13 @@ typedef struct LBind { uint32_t sym; int al; } LBind;
 typedef struct FArr { int al; uint32_t off; uint8_t w; bool sgn; } FArr;
 /* One state cell (Ctx.cell, in st_cells order: slots, then field arrays): its entry term (0: fresh in region 0). */
 typedef struct Cell { PsT entry; } Cell;
+
+typedef struct Addr { PsT slot, idx; } Addr;      /* an integer of a field array: its slot (0 outside a class) and its unit index (0: the whole cell) */
 /* A loop head's saved start state (E5, docs/PROVE_LOOP_ENTRY_PLAN.md): its cell values, and which of them its back edges must keep.
- * v is NULL until the head's region has started. */
-typedef struct HeadRef { PsT *v; uint8_t *keep; } HeadRef;
+ * v is NULL until the head's region has started; keep is KEEP_TERM (the back edge holds the same term), KEEP_FRAME (a field array given a
+ * frame at region start: back edges may only store at the frame addresses fr, nfr of them) or 0. */
+enum { KEEP_TERM = 1, KEEP_FRAME = 2 };
+typedef struct HeadRef { PsT *v; uint8_t *keep; Addr **fr; size_t *nfr; } HeadRef;
 
 typedef struct St {
     PsT *loc, *mem;         /* one block of cells: loc is its start, per slot; mem follows it, per FArr (a later region goes after mem: st_cells counts them all) */
@@ -65,7 +69,6 @@ typedef struct St {
  * state st (a state's hy only grows and every state lives to the function's end, so this is the path condition where it ran, built
  * only when read from another state); settled: sequenced before what follows its operation (a call's arguments); rgn, blk: the
  * region and block it was logged in; orig: the entry it copies (a register's replay, T3), itself if none. */
-typedef struct Addr { PsT slot, idx; } Addr;      /* an integer of a field array: its slot (0 outside a class) and its unit index (0: the whole cell) */
 typedef struct Acc { int cell; Addr ad; St *st; uint32_t nhy, rgn, blk, orig; bool w, settled; } Acc;
 #define ACCN(x) ((uint32_t)(x)->acc.len)
 
@@ -147,6 +150,11 @@ Addr aaddr(Ctx *x, const St *s, Val p, uint32_t off);
 PsT class_fit(Ctx *x, int al);
 PsT mem_sel(Ctx *x, PsT m, Addr a);
 PsT mem_put(Ctx *x, PsT m, Addr a, PsT v);
+bool mem_unput(Ctx *x, PsT m, PsT *b, Addr *a);
+/* prove_frame.c */
+PsT frame_mem(Ctx *x, const St *s, size_t c, const uint8_t *in, const uint8_t *st, size_t wm, HeadRef *h);
+void aroot_all(Ctx *x);
+bool frame_held(Ctx *x, const HeadRef *h, size_t c, PsT m);
 void class_build(Ctx *x);
 int farr_sort(Ctx *x, size_t i);
 int farr_rep(Ctx *x, size_t i);
@@ -192,6 +200,7 @@ St *merge(Ctx *x, St *list);
 
 /* prove_vc.c */
 Val ev(Ctx *x, St *s, uint32_t n);
+Val store_ptr(Ctx *x, St *s, uint32_t lv, uint32_t *d, uint32_t *off);
 PsT spec_expr_term(Ctx *x, St *s, uint32_t expr, const Contract *k);   /* prove_run.c */
 PsT spec_term(Ctx *x, St *s, uint32_t spec, const Contract *k);   /* prove_run.c */
 void mark_block(Ctx *x, uint8_t *in, uint32_t b);   /* prove_run.c: the nodes the walk evaluates in block b */
@@ -221,6 +230,7 @@ PsT seq_dead(Ctx *x, St *s, uint32_t n, bool opord);
 void seq_mark(Ctx *x);
 bool seq_sib(Ctx *x, uint32_t n, size_t c);
 bool seq_under(Ctx *x, uint32_t n, size_t c);
+bool seq_poisons(Ctx *x, uint32_t n, int c);
 PsT seq_pois(Ctx *x, uint32_t n, int c, PsT cur);
 void seq_hide(Ctx *x, St *s, uint32_t n, PsT *keep);
 int store_cell(Ctx *x, uint32_t tg);     /* prove_scan.c */

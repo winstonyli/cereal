@@ -260,7 +260,7 @@ al2_bad: assuming pointer parameters are distinct allocations, struct-pointer pa
   loop_entry_adv.c:669:37  proved                 bounds write u->b
   loop_entry_adv.c:670:47  proved                 bounds read u->a
   loop_entry_adv.c:670:39  not proved (sat)       divisor
-      with $len(u) = 1, $len(u->a) = 1, $len(u->b) = 1, n = 0
+      with $len(u) = 2, $len(u->a) = 2, $len(u->b) = 2, n = 0
 al2_bad: 3 proved, 1 not proved, 0 unsupported
 al3_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
   loop_entry_adv.c:678:6  proved                 bounds write p
@@ -421,10 +421,9 @@ pe4_bad: 3 proved, 1 not proved, 0 unsupported
 pe4_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   loop_entry_adv.c:957:6  proved                 bounds write a
   loop_entry_adv.c:958:42  proved                 bounds read a
-  loop_entry_adv.c:958:39  not proved (sat)       divisor
-      with $len(a) = 3, n = 0
+  loop_entry_adv.c:958:39  proved                 divisor
   loop_entry_adv.c:958:48  proved                 bounds write a
-pe4_ok: 3 proved, 1 not proved, 0 unsupported
+pe4_ok: 4 proved, 0 not proved, 0 unsupported
 pe5_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   loop_entry_adv.c:967:6  proved                 bounds write a
   loop_entry_adv.c:969:40  not proved (sat)       bounds read a
@@ -517,10 +516,9 @@ st14_bad: 3 proved, 1 not proved, 0 unsupported
 st15_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   loop_entry_adv.c:1120:6  proved                 bounds write a
   loop_entry_adv.c:1121:42  proved                 bounds read a
-  loop_entry_adv.c:1121:39  not proved (sat)       divisor
-      with $len(a) = 40, n = 16
+  loop_entry_adv.c:1121:39  proved                 divisor
   loop_entry_adv.c:1121:72  proved                 bounds write a
-st15_ok: 3 proved, 1 not proved, 0 unsupported
+st15_ok: 4 proved, 0 not proved, 0 unsupported
 w1_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   loop_entry_adv.c:1129:6  proved                 bounds write a
   loop_entry_adv.c:1130:32  proved                 bounds write b
@@ -545,10 +543,9 @@ w3_bad: 4 proved, 1 not proved, 0 unsupported
 w4_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   loop_entry_adv.c:1153:6  proved                 bounds write b
   loop_entry_adv.c:1154:42  proved                 bounds read b
-  loop_entry_adv.c:1154:39  not proved (sat)       divisor
-      with $len(b) = 2, n = 0
+  loop_entry_adv.c:1154:39  proved                 divisor
   loop_entry_adv.c:1154:48  proved                 bounds write b
-w4_ok: 3 proved, 1 not proved, 0 unsupported
+w4_ok: 4 proved, 0 not proved, 0 unsupported
 uw1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   loop_entry_adv.c:1162:39  not proved (sat)       divisor
       with n = 16, k = 2

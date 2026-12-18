@@ -444,30 +444,38 @@ static void stale_carried(Ctx *x, St *s)
 /* How the blocks of head t's loop leave each cell (st_cells order) at the head (E4).  Kept (0): the cell holds its arrival value.
  * LS_FRESH: a store (registers included), a declaration's slots, a fresh store's length slots, or, for every field array, a call.
  * LS_STALE: a pointer cell stored by a store that is not a fresh store (it may name another allocation, which a variable cannot say);
- * the largest of the levels a cell is given wins. */
-enum { LS_FRESH = 1, LS_STALE = 2 };
+ * LS_HARD (with LS_FRESH): a call or a store of unknown target, so no frame can describe the cell's change;
+ * the levels a cell is given combine as bits. */
+enum { LS_FRESH = 1, LS_STALE = 2, LS_HARD = 4 };
+
+static uint8_t *loop_nodes(Ctx *x, uint32_t t)
+{
+    uint8_t *in = xa(x, x->L->e->nodes.len);
+    size_t b;
+    for (b = 0; b < x->nblk; b++)
+        if (x->body[(size_t)t * x->nblk + b])
+            mark_block(x, in, (uint32_t)b);
+    return in;
+}
 
 static const uint8_t *loop_stores(Ctx *x, uint32_t t)
 {
     const El *e = x->L->e;
-    size_t n = st_cells(x), b, j;
-    uint8_t *in = xa(x, e->nodes.len), *st = xa(x, n);
+    size_t n = st_cells(x), j;
+    uint8_t *in = loop_nodes(x, t), *st = xa(x, n);
     uint32_t i;
-    for (b = 0; b < x->nblk; b++)
-        if (x->body[(size_t)t * x->nblk + b])
-            mark_block(x, in, (uint32_t)b);
     for (i = 0; i < e->nodes.len; i++) {
         const TNode *nn = &e->nodes.data[i];
         if (!in[i])
             continue;
         if (nn->op == TO_CALL) {
             for (j = 0; j < x->fa.len; j++)
-                st[x->sl.len + j] |= LS_FRESH;
+                st[x->sl.len + j] |= LS_FRESH | LS_HARD;
         } else if (nn->op == TO_STORE) {
             int k = store_cell(x, e->kids.data[nn->kid0]), p = fresh_store(x, i);
             if (k < 0)                      /* an unknown target: any cell */
                 for (j = 0; j < n; j++)
-                    st[j] |= LS_FRESH;
+                    st[j] |= LS_FRESH | LS_HARD;
             else
                 st[k] |= (size_t)k < x->sl.len && x->sl.data[k].kind == SK_CELL && p < 0 ? LS_STALE : LS_FRESH;
             for (j = 0; p >= 0 && j < x->sl.len; j++)
@@ -487,11 +495,14 @@ static const uint8_t *loop_stores(Ctx *x, uint32_t t)
 /* The state head t's region (number r) starts from: the merge of the head's forward arrivals, each with a selector (a fresh Bool
  * hypothesis) when there are several, so two arrivals from different regions never alias: their variables are disjoint, and without
  * selectors merge's ite chain would pick the first whose path condition is satisfiable.  Then every cell the loop stores is free:
- * fresh, or for a pointer cell stale (E3, E4). */
+ * fresh, or for a pointer cell stale (E3, E4); except a field array whose every store writes an address the same at every iteration,
+ * which holds the arrival memory with those addresses fresh (frame_mem). */
 static St *region_start(Ctx *x, uint32_t t, unsigned r, const uint8_t *st)
 {
     St *list = NULL, *s, *q;
-    size_t i;
+    HeadRef *h = &x->ref[t];
+    const uint8_t *in = loop_nodes(x, t);
+    size_t i, wm;
     if (!x->arr[t])
         unsup(x, "a loop head no forward arrival reached");
     for (q = x->arr[t]; q; q = q->next) {
@@ -502,9 +513,18 @@ static St *region_start(Ctx *x, uint32_t t, unsigned r, const uint8_t *st)
         list = c;
     }
     s = st_copy(x, merge(x, list));
+    aroot_all(x);
+    wm = x->ps.v.len;
+    h->fr = xa(x, st_cells(x) * sizeof *h->fr);
+    h->nfr = xa(x, st_cells(x) * sizeof *h->nfr);
     for (i = 0; i < st_cells(x); i++)
-        if (st[i])
+        if (st[i] && (i < x->sl.len || st[i] != LS_FRESH))
             s->loc[i] = st[i] & LS_STALE ? 0 : cell_fresh(x, i, r);
+    for (i = x->sl.len; i < st_cells(x); i++)
+        if (st[i] == LS_FRESH) {
+            PsT m = frame_mem(x, s, i, in, st, wm, h);
+            s->loc[i] = m ? m : cell_fresh(x, i, r);
+        }
     return s;
 }
 
@@ -519,7 +539,7 @@ static void head_save(Ctx *x, St *s, uint32_t t, const uint8_t *st)
     h->keep = xa(x, n);
     for (i = 0; i < n; i++) {
         h->v[i] = s->loc[i];
-        h->keep[i] = !st[i] && s->loc[i];
+        h->keep[i] = h->fr[i] ? KEEP_FRAME : !st[i] && s->loc[i];
     }
     for (i = 0; i < x->sl.len; i++) {
         int c;
@@ -565,9 +585,10 @@ static void arrive(Ctx *x, St *s, uint32_t t, uint32_t from)
         if (back) {                 /* E5: no cell the loop left kept may have changed */
             if (!h->v)
                 unsup(x, "a loop changes a cell the loop scan missed");
-            for (i = 0; i < st_cells(x); i++)
-                if (h->keep[i] && s->loc[i] != h->v[i])
+            for (i = 0; i < st_cells(x); i++) {
+                if (h->keep[i] == KEEP_FRAME ? !s->loc[i] || !frame_held(x, h, i, s->loc[i]) : h->keep[i] && s->loc[i] != h->v[i])
                     unsup(x, "a loop changes a cell the loop scan missed");
+            }
         } else if (h->v)
             unsup(x, "a forward arrival after its region started");
         for (i = 0; i < x->inv.len; i++)

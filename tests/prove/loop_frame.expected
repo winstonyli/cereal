@@ -1,0 +1,347 @@
+q1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:19:6  proved                 bounds write a
+  loop_frame.c:20:42  proved                 bounds read a
+  loop_frame.c:20:39  not proved (sat)       divisor
+      with $len(a) = 4, n = 0
+  loop_frame.c:20:48  proved                 bounds write a
+q1_bad: 3 proved, 1 not proved, 0 unsupported
+q2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:28:6  proved                 bounds write a
+  loop_frame.c:29:42  proved                 bounds read a
+  loop_frame.c:29:39  not proved (sat)       divisor
+      with $len(a) = 4, n = 0, k = 1
+  loop_frame.c:29:48  proved                 bounds write a
+q2_bad: 3 proved, 1 not proved, 0 unsupported
+q3_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:37:6  proved                 bounds write a
+  loop_frame.c:38:42  proved                 bounds read a
+  loop_frame.c:38:39  not proved (sat)       divisor
+      with $len(a) = 9, n = 0, j = 0, k = 0
+  loop_frame.c:38:48  proved                 bounds write a
+q3_bad: 3 proved, 1 not proved, 0 unsupported
+q3_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:46:6  proved                 bounds write a
+  loop_frame.c:47:42  proved                 bounds read a
+  loop_frame.c:47:39  proved                 divisor
+  loop_frame.c:47:48  proved                 bounds write a
+q3_ok: 4 proved, 0 not proved, 0 unsupported
+q4_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:55:6  proved                 bounds write a
+  loop_frame.c:56:42  proved                 bounds read a
+  loop_frame.c:56:39  not proved (sat)       divisor
+      with $len(a) = 200, n = 0
+  loop_frame.c:56:48  not proved (sat)       bounds write a
+      with $len(a) = 200, n = 0
+q4_bad: 2 proved, 2 not proved, 0 unsupported
+q5_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:64:6  proved                 bounds write a
+  loop_frame.c:65:42  proved                 bounds read a
+  loop_frame.c:65:39  not proved (sat)       divisor
+      with $len(a) = 4, n = 0
+  loop_frame.c:65:60  proved                 bounds write a
+q5_bad: 3 proved, 1 not proved, 0 unsupported
+q5_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:73:6  proved                 bounds write a
+  loop_frame.c:74:42  proved                 bounds read a
+  loop_frame.c:74:39  proved                 divisor
+  loop_frame.c:74:60  proved                 bounds write a
+q5_ok: 4 proved, 0 not proved, 0 unsupported
+c1_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  loop_frame.c:82:6  proved                 bounds write a
+  loop_frame.c:83:42  proved                 bounds read a
+  loop_frame.c:83:39  not proved (sat)       divisor
+      with $len(a) = 4, n = 0
+  loop_frame.c:83:48  proved                 bounds write a
+c1_bad: 3 proved, 1 not proved, 0 unsupported
+c2_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  loop_frame.c:91:6  proved                 bounds write a
+  loop_frame.c:92:42  proved                 bounds read a
+  loop_frame.c:92:39  not proved (sat)       divisor
+      with $len(a) = 4, n = 0
+  loop_frame.c:92:74  proved                 bounds write a
+c2_bad: 3 proved, 1 not proved, 0 unsupported
+n1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:100:6  proved                 bounds write a
+  loop_frame.c:101:42  proved                 bounds read a
+  loop_frame.c:101:39  not proved (sat)       divisor
+      with $len(a) = 4, n = 0
+  loop_frame.c:101:72  proved                 bounds write a
+n1_bad: 3 proved, 1 not proved, 0 unsupported
+n2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:109:6  proved                 bounds write a
+  loop_frame.c:110:42  proved                 bounds read a
+  loop_frame.c:110:39  not proved (sat)       divisor
+      with $len(a) = 200, n = 0
+  loop_frame.c:110:72  not proved (sat)       bounds write a
+      with $len(a) = 200, n = 0
+n2_bad: 2 proved, 2 not proved, 0 unsupported
+n3_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:118:6  proved                 bounds write a
+  loop_frame.c:120:22  proved                 bounds read a
+  loop_frame.c:120:19  not proved (sat)       divisor
+      with $len(a) = 200, n = 0
+  loop_frame.c:119:54  not proved (sat)       bounds write a
+      with $len(a) = 200, n = 0
+n3_bad: 2 proved, 2 not proved, 0 unsupported
+n4_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:127:6  proved                 bounds write a
+  loop_frame.c:128:56  proved                 bounds write a
+  loop_frame.c:128:76  proved                 bounds read a
+  loop_frame.c:128:73  not proved (sat)       divisor
+      with $len(a) = 4, n = 64
+n4_bad: 3 proved, 1 not proved, 0 unsupported
+n4_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:136:6  proved                 bounds write a
+  loop_frame.c:137:56  proved                 bounds write a
+  loop_frame.c:137:76  proved                 bounds read a
+  loop_frame.c:137:73  proved                 divisor
+n4_ok: 4 proved, 0 not proved, 0 unsupported
+k1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:145:6  proved                 bounds write a
+  loop_frame.c:146:42  proved                 bounds read a
+  loop_frame.c:146:39  not proved (sat)       divisor
+      with $len(a) = 3891992918388001784, n = 2
+  loop_frame.c:146:48  not proved (sat)       bounds write a
+      with $len(a) = 3891992918388001784, n = 2
+k1_bad: 2 proved, 2 not proved, 0 unsupported
+k2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:154:6  proved                 bounds write a
+  loop_frame.c:155:42  proved                 bounds read a
+  loop_frame.c:155:39  not proved (sat)       divisor
+      with $len(a) = 3891992918388001784, n = 2
+  loop_frame.c:155:74  not proved (sat)       bounds write a
+      with $len(a) = 3891992918388001784, n = 2
+k2_bad: 2 proved, 2 not proved, 0 unsupported
+m1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:163:6  proved                 bounds write a
+  loop_frame.c:163:16  proved                 bounds write a
+  loop_frame.c:164:34  proved                 bounds read a
+  loop_frame.c:164:32  not proved (sat)       bounds write a
+      with $len(a) = 4, n = 64
+  loop_frame.c:164:45  proved                 bounds write a
+  loop_frame.c:164:65  proved                 bounds read a
+  loop_frame.c:164:62  not proved (sat)       divisor
+      with $len(a) = 9, n = 64
+m1_bad: 5 proved, 2 not proved, 0 unsupported
+m2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:172:10  proved                 bounds read b
+  loop_frame.c:172:22  proved                 bounds read b
+  loop_frame.c:173:6  proved                 bounds write a
+  loop_frame.c:174:34  proved                 bounds read b
+  loop_frame.c:174:32  proved                 bounds write a
+  loop_frame.c:174:55  proved                 bounds read a
+  loop_frame.c:174:52  not proved (sat)       divisor
+      with $len(a) = 11, $len(b) = 2, n = 64
+m2_bad: 6 proved, 1 not proved, 0 unsupported
+m2_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:182:10  proved                 bounds read b
+  loop_frame.c:183:6  proved                 bounds write a
+  loop_frame.c:184:34  proved                 bounds read b
+  loop_frame.c:184:32  proved                 bounds write a
+  loop_frame.c:184:55  proved                 bounds read a
+  loop_frame.c:184:52  proved                 divisor
+m2_ok: 6 proved, 0 not proved, 0 unsupported
+a1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:192:6  proved                 bounds write a
+  loop_frame.c:194:42  proved                 bounds read a
+  loop_frame.c:194:39  not proved (sat)       divisor
+      with $len(a) = 536870912, n = 64, c = -1
+  loop_frame.c:194:48  proved                 bounds write a
+a1_bad: 3 proved, 1 not proved, 0 unsupported
+a1_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:202:6  proved                 bounds write a
+  loop_frame.c:204:42  proved                 bounds read a
+  loop_frame.c:204:39  proved                 divisor
+  loop_frame.c:204:48  proved                 bounds write a
+a1_ok: 4 proved, 0 not proved, 0 unsupported
+p1_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_frame.c:212:9  proved                 bounds write s->p
+  loop_frame.c:213:45  proved                 bounds read s->p
+  loop_frame.c:213:39  proved                 divisor
+  loop_frame.c:213:54  proved                 bounds write s->p
+p1_ok: 4 proved, 0 not proved, 0 unsupported
+p2_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_frame.c:221:9  proved                 bounds write s->p
+  loop_frame.c:222:45  not proved (sat)       bounds read s->p
+      with $len(s) = 2097152, $len(s->p) = 3892875758727895016, n = 64
+  loop_frame.c:222:39  not proved (sat)       divisor
+      with $len(s) = 2097152, $len(s->p) = 3892875758727895016, n = 64
+  loop_frame.c:222:54  not proved (sat)       bounds write s->p
+      with $len(s) = 2097152, $len(s->p) = 3892875758727895016, n = 64
+p2_bad: 1 proved, 3 not proved, 0 unsupported
+s1_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  loop_frame.c:231:39  not proved (sat)       divisor
+      with $len(p) = 1, $len(q) = 1, n = 64
+s1_bad: 0 proved, 1 not proved, 0 unsupported
+mc_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:239:6  proved                 bounds write a
+  loop_frame.c:239:16  proved                 bounds write b
+  loop_frame.c:240:39  not proved (sat)       bounds read b
+      with $len(a) = 112, $len(b) = 127, n = 2
+  loop_frame.c:240:32  not proved (sat)       bounds write a
+      with $len(a) = 100, $len(b) = 18437736874454810624, n = 1
+  loop_frame.c:241:22  proved                 bounds read a
+  loop_frame.c:241:19  not proved (sat)       divisor
+      with $len(a) = 112, $len(b) = 112, n = 64
+mc_bad: 3 proved, 3 not proved, 0 unsupported
+f1_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_frame.c:248:6  proved                 bounds write a
+  loop_frame.c:249:42  proved                 bounds read a
+  loop_frame.c:249:39  not proved (sat)       divisor
+      with $len(a) = 8, n = 64
+  loop_frame.c:249:48  not proved (sat)       bounds write mk()@247:35
+      with $len(a) = 576460752303423488, $len(mk()@247:35) = 0, n = 32
+f1_bad: 2 proved, 2 not proved, 0 unsupported
+f2_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_frame.c:258:6  not proved (sat)       bounds write mk()@256:35
+      with $len(mk()@256:35) = 0, n = 64
+  loop_frame.c:259:42  proved                 bounds read mk()@256:35
+  loop_frame.c:259:39  proved                 divisor
+  loop_frame.c:259:48  not proved (sat)       bounds write mk()@256:35
+      with $len(mk()@256:35) = 1, n = 64
+f2_ok: 2 proved, 2 not proved, 0 unsupported
+f2_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_frame.c:268:6  not proved (sat)       bounds write mk()@266:35
+      with $len(mk()@266:35) = 0, n = 64
+  loop_frame.c:269:42  proved                 bounds read mk()@266:35
+  loop_frame.c:269:39  not proved (sat)       divisor
+      with $len(mk()@266:35) = 18446744073709551615, n = 64
+  loop_frame.c:269:48  proved                 bounds write mk()@266:35
+f2_bad: 2 proved, 2 not proved, 0 unsupported
+b1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:277:6  proved                 bounds write a
+  loop_frame.c:278:46  proved                 bounds write a
+  loop_frame.c:279:22  proved                 bounds read a
+  loop_frame.c:279:19  not proved (sat)       divisor
+      with $len(a) = 8, n = 6
+b1_bad: 3 proved, 1 not proved, 0 unsupported
+b2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:286:6  proved                 bounds write a
+  loop_frame.c:287:42  proved                 bounds read a
+  loop_frame.c:287:39  not proved (sat)       divisor
+      with $len(a) = 4, n = 64
+  loop_frame.c:287:55  proved                 bounds read a
+  loop_frame.c:287:48  proved                 bounds write a
+b2_bad: 4 proved, 1 not proved, 0 unsupported
+g1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:295:6  proved                 bounds write a
+  loop_frame.c:298:16  proved                 bounds read a
+  loop_frame.c:298:13  not proved (sat)       divisor
+      with $len(a) = 4, n = 64
+  loop_frame.c:299:6  proved                 bounds write a
+g1_bad: 3 proved, 1 not proved, 0 unsupported
+g1_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:308:6  proved                 bounds write a
+  loop_frame.c:311:16  proved                 bounds read a
+  loop_frame.c:311:13  proved                 divisor
+  loop_frame.c:312:6  proved                 bounds write a
+g1_ok: 4 proved, 0 not proved, 0 unsupported
+f3_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  loop_frame.c:322:39  proved                 divisor
+f3_ok: 1 proved, 0 not proved, 0 unsupported
+f4_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  loop_frame.c:330:6  proved                 bounds write p
+  loop_frame.c:331:42  proved                 bounds read p
+  loop_frame.c:331:39  not proved (sat)       divisor
+      with $len(p) = 9223372036854775808, n = 64
+  loop_frame.c:331:50  not proved (sat)       bounds write p
+      with $len(p) = 4, n = 2
+f4_bad: 2 proved, 2 not proved, 0 unsupported
+f4_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element; proved provided no signed arithmetic overflows
+  loop_frame.c:339:6  proved                 bounds write p
+  loop_frame.c:340:42  proved                 bounds read p
+  loop_frame.c:340:39  proved                 divisor
+  loop_frame.c:340:50  proved                 bounds write p
+f4_ok: 4 proved, 0 not proved, 0 unsupported
+t1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:348:6  proved                 bounds write a
+  loop_frame.c:349:42  proved                 bounds read a
+  loop_frame.c:349:39  not proved (sat)       divisor
+      with $len(a) = 112, n = 32
+  loop_frame.c:349:48  not proved (sat)       bounds write a
+      with $len(a) = 226007127010180576, n = 16
+t1_bad: 2 proved, 2 not proved, 0 unsupported
+t2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:357:6  proved                 bounds write a
+  loop_frame.c:358:42  proved                 bounds read a
+  loop_frame.c:358:39  not proved (sat)       divisor
+      with $len(a) = 100, n = 32
+  loop_frame.c:358:48  not proved (sat)       bounds write a
+      with $len(a) = 100, n = 5
+t2_bad: 2 proved, 2 not proved, 0 unsupported
+t3_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:366:6  proved                 bounds write a
+  loop_frame.c:367:42  proved                 bounds read a
+  loop_frame.c:367:39  not proved (sat)       divisor
+      with $len(a) = 112, n = 1
+  loop_frame.c:367:48  proved                 bounds write a
+t3_bad: 3 proved, 1 not proved, 0 unsupported
+u1_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_frame.c:375:11  proved                 bounds write u->a
+  loop_frame.c:376:37  proved                 bounds write u->b
+  loop_frame.c:376:60  proved                 bounds read u->a
+  loop_frame.c:376:52  not proved (sat)       divisor
+      with $len(u) = 2, $len(u->a) = 2, $len(u->b) = 2, n = 0
+u1_bad: 3 proved, 1 not proved, 0 unsupported
+p3_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_frame.c:385:9  proved                 bounds write s->p
+  loop_frame.c:385:19  proved                 bounds write t
+  loop_frame.c:386:45  not proved (sat)       bounds read s->p
+      with $len(s) = 144115188075855872, $len(s->p) = 2147483648, $len(t) = 3892875758727895016, n = 64
+  loop_frame.c:386:39  not proved (sat)       divisor
+      with $len(s) = 144115188075855872, $len(s->p) = 2147483648, $len(t) = 3892875758727895016, n = 64
+  loop_frame.c:386:54  not proved (sat)       bounds write s->p
+      with $len(s) = 144115188075855872, $len(s->p) = 2147483648, $len(t) = 3892875758727895016, n = 64
+p3_bad: 2 proved, 3 not proved, 0 unsupported
+s2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:394:6  proved                 bounds write a
+  loop_frame.c:395:32  proved                 bounds write a
+  loop_frame.c:395:42  not proved (sat)       bounds write a
+      with $len(a) = 65536, n = 1
+  loop_frame.c:396:22  proved                 bounds read a
+  loop_frame.c:396:19  not proved (sat)       divisor
+      with $len(a) = 224, n = 64
+s2_bad: 3 proved, 2 not proved, 0 unsupported
+q6_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:403:6  proved                 bounds write a
+  loop_frame.c:404:31  not proved (sat)       bounds write a
+      with $len(a) = 224, n = 64
+  loop_frame.c:405:22  proved                 bounds read a
+  loop_frame.c:405:19  not proved (sat)       divisor
+      with $len(a) = 224, n = 64
+q6_bad: 2 proved, 2 not proved, 0 unsupported
+n5_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:412:6  proved                 bounds write a
+  loop_frame.c:413:56  not proved (sat)       bounds write a
+      with $len(a) = 200, n = 1
+  loop_frame.c:413:76  proved                 bounds read a
+  loop_frame.c:413:73  not proved (sat)       divisor
+      with $len(a) = 224, n = 64
+n5_bad: 2 proved, 2 not proved, 0 unsupported
+l1_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:421:6  proved                 bounds write a
+  loop_frame.c:422:30  proved                 bounds write a
+  loop_frame.c:423:40  proved                 bounds read a
+  loop_frame.c:423:37  not proved (sat)       divisor
+      with $len(a) = 4, n = 64
+l1_bad: 3 proved, 1 not proved, 0 unsupported
+l1_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:431:6  proved                 bounds write a
+  loop_frame.c:432:30  proved                 bounds write a
+  loop_frame.c:433:40  proved                 bounds read a
+  loop_frame.c:433:37  proved                 divisor
+l1_ok: 4 proved, 0 not proved, 0 unsupported
+l2_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:441:6  proved                 bounds write a
+  loop_frame.c:443:42  proved                 bounds read a
+  loop_frame.c:443:39  not proved (sat)       divisor
+      with $len(a) = 256, n = 64
+  loop_frame.c:443:48  not proved (sat)       bounds write a
+      with $len(a) = 257, n = 64
+l2_bad: 2 proved, 2 not proved, 0 unsupported
+x1_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_frame.c:452:45  proved                 bounds write a
+  loop_frame.c:452:55  proved                 bounds write a
+  loop_frame.c:452:67  proved                 bounds write a
+x1_ok: 3 proved, 0 not proved, 0 unsupported
+exit 1

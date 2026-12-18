@@ -344,12 +344,16 @@ bool seq_under(Ctx *x, uint32_t n, size_t c)
     return call_writes(x, x->pq->pre[n], x->pq->end[n], c);
 }
 
+/* Whether a sibling of node n may write cell c, so seq_pois gives it a fresh value. */
+bool seq_poisons(Ctx *x, uint32_t n, int c)
+{
+    return x->pq && seqon(x) && c >= 0 && seq_sib(x, n, (size_t)c);
+}
+
 /* cur, the value of cell c at node n, or a fresh one when a sibling of n may write c. */
 PsT seq_pois(Ctx *x, uint32_t n, int c, PsT cur)
 {
-    if (!x->pq || !seqon(x) || c < 0)
-        return cur;
-    if (!seq_sib(x, n, (size_t)c))
+    if (!seq_poisons(x, n, c))
         return cur;
     return (size_t)c < x->sl.len ? ps_fresh(&x->ps, PS_BV, x->sl.data[c].w) : ps_fresh(&x->ps, farr_sort(x, (size_t)c - x->sl.len), x->fa.data[(size_t)c - x->sl.len].w);
 }

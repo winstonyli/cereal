@@ -390,7 +390,7 @@ int q10_ok(int *a, const int *b, unsigned long n)
     for (j = 0; j < n; j++) s += 1;
     return s;
 }
-/* q10: loop 2 stores a[1]: a whole memory is freed, a[0] with it */
+/* q10: loop 2 stores a[j & 1], an address that varies: a whole memory is freed, a[0] with it */
 int q10_bad(int *a, const int *b, unsigned long n)
 {
 #pragma cereal requires n >= 1 && n < 20 && $len(a) >= 2 && $len(b) >= 2 && a[0:1] == b[0:1]
@@ -401,7 +401,7 @@ int q10_bad(int *a, const int *b, unsigned long n)
 #pragma cereal invariant i <= n && a[0:1] == b[0:1]
         a[0] = b[0];
     }
-    for (j = 0; j < n; j++) a[1] = 0;
+    for (j = 0; j < n; j++) a[j & 1] = 0;
     return s;
 }
 /* q11: a call in loop 2 frees every field array */

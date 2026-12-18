@@ -177,6 +177,18 @@ static PsT *aroot(Ctx *x, int al, unsigned w)
     return b;
 }
 
+/* Makes every allocation's slot and base in every class width now (aroot makes them on first use): a loop region's frame addresses must
+ * be over variables older than the region (prove_frame.c), and these are one value for the whole function, whenever first made. */
+void aroot_all(Ctx *x)
+{
+    size_t al;
+    unsigned wi;
+    for (al = 0; x->abase && al < x->al.len; al++)
+        for (wi = 0; wi < 4; wi++)
+            if (x->cmask >> wi & 1)
+                (void)aroot(x, (int)al, 8u << wi);
+}
+
 /* A fresh store puts a new object behind path allocation al: its length is len, and where it lies is unknown again (the old object's slot
  * and base, and whatever the path learned of them, are not the new one's). */
 void obj_remake(Ctx *x, St *s, int al, PsT len)
@@ -230,6 +242,25 @@ PsT mem_put(Ctx *x, PsT m, Addr a, PsT v)
     if (!a.slot)
         return ps_store(&x->ps, m, a.idx, v);
     return ps_store(&x->ps, m, a.slot, ps_store(&x->ps, op2(x, PS_SEL, m, a.slot), a.idx, v));
+}
+
+/* The inverse of mem_put: whether memory term m is mem_put(b, a, v) for some v, and then its base memory b and address a (a class's shape
+ * first, so a class store is not read as a store at its slot). */
+bool mem_unput(Ctx *x, PsT m, PsT *b, Addr *a)
+{
+    PsNode n = *ps_at(&x->ps, m), v;
+    if (n.op != PS_STORE)
+        return false;
+    v = *ps_at(&x->ps, n.c);
+    if (v.op == PS_STORE && ps_at(&x->ps, v.a)->op == PS_SEL && ps_at(&x->ps, v.a)->a == n.a && ps_at(&x->ps, v.a)->b == n.b) {
+        a->slot = n.b;
+        a->idx = v.b;
+    } else {
+        a->slot = 0;
+        a->idx = n.b;
+    }
+    *b = n.a;
+    return true;
 }
 
 /* Fact b2, for a class: an object fits the address space, so its length times its element size in units of the narrowest class width it has is

@@ -2,8 +2,8 @@
  * cells and length slots, store forms in loops, switch and statement expressions.  _ok: every goal is proved, or a known gap; _bad: some
  * goal stays not proved.  No _bad function is fully proved, and the output has no refusal of the back-edge check ("a loop changes a cell
  * the loop scan missed").  Known gaps among the _ok functions (not proved, never wrongly proved), by cause:
- *   a store frees a whole memory, not one element: pe4_ok, st15_ok, w4_ok (another element of the same array), al1_ok (another field
- *   of an object reached through a pointer cell, whose fields share one memory; a parameter's own fields do not);
+ *   a store frees a whole memory, not one element: al1_ok (another field of an object reached through a pointer cell, whose fields
+ *   share one memory; a parameter's own fields do not; decided 2026-12-17 to leave it open, see PARKED.md);
  *   a loop counter with no invariant has no range: al3_ok (bounds write p[i]);
  *   a switch refuses: sw2_ok. */
 /* rev_s/a1.c: goto loops, multiple arrivals, conflicting facts. _ok = all goals provable; _bad = some goal must stay not proved. */

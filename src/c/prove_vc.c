@@ -455,6 +455,28 @@ static Val ev_load(Ctx *x, St *s, uint32_t n)
     return unsup(x, "a load of a %s", opn[t->op]);
 }
 
+/* The pointer a store to memory writes through: the target lv (a dereference or a field access) evaluated on s; d is the dereference the
+ * field chain ends at (lv itself for a dereference) and off its byte offset.  Shared with the loop frame (prove_frame.c), which asks for
+ * the address a store writes without running it. */
+Val store_ptr(Ctx *x, St *s, uint32_t lv, uint32_t *d, uint32_t *off)
+{
+    Val p;
+    *d = lv;
+    *off = 0;
+    if (nd(x->L, lv)->op == TO_DEREF) {
+        const char *why;
+        p = ev(x, s, kid(x->L, lv, 0));
+        if ((why = qual_why(x, nd(x->L, lv)->ty, false)))
+            return unsup(x, "%s", why);
+        if (p.k != V_PTR)
+            return unsup(x, "a store through a non-pointer");
+        if (x->al.data[p.al].rec)
+            return unsup(x, "a store through a view of a struct allocation");
+        return p;
+    }
+    return field_base(x, s, lv, d, off);
+}
+
 static Val ev_store(Ctx *x, St *s, uint32_t n)
 {
     uint32_t lv = kid(x->L, n, 0);
@@ -510,17 +532,7 @@ static Val ev_store(Ctx *x, St *s, uint32_t n)
         return unsup(x, "a store to a %s", opn[t->op]);
     /* A store to memory: one address for both kinds of target (the pointer p and the member's byte offset in its element), then an
      * integer array takes the value, or a pointer cell (W3) drops it and goes stale, unless the store is fresh. */
-    if (t->op == TO_DEREF) {
-        const char *why;
-        p = ev(x, s, kid(x->L, lv, 0));
-        if ((why = qual_why(x, t->ty, false)))
-            return unsup(x, "%s", why);
-        if (p.k != V_PTR)
-            return unsup(x, "a store through a non-pointer");
-        if (x->al.data[p.al].rec)
-            return unsup(x, "a store through a view of a struct allocation");
-    } else
-        p = field_base(x, s, lv, &d, &off);
+    p = store_ptr(x, s, lv, &d, &off);
     if (cell) {
         if (t->op == TO_FIELD && x->al.data[p.al].rec != (type_is_record(&x->c->tt, nd(x->L, d)->ty) ? type_record(&x->c->tt, nd(x->L, d)->ty)->ty : 0))
             return unsup(x, "a pointer field through a pointer of another struct type");

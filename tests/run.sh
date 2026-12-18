@@ -1312,13 +1312,13 @@ j_creators() {
             /kind *= *(\([a-z0-9_ ]+\))? *SK_CELL/ && f !~ /scan_cells\(/ { print FILENAME ":" FNR ": a cell made in " f; bad = 1 }
             END { exit bad }' "$ROOT"/src/c/prove_*.c "$ROOT"/src/c/prove_int.h; then ok; else bad "creator check: see above"; fi
 }
-# array-term check: a field array is read and written only through mem_sel and mem_put, which take an address (aaddr), so no access can
+# array-term check: a field array is read and written only through mem_sel and mem_put (and mem_unput, mem_put's inverse), which take an address (aaddr), so no access can
 # index a class array by a bare element index (docs/PROVE_OBLIGATIONS_DESIGN.md section 14, A2); the term layer itself is exempt
 j_arrayterms() {
     if for f in "$ROOT"/src/c/prove_*.[ch]; do case ${f##*/} in prove_smt.[ch] | prove_smt_test.c | prove_walk.c) ;; *) echo "$f" ;; esac; done |
         xargs awk 'FNR == 1 { f = "" }
             /^[A-Za-z_].*\(/ && !/;$/ { f = $0 }
-            /PS_ARR2|PS_SEL|ps_store\(/ && f !~ /[ *](mem_sel|mem_put|farr_sort)\(Ctx/ { print FILENAME ":" FNR ": an array term built in " f; bad = 1 }
+            /PS_ARR2|PS_SEL|ps_store\(/ && f !~ /[ *](mem_sel|mem_put|mem_unput|farr_sort)\(Ctx/ { print FILENAME ":" FNR ": an array term built in " f; bad = 1 }
             END { exit bad }'; then ok; else bad "array-term check: see above"; fi
 }
 # 24. presence conditions (S1c fold): the hidden CEREAL_PCDUMP hook against
