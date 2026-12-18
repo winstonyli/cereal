@@ -575,7 +575,10 @@ static void arrive(Ctx *x, St *s, uint32_t t, uint32_t from)
                 add_goal(x, s, nd(x->L, x->inv.data[i].node)->loc,
                          back ? "invariant preserved" : "invariant holds on entry",
                          spec_term(x, s, x->inv.data[i].node, NULL));
-        if (!back) {                /* E1 */
+        if (!back) {                /* E1; the region's invariants hold on this path, so they travel with it to the heads it reaches */
+            const Region *g = &x->regs.data[x->cur];
+            for (i = 0; i < g->nbase; i++)
+                push_hy(s, g->base[i]);
             s->next = x->arr[t];
             x->arr[t] = s;
         }
@@ -731,10 +734,15 @@ static void analyse(Ctx *x, FILE *out)
         }
         for (k = 0; k < x->reqt.len; k++)
             vec_push(&x->base, x->reqt.data[k]);
-        if (r > 0)
+        if (r > 0) {
+            Region *g = &x->regs.data[r];
+            g->base = xa(x, x->inv.len * sizeof(PsT) + 1);
             for (k = 0; k < x->inv.len; k++)
-                if (x->inv.data[k].cut == x->regs.data[r].blk)
-                    vec_push(&x->base, spec_term(x, s, x->inv.data[k].node, NULL));
+                if (x->inv.data[k].cut == g->blk)
+                    g->base[g->nbase++] = spec_term(x, s, x->inv.data[k].node, NULL);
+            for (k = 0; k < g->nbase; k++)
+                vec_push(&x->base, g->base[k]);
+        }
         if (r > 0)
             head_save(x, s, x->regs.data[r].blk, ls);
         if (r == 0)

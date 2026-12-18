@@ -3,7 +3,7 @@
  * can touch) reaches its body.  One function per case; the name carries the correct verdict (_ok: every goal is proved, or the case is a
  * known gap; _bad: some goal stays not proved).  No _bad function is fully proved.  The expected output has no refusal of the back-edge
  * check ("a loop changes a cell the loop scan missed"); the loop refusal is the goto into a loop body ("more than one entry"); ad_bad and adc_bad refuse for reasons outside loops.
- * Known gaps among the _ok functions (not proved, never wrongly proved): nest_ok, brk_ok, cmp3_ok, e1_ok, se03_ok. */
+ * Known gaps among the _ok functions (not proved, never wrongly proved): brk_ok, cmp3_ok, e1_ok, se03_ok. */
 void ext(int *q);
 int ext2(void);
 int exti(int x);

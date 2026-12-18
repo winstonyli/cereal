@@ -1,0 +1,234 @@
+p01_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:14:1  proved                 invariant holds on entry
+  loop_carry.c:14:1  proved                 invariant preserved
+  loop_carry.c:17:37  not proved (sat)       divisor
+      with n = 16, k = -1
+p01_bad: 2 proved, 1 not proved, 0 unsupported
+p02_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:28:1  proved                 invariant holds on entry
+  loop_carry.c:28:1  proved                 invariant preserved
+  loop_carry.c:34:37  not proved (sat)       divisor
+      with n = 0, c = 0
+p02_bad: 2 proved, 1 not proved, 0 unsupported
+p03_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:44:1  proved                 invariant holds on entry
+  loop_carry.c:44:1  proved                 invariant preserved
+  loop_carry.c:48:37  not proved (sat)       divisor
+      with n = 5
+p03_bad: 2 proved, 1 not proved, 0 unsupported
+p04_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:59:1  proved                 invariant holds on entry
+  loop_carry.c:64:1  proved                 invariant holds on entry
+  loop_carry.c:59:1  proved                 invariant preserved
+  loop_carry.c:64:1  proved                 invariant preserved
+  loop_carry.c:68:37  not proved (sat)       divisor
+      with n = 0, k = 0, c = 0
+p04_bad: 4 proved, 1 not proved, 0 unsupported
+p04_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:79:1  proved                 invariant holds on entry
+  loop_carry.c:85:1  proved                 invariant holds on entry
+  loop_carry.c:79:1  proved                 invariant preserved
+  loop_carry.c:85:1  proved                 invariant preserved
+  loop_carry.c:89:37  proved                 divisor
+p04_ok: 5 proved, 0 not proved, 0 unsupported
+p05_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:98:1  proved                 invariant holds on entry
+  loop_carry.c:98:1  proved                 invariant preserved
+  loop_carry.c:102:37  not proved (sat)       divisor
+      with n = 1, k = 512
+p05_bad: 2 proved, 1 not proved, 0 unsupported
+p06_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:111:1  proved                 invariant holds on entry
+  loop_carry.c:111:1  proved                 invariant preserved
+  loop_carry.c:115:37  not proved (sat)       divisor
+      with n = 1, k = 512
+p06_bad: 2 proved, 1 not proved, 0 unsupported
+p06_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:124:1  proved                 invariant holds on entry
+  loop_carry.c:124:1  proved                 invariant preserved
+  loop_carry.c:128:37  proved                 divisor
+p06_ok: 3 proved, 0 not proved, 0 unsupported
+p07_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:137:1  proved                 invariant holds on entry
+  loop_carry.c:139:17  not proved (sat)       divisor
+      with n = 16
+  loop_carry.c:137:1  proved                 invariant preserved
+p07_bad: 2 proved, 1 not proved, 0 unsupported
+p08_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:149:1  proved                 invariant holds on entry
+  loop_carry.c:150:43  not proved (sat)       divisor
+      with n = 16
+  loop_carry.c:149:1  proved                 invariant preserved
+p08_bad: 2 proved, 1 not proved, 0 unsupported
+p09_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:161:1  proved                 invariant holds on entry
+  loop_carry.c:161:1  proved                 invariant preserved
+  loop_carry.c:165:37  not proved (sat)       divisor
+      with n = 16, k = -1
+p09_bad: 2 proved, 1 not proved, 0 unsupported
+p12_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:175:1  not proved (sat)       invariant holds on entry
+      with n = 16, k = 0
+  loop_carry.c:175:1  proved                 invariant preserved
+  loop_carry.c:178:37  proved                 divisor
+p12_bad: 2 proved, 1 not proved, 0 unsupported
+p13_bad: unsupported: the operator /
+p14_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:199:1  proved                 invariant holds on entry
+  loop_carry.c:201:41  not proved (sat)       divisor
+      with n = 16
+  loop_carry.c:199:1  proved                 invariant preserved
+p14_bad: 2 proved, 1 not proved, 0 unsupported
+p15_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:212:1  proved                 invariant holds on entry
+  loop_carry.c:214:41  not proved (sat)       divisor
+      with n = 5
+  loop_carry.c:212:1  proved                 invariant preserved
+p15_bad: 2 proved, 1 not proved, 0 unsupported
+p15_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:225:1  proved                 invariant holds on entry
+  loop_carry.c:227:41  proved                 divisor
+  loop_carry.c:225:1  proved                 invariant preserved
+p15_ok: 3 proved, 0 not proved, 0 unsupported
+p16_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:238:1  proved                 invariant holds on entry
+  loop_carry.c:238:1  proved                 invariant preserved
+  loop_carry.c:241:37  not proved (sat)       divisor
+      with n = 16
+p16_bad: 2 proved, 1 not proved, 0 unsupported
+p17_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:250:1  proved                 invariant holds on entry
+  loop_carry.c:250:1  proved                 invariant preserved
+  loop_carry.c:254:37  not proved (sat)       divisor
+      with n = 16, k = 0
+p17_bad: 2 proved, 1 not proved, 0 unsupported
+p18_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:263:1  proved                 invariant holds on entry
+  loop_carry.c:263:1  proved                 invariant preserved
+  loop_carry.c:266:18  not proved (sat)       divisor
+      with n = 1, k = -1
+p18_bad: 2 proved, 1 not proved, 0 unsupported
+p19_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:275:1  proved                 invariant holds on entry
+  loop_carry.c:275:1  proved                 invariant preserved
+  loop_carry.c:279:17  not proved (sat)       divisor
+      with n = 1, k = 512
+p19_bad: 2 proved, 1 not proved, 0 unsupported
+p20_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:290:1  proved                 invariant holds on entry
+  loop_carry.c:292:41  not proved (sat)       divisor
+      with n = 16, c = -1
+  loop_carry.c:290:1  proved                 invariant preserved
+p20_bad: 2 proved, 1 not proved, 0 unsupported
+p21_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:304:1  proved                 invariant holds on entry
+  loop_carry.c:305:21  proved                 bounds read src
+  loop_carry.c:305:12  proved                 bounds write dst
+  loop_carry.c:304:1  not proved (unknown)   invariant preserved
+  loop_carry.c:307:32  proved                 bounds write dst
+  loop_carry.c:301:1  not proved (sat)       ensures
+p21_bad: 4 proved, 2 not proved, 0 unsupported
+p21_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:318:1  proved                 invariant holds on entry
+  loop_carry.c:319:21  proved                 bounds read src
+  loop_carry.c:319:12  proved                 bounds write dst
+  loop_carry.c:318:1  not proved (unknown)   invariant preserved
+  loop_carry.c:314:1  proved                 ensures
+p21_ok: 4 proved, 1 not proved, 0 unsupported
+p22_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:330:1  proved                 invariant holds on entry
+  loop_carry.c:332:17  not proved (sat)       divisor
+      with n = 16
+  loop_carry.c:330:1  proved                 invariant preserved
+p22_bad: 2 proved, 1 not proved, 0 unsupported
+p23_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:343:1  proved                 invariant holds on entry
+  loop_carry.c:343:1  not proved (sat)       invariant preserved
+      with n = 1
+  loop_carry.c:347:37  not proved (sat)       divisor
+      with n = 1
+p23_bad: 1 proved, 2 not proved, 0 unsupported
+p23_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:356:1  proved                 invariant holds on entry
+  loop_carry.c:356:1  not proved (sat)       invariant preserved
+      with n = 16
+p23_ok: 1 proved, 1 not proved, 0 unsupported
+p24_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  loop_carry.c:368:1  proved                 invariant holds on entry
+  loop_carry.c:368:1  proved                 invariant preserved
+  loop_carry.c:372:37  not proved (sat)       divisor
+      with n = 1
+p24_bad: 2 proved, 1 not proved, 0 unsupported
+q10_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:387:1  proved                 invariant holds on entry
+  loop_carry.c:388:17  proved                 bounds read b
+  loop_carry.c:388:10  proved                 bounds write a
+  loop_carry.c:387:1  proved                 invariant preserved
+  loop_carry.c:383:1  proved                 ensures
+q10_ok: 5 proved, 0 not proved, 0 unsupported
+q10_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:401:1  proved                 invariant holds on entry
+  loop_carry.c:402:17  proved                 bounds read b
+  loop_carry.c:402:10  proved                 bounds write a
+  loop_carry.c:401:1  proved                 invariant preserved
+  loop_carry.c:404:30  proved                 bounds write a
+  loop_carry.c:397:1  not proved (sat)       ensures
+q10_bad: 5 proved, 1 not proved, 0 unsupported
+q11_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  loop_carry.c:415:1  proved                 invariant holds on entry
+  loop_carry.c:416:17  proved                 bounds read b
+  loop_carry.c:416:10  proved                 bounds write a
+  loop_carry.c:415:1  proved                 invariant preserved
+  loop_carry.c:411:1  not proved (sat)       ensures
+q11_bad: 4 proved, 1 not proved, 0 unsupported
+q12_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  loop_carry.c:429:1  proved                 invariant holds on entry
+  loop_carry.c:430:17  proved                 bounds read b
+  loop_carry.c:430:10  proved                 bounds write a
+  loop_carry.c:429:1  proved                 invariant preserved
+  loop_carry.c:432:6  proved                 bounds write a
+  loop_carry.c:425:1  not proved (sat)       ensures
+q12_bad: 5 proved, 1 not proved, 0 unsupported
+q13_ok: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_carry.c:443:1  proved                 invariant holds on entry
+  loop_carry.c:445:18  not proved (sat)       bounds read s->p
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 1
+  loop_carry.c:443:1  not proved (sat)       invariant preserved
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 1
+  loop_carry.c:447:38  proved                 bounds read s->p
+q13_ok: 2 proved, 2 not proved, 0 unsupported
+q14_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_carry.c:457:1  proved                 invariant holds on entry
+  loop_carry.c:459:18  not proved (sat)       bounds read s->p
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 1
+  loop_carry.c:457:1  not proved (sat)       invariant preserved
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 1
+  loop_carry.c:462:38  not proved (sat)       bounds read s->p
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 0
+q14_bad: 1 proved, 3 not proved, 0 unsupported
+q15_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_carry.c:472:1  proved                 invariant holds on entry
+  loop_carry.c:474:18  not proved (sat)       bounds read s->p
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 1
+  loop_carry.c:472:1  not proved (sat)       invariant preserved
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 1
+  loop_carry.c:476:50  not proved (sat)       bounds read s->p
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 0
+q15_bad: 1 proved, 3 not proved, 0 unsupported
+q16_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_carry.c:487:1  proved                 invariant holds on entry
+  loop_carry.c:489:22  not proved (sat)       bounds read s->p
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 1, c = -1
+  loop_carry.c:487:1  not proved (sat)       invariant preserved
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 1, c = -1
+  loop_carry.c:494:38  not proved (sat)       bounds read s->p
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 0, c = -1
+q16_bad: 1 proved, 3 not proved, 0 unsupported
+q17_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  loop_carry.c:504:1  proved                 invariant holds on entry
+  loop_carry.c:504:1  not proved (sat)       invariant preserved
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 49
+  loop_carry.c:508:38  not proved (sat)       bounds read s->p
+      with $len(s) = 18446744073709551615, $len(s->p) = 112, $len(q) = 112, n = 1
+q17_bad: 1 proved, 2 not proved, 0 unsupported
+exit 1

@@ -54,11 +54,9 @@ fa_call_other_ok: assuming pointer parameters are distinct allocations; proved p
 fa_call_other_ok: 3 proved, 0 not proved, 0 unsupported
 nest_ok: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   loop_entry.c:153:1  proved                 invariant holds on entry
-  loop_entry.c:155:41  not proved (sat)       divisor
-      with n = 0
-  loop_entry.c:153:1  not proved (sat)       invariant preserved
-      with n = 0
-nest_ok: 1 proved, 2 not proved, 0 unsupported
+  loop_entry.c:155:41  proved                 divisor
+  loop_entry.c:153:1  proved                 invariant preserved
+nest_ok: 3 proved, 0 not proved, 0 unsupported
 nest_bad: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
   loop_entry.c:166:41  not proved (sat)       divisor
       with n = 0, k = -1

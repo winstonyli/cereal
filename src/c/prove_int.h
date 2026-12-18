@@ -70,7 +70,7 @@ typedef struct Acc { int cell; Addr ad; St *st; uint32_t nhy, rgn, blk, orig; bo
 #define ACCN(x) ((uint32_t)(x)->acc.len)
 
 typedef struct Goal { SrcLoc loc; const char *label; uint32_t region; PsT conj; } Goal;
-typedef struct Region { uint32_t blk; PsT *base; size_t nbase; } Region;
+typedef struct Region { uint32_t blk; PsT *base; size_t nbase; } Region;     /* base: the head's invariants on its start state, set once it starts */
 typedef struct SpecAt { uint32_t cut, node; } SpecAt;
 
 typedef struct Ctx {
