@@ -1,7 +1,12 @@
 /* The reviewers' corpus for docs/PROVE_LOOP_ENTRY_PLAN.md, a1-a7: goto loops, nested and sibling loops, calls and field arrays, pointer
  * cells and length slots, store forms in loops, switch and statement expressions.  _ok: every goal is proved, or a known gap; _bad: some
  * goal stays not proved.  No _bad function is fully proved, and the output has no refusal of the back-edge check ("a loop changes a cell
- * the loop scan missed"). */
+ * the loop scan missed").  Known gaps among the _ok functions (not proved, never wrongly proved), by cause:
+ *   a region's hypotheses (its invariants) do not travel with its states to an inner or a later loop head: ne5_ok, sb4_ok, sb5_ok;
+ *   a store frees a whole memory, not one element: pe4_ok, st15_ok, w4_ok (another element of the same array), al1_ok (another field
+ *   of an object reached through a pointer cell, whose fields share one memory; a parameter's own fields do not);
+ *   a loop counter with no invariant has no range: al3_ok (bounds write p[i]);
+ *   a switch refuses: sw2_ok. */
 /* rev_s/a1.c: goto loops, multiple arrivals, conflicting facts. _ok = all goals provable; _bad = some goal must stay not proved. */
 void ext(int *q);
 
