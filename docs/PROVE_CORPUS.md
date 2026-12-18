@@ -305,3 +305,18 @@ goals). No back-edge refusal ("a loop changes a cell the loop scan missed") and 
 gains are facts from before a loop now reaching its body: an early-return guard, a field array no call in the loop touches, a fresh
 store before the loop keeping its length (e.g. `lsp_document_symbols` bounds read `r->snap`). Run `2026-12-17-loop-entry-verify`,
 which also ran `tests/fuzz_loop.py` seeds 1-40 and `tests/fuzz_alias.py` seeds 1-8: no false proof.
+
+## After variadic and unprototyped calls are ordinary calls (d1, built 2026-12-18; corpus `~/g2r4/x/d1/out_a`, `out_b`, `out_c` against `~/g2r4/out/le_t1`)
+
+| Build | functions, translated, reaching, fully proved, proved goals, goals |
+|---|---|
+| Before (le_t1) | 3777, 1372, 1164, 377, 4318, 6217 |
+| Refusal deleted in `prove_call` | 3777, 1533, 1314, 421, 5752, 8043 |
+| Also a pointer result gets its allocation (`prove_scan.c` `call_result`) | 3777, 1577, 1358, 426, 6385, 8861 |
+
+Every per-file verdict line of le_t1 is still present and unchanged (`join` shows as lost only through g4an's bare-name dedupe).
+A variadic pointer result behaves as a prototyped one: a fresh allocation of unknown length. Soundness evidence: 19 `_bad`
+functions of `tests/prove/variadic.c` fail under gcc with a conforming `va_arg` callee; about 275 attack probes, a metamorphic
+sweep of 115 prototype rewrites and two gcc-oracle generators (gen2, gen3: 3213 fully proved functions, none crashing) found no
+false proof (`~/g2r4/x/d1/atk`); `tests/fuzz_loop.py` seeds 1-30 and `tests/fuzz_alias.py` seeds 1-24: no false proof (neither
+generates a variadic call). Leftovers: PARKED "Variadic calls: what is left after d1".

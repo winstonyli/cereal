@@ -294,14 +294,14 @@ int indirect_local_refused(struct R (*fp)(int), int x)
     struct R t = fp(x);
     return t.i == t.i && 1;
 }
-int variadic_refused(struct R *d, int x)
+int variadic_record_result(struct R *d, int x)
 {
 #pragma cereal requires $len(d) >= 1
 #pragma cereal ensures return == 1
     *d = mkv(x, 1);
     return d->i == d->i && 1;
 }
-int unprototyped_refused(struct R *d, int x)
+int unprototyped_record_result(struct R *d, int x)
 {
 #pragma cereal requires $len(d) >= 1
 #pragma cereal ensures return == 1

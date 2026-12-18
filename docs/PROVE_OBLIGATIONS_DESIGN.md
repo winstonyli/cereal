@@ -245,7 +245,7 @@ change to `prove_split.c`, about 3 minutes for seeds 1 to 32, not in the suite).
   `reg_arg_store_false`; 49 shapes, 507 functions against gcc, no false proof, 2026-12-14). This leans on lowering's spill rule: a
   change there shows as a verdict in the `*_refused` cases. (Before 2026-12-14 a register load passed the destination test too:
   `d[c ? e->i : 1] = cH(e, d)` and `d[i] = mk(c ? i++ : 0)` were proved; tests `cond_dst_mem_refused` to `cond_dst_post_refused`.) A call that
-  is indirect, unprototyped or variadic is refused by the call rule as today. A record call as a statement
+  is indirect is refused by the call rule as today (an unprototyped or variadic call is an ordinary call since d1, 2026-12-18; `tests/prove/variadic.c`). A record call as a statement
   (`mk(x);`) is accepted as a discarded result; the same change (prove_call.c treats a record result as void) makes
   `return mk(0);` translate in a record-returning function (nothing unsound found; `return t;` stays refused), and a
   record call refused elsewhere reads "the value of a void or record-typed call" (one text for both: the value is the same `V_VOID`).

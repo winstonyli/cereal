@@ -1,6 +1,6 @@
-/* Unchanged refusals around literals. */
+/* Refusals around literals (a variadic call of a literal is translated: variadic.c). */
 int printf(const char *fmt, ...);
-int variadic(void)
+int variadic_call(void)
 {
     return printf("x");
 }

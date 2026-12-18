@@ -1,0 +1,138 @@
+int_arg_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  variadic.c:22:22  proved                 bounds read a
+int_arg_ok: 1 proved, 0 not proved, 0 unsupported
+unpassed_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  variadic.c:28:6  proved                 bounds write a
+  variadic.c:30:18  proved                 bounds read a
+  variadic.c:30:15  not proved (sat)       divisor
+      with $len(a) = 18446744073692774399
+unpassed_bad: 2 proved, 1 not proved, 0 unsupported
+passed_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  variadic.c:36:6  proved                 bounds write a
+  variadic.c:38:18  proved                 bounds read a
+  variadic.c:38:15  not proved (sat)       divisor
+      with $len(a) = 18446744073692774399
+passed_bad: 2 proved, 1 not proved, 0 unsupported
+ptr_param_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  variadic.c:44:6  proved                 bounds write a
+  variadic.c:46:19  proved                 bounds read a
+  variadic.c:46:16  not proved (sat)       divisor
+      with $len(a) = 2
+ptr_param_bad: 2 proved, 1 not proved, 0 unsupported
+local_arr_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  variadic.c:54:15  not proved (sat)       divisor
+local_arr_bad: 0 proved, 1 not proved, 0 unsupported
+local_arr_unpassed_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  variadic.c:62:15  not proved (sat)       divisor
+local_arr_unpassed_bad: 0 proved, 1 not proved, 0 unsupported
+field_addr_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  variadic.c:70:15  not proved (sat)       divisor
+      with $len(s) = 18446744073692774398
+field_addr_bad: 0 proved, 1 not proved, 0 unsupported
+struct_ptr_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  variadic.c:77:7  proved                 valid pointer for vp
+  variadic.c:78:15  not proved (sat)       divisor
+      with $len(s) = 18446744073692774398
+struct_ptr_bad: 1 proved, 1 not proved, 0 unsupported
+field_unpassed_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  variadic.c:86:15  not proved (sat)       divisor
+      with $len(s) = 18446744073692774398
+field_unpassed_bad: 0 proved, 1 not proved, 0 unsupported
+pct_n_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  variadic.c:94:15  not proved (sat)       divisor
+      with $len(s) = 18446744073692774398
+pct_n_bad: 0 proved, 1 not proved, 0 unsupported
+result_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  variadic.c:100:15  not proved (sat)       divisor
+result_bad: 0 proved, 1 not proved, 0 unsupported
+result_guard_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  variadic.c:108:15  proved                 divisor
+result_guard_ok: 1 proved, 0 not proved, 0 unsupported
+bool_result_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  variadic.c:114:15  proved                 divisor
+bool_result_ok: 1 proved, 0 not proved, 0 unsupported
+bool_result_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  variadic.c:119:15  not proved (sat)       divisor
+bool_result_bad: 0 proved, 1 not proved, 0 unsupported
+unproto_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  variadic.c:126:13  proved                 bounds read a
+unproto_ok: 1 proved, 0 not proved, 0 unsupported
+unproto_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  variadic.c:131:15  not proved (sat)       divisor
+unproto_bad: 0 proved, 1 not proved, 0 unsupported
+unproto0_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  variadic.c:139:15  not proved (sat)       divisor
+      with $len(s) = 18446744073692774398
+unproto0_bad: 0 proved, 1 not proved, 0 unsupported
+cv_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  variadic.c:148:20  proved                 requires of cv
+  variadic.c:148:15  proved                 divisor
+cv_ok: 2 proved, 0 not proved, 0 unsupported
+cv_req_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  variadic.c:152:14  not proved (sat)       requires of cv
+      with x = -1
+cv_req_bad: 0 proved, 1 not proved, 0 unsupported
+cv_ens_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  variadic.c:158:20  proved                 requires of cv
+  variadic.c:158:15  not proved (sat)       divisor
+      with x = 0
+cv_ens_bad: 1 proved, 1 not proved, 0 unsupported
+cv_extra_refused: unsupported: a call whose arguments do not match the contract's parameters
+ptr_result_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  variadic.c:171:13  not proved (sat)       bounds read fmt()@170:18
+      with $len(fmt()@170:18) = 0
+ptr_result_bad: 0 proved, 1 not proved, 0 unsupported
+ptr_result_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+ptr_result_ok: 0 proved, 0 not proved, 0 unsupported
+ptr_result_store_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  variadic.c:182:6  not proved (sat)       bounds write fmt()@181:18
+      with $len(fmt()@181:18) = 0
+  variadic.c:183:18  proved                 bounds read fmt()@181:18
+  variadic.c:183:15  proved                 divisor
+ptr_result_store_bad: 2 proved, 1 not proved, 0 unsupported
+unseq_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  variadic.c:189:29  proved                 bounds write a
+  variadic.c:189:39  proved                 bounds read a
+  variadic.c:189:18  not proved (sat)       unsequenced access
+      with $len(a) = 4, i = 0
+unseq_bad: 2 proved, 1 not proved, 0 unsupported
+seq_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  variadic.c:194:6  proved                 bounds write a
+  variadic.c:195:29  proved                 bounds read a
+  variadic.c:195:35  proved                 bounds read a
+seq_ok: 3 proved, 0 not proved, 0 unsupported
+loop_bad: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
+  variadic.c:204:17  not proved (sat)       divisor
+      with $len(s) = 1, n = 0
+loop_bad: 0 proved, 1 not proved, 0 unsupported
+loop_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  variadic.c:215:15  proved                 bounds read a
+loop_ok: 1 proved, 0 not proved, 0 unsupported
+die_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  variadic.c:225:15  proved                 divisor
+die_ok: 1 proved, 0 not proved, 0 unsupported
+die_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  variadic.c:231:15  not proved (sat)       divisor
+      with x = 0
+die_bad: 0 proved, 1 not proved, 0 unsupported
+h3_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  variadic.c:242:20  proved                 requires of h3
+  variadic.c:242:15  proved                 divisor
+h3_ok: 2 proved, 0 not proved, 0 unsupported
+h2_unseen_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  variadic.c:247:15  not proved (sat)       divisor
+      with x = 0
+h2_unseen_bad: 0 proved, 1 not proved, 0 unsupported
+rec_arg_refused: unsupported: a dereference or view of a struct allocation
+dbl_arg_refused: unsupported: the fconst operation
+f0: assuming pointer parameters are distinct allocations; proved provided no signed arithmetic overflows
+  variadic.c:267:1  proved                 ensures
+f0: 1 proved, 0 not proved, 0 unsupported
+f0_ok: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  variadic.c:272:15  proved                 divisor
+f0_ok: 1 proved, 0 not proved, 0 unsupported
+f0_bad: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), callee contracts are trusted (including those of unsupported or unproved functions, and a header prototype's, which is proved only where its definition is checked), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked); proved provided no signed arithmetic overflows
+  variadic.c:276:15  not proved (sat)       divisor
+f0_bad: 0 proved, 1 not proved, 0 unsupported
+f0_arg_refused: unsupported: a call whose arguments do not match the contract's parameters
+exit 1

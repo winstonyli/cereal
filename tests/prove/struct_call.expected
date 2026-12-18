@@ -159,8 +159,12 @@ expr_refused: unsupported: the rfield operation
 passed_refused: unsupported: the value of a void or record-typed call
 indirect_refused: unsupported: the pointer fp to a non-integer
 indirect_local_refused: unsupported: the pointer fp to a non-integer
-variadic_refused: unsupported: a call of a function without a prototype or with a variable argument list
-unprototyped_refused: unsupported: a call of a function without a prototype or with a variable argument list
+variadic_record_result: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:300:1  proved                 ensures
+variadic_record_result: 1 proved, 0 not proved, 0 unsupported
+unprototyped_record_result: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+  struct_call.c:307:1  proved                 ensures
+unprototyped_record_result: 1 proved, 0 not proved, 0 unsupported
 volatile_refused: unsupported: a field that is not one of the pointer's integer arrays
 pointer_leaf: assuming pointer parameters are distinct allocations, struct-pointer parameters point to at least one element, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
   struct_call.c:321:1  proved                 ensures

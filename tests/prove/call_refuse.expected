@@ -1,8 +1,10 @@
-no_proto: unsupported: a call of a function without a prototype or with a variable argument list
-variadic: unsupported: a call of a function without a prototype or with a variable argument list
+no_proto_call: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+no_proto_call: 0 proved, 0 not proved, 0 unsupported
+variadic_call: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen); proved provided no signed arithmetic overflows
+variadic_call: 0 proved, 0 not proved, 0 unsupported
 ptr_result: assuming pointer parameters are distinct allocations, calls are modelled by their contracts only (partial correctness), there is no lifetime model (free and realloc are plain calls, and a local's address kept past its block is not tracked), a callee's contract is applied only when it is in view at the call (a contract declared after the call is not seen), for the objects and arrays held by pointer fields or elements, or returned by a call: a call does not re-point a pointer field, a pointer field is changed only by a store through its own struct type at its own offset, and one memory is not accessed, by the function or a callee, as integers of two widths or through a misaligned pointer; proved provided no signed arithmetic overflows
-  call_refuse.c:9:32  not proved (sat)       bounds read ptr()@9:36
-      with $len(ptr()@9:36) = 0
+  call_refuse.c:10:32  not proved (sat)       bounds read ptr()@10:36
+      with $len(ptr()@10:36) = 0
 ptr_result: 0 proved, 1 not proved, 0 unsupported
 flt_result: unsupported: a call with a result outside the subset
 exit 1

@@ -291,7 +291,7 @@ static void call_result(Ctx *x, uint32_t i)
         cn = kid(x->L, cn, 0);
         k = nd(x->L, cn);
     }
-    if (k->op != TO_CALL || !is_ptr(x->c, k->ty) || k->pun || k->width || node_alloc(x, PAR_LOCAL, cn) >= 0)
+    if (k->op != TO_CALL || !is_ptr(x->c, k->ty) || k->pun || node_alloc(x, PAR_LOCAL, cn) >= 0)
         return;
     pt = pointee(x->c, t->ty);
     if (tkind(x->c, pt) == TY_VOID || (t->op == TO_CAST && tkind(x->c, pointee(x->c, k->ty)) != TY_VOID))
