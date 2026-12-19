@@ -22,6 +22,9 @@
 # the caller's records).  A call result may be any object, so where it lies is never an excuse: a violation in class D, M or X is a false
 # proof as for any other body.  They draw from a random stream of their own, so the bodies and claims before them are what they were
 # without them.  The summary counts them too.  Cross-store bodies (env ALIAS_NX, after those; see xsbody()) are counted the same way.
+# Variadic-call bodies (env ALIAS_NV, default NB/5, last of all, a stream of their own; see VAN): an extern variadic and an unprototyped
+# extern called with pointers into the arrays; the driver's definitions write through the arguments the seed's mode picks.  The summary
+# gives their functions, call sites, decided and proved counts.
 # Every seed picks one record type (integer and pointer members, nested records).  Each of nbodies bodies is run through a gcc harness on
 # random states to find which member comparisons hold after the body (true claims) and which do not (false twins); each body is then emitted
 # as up to 4 functions V<n>_<c> with an "ensures return == 1" claim, and the prover runs on each tree.
@@ -221,6 +224,7 @@ def callees():
             "static int *gi(int *p, int x){ switch (grn() % 6){ case 0: return p; case 1: return ip; case 2: return jp; case 3: return &d[x & 3].@I0; case 4: return &s[grn() & 3].@I1; default: return GIB; } }\n"
             "static @ST *gr(@ST *p, int x){ switch (grn() % 5){ case 0: return p; case 1: return &d[x & 3]; case 2: return &s[grn() & 3]; case 3: return &e[grn() & 3]; default: GRB = s[1]; return &GRB; } }\n"
             + ("static @IN GNB;\nstatic @IN *gn(@ST *p, int x){ switch (grn() % 4){ case 0: return &p->in; case 1: return &d[x & 3].in; case 2: return &s[grn() & 3].in; default: GNB = e[1].in; return &GNB; } }\n".replace("@IN", INNER) if INNER else "")
+            + (vacallees() if VAN else "")
             + ("static int *GPB;\nstatic int **gpp(@ST *p, int x){ GPB = GIB; switch (grn() % 4){ case 0: return &p->@P0; case 1: return &d[x & 3].@P0; case 2: return &s[grn() & 3].@P1; default: return &GPB; } }\n" if PTRS else "")
             ).replace("@ST", ST).replace("@I0", AI[0]).replace("@I1", AI[-1]).replace("@P0", (PTRS or ["?"])[0]).replace("@P1", (PTRS or ["?"])[-1])
 def mark(dst, call): return "\x01%s\x02%s\x03" % (dst, call)
@@ -302,6 +306,44 @@ def pmpick(f):
 # Half the returned-record stores go to another pointer member where the type has one: rereading the member stored is refused by
 # design (PARKED, stale cell), so only those decide a claim on the member read again (2026-12-16).
 XSN = int(os.environ.get("ALIAS_NX", str(NB // 4))) if PTRS else 0
+# Variadic-call bodies (env ALIAS_NV, default NB/5, last of all, from a stream of their own; d1, 2026-12-18): calls of an extern variadic
+# `int cva(int n, ...)` and of an unprototyped extern `int cuv();` with pointer arguments into the caller's arrays (d->x, s[j].x, ip, jp ...).
+# The prover sees only the declarations; it must treat each as an ordinary call (arguments sequenced, every memory object forgotten, a
+# fresh int result).  The driver's definitions are real: cva reads its n pointers with va_arg, cuv takes two, and each writes through
+# the arguments the seed's mode VM picks (0 all, 1 the last only, 2 the first only, 3 all, and d[0].x too, a memory passed to no one);
+# both return the first pointer's value before any write.  A body presets the first argument's target, calls (the result in a local
+# vr, in o0, or dropped), and claims compare the target and vr with the preset value and its successor, and with the other terms.
+VAN = int(os.environ.get("ALIAS_NV", str(NB // 5)))
+VM = random.Random(seed * 31 + 7).randrange(4)       # a generator of its own: the main stream is untouched
+def vacallees():
+    wr = "vm == 0 || vm == 3 || (vm == 1 && k == n - 1) || (vm == 2 && k == 0)"
+    return ("#include <stdarg.h>\n"
+            "static int cva(int n, ...){ int vm = %d; va_list ap; va_start(ap, n); int r = 0;\n"
+            "    for (int k = 0; k < n; k++){ int *p = va_arg(ap, int *); if (k == 0) r = *p; if (%s) *p = (*p + 1) & 3; }\n"
+            "    va_end(ap); if (vm == 3) d[0].x = (d[0].x + 1) & 3; return r; }\n"
+            "static int cuv(int *a, int *b){ int vm = %d, r = *a; if (vm == 0 || vm == 3 || vm == 2) *a = (*a + 1) & 3; if (vm == 0 || vm == 3 || vm == 1) *b = (*b + 1) & 3;\n"
+            "    if (vm == 3) d[0].x = (d[0].x + 1) & 3; return r; }\n") % (VM, wr, VM)
+def varg():
+    a = C(AI)
+    o = [("ip", "*ip"), ("jp", "*jp"), ("&d->%s" % a, "d->%s" % a), ("&s->%s" % a, "s->%s" % a), ("&e->%s" % a, "e->%s" % a)]
+    if FL["idx"]: o += [("&d[i].%s" % a, "d[i].%s" % a), ("&s[j].%s" % a, "s[j].%s" % a), ("&d[1].%s" % a, "d[1].%s" % a)]
+    return C(o)
+def vcall():
+    if R() < 0.35:
+        a = [varg(), varg()]; return "cuv(%s, %s)" % (a[0][0], a[1][0]), a
+    a = [varg() for _ in range(C([1, 2, 2]))]
+    return "cva(%d, %s)" % (len(a), ", ".join(x[0] for x in a)), a
+def vstmt(done=()):
+    have = any("int vr = " in q for q in done)
+    if have and R() < 0.3: return "%s = vr;" % C(["o0", "o1", "*ip", "*jp"])
+    call, args = vcall()
+    k = int(K()); lv = args[0][1]
+    pre = "%s = %d; " % (lv, k) if R() < 0.65 else ""
+    if not have and R() < 0.6:
+        if pre: FL["vi"].append((lv, k, True))       # the call returns the first target's value before any write: vr == k
+        return pre + "int vr = %s;" % call
+    if pre: FL["vi"].append((lv, k, False))
+    return pre + (call + ";" if R() < 0.6 else "o0 = %s;" % call)
 XS = [None]       # (record, member) the cross-store body read
 def xsbody():
     X = C(["d", "s", "e"]); M = C(PTRS); M2 = C([p for p in PTRS if p != M] or [M]) if R() < 0.5 else M; v = C(["jp", "ip"]); a = (C(["d", "s", "e"]), carg())
@@ -312,6 +354,7 @@ def xsbody():
     st.append(C(ways))
     if R() < 0.3: st.append("%s = %s->%s[0];" % (C(["o0", "o1"]), X, M))
     return st
+if VAN: PROTOS += "int cva(int n, ...);\nint cuv();\n"
 BODY = [""]
 def terms():
     ts = []
@@ -351,9 +394,15 @@ def terms():
     if FL["xs"]:
         X, M = XS[0]
         ts += ["(%s->%s == xb)" % (X, M), "%s->%s[0]" % (X, M), "xv", "xb[0]", "(%s->%s == jp)" % (X, M), "*jp", "(%s->%s == ip)" % (X, M)]
+    vk = set()
+    if FL["va"]:
+        ts += ["d[0].x", "d[1].x", "s[1].x", "e[0].x", "*ip", "*jp", "o0", "o1"]
+        if "int vr = " in BODY[0]: ts.append("vr"); vk.add("vr")
+        for lv, k, isvr in FL["vi"]: ts += [lv, str(k), str((k + 1) & 3)]; vk |= {lv, str(k), str((k + 1) & 3)}
     ts = [t for t in dict.fromkeys(ts) if pmok(t)]
     random.shuffle(ts)
     keep = [t for t in ts if (FL["xs"] and re.search(r"\bx[bv]\b|->", t)) or (FL["pret"] and re.match(r"\(?\*?c[gpn]\b", t)) or (FL["call"] and t in ("0", "3", "5", "d[0].x", "e[0].x", "cw.x", "cv", "d[i & 3].x", "d[ci & 3].x", "d[(i + 1) & 3].x")) or t in ("ci", "cj", "ck") or (t in ("*ip", "o2", "ip[1]", "*jp", "jp[1]") and FL["cs"]) or t[:4] in ("i + ", "j + ") or t.startswith("od_") or t.startswith("os_") or t == "d[0].y" or t == "s[1].y"]
+    keep = [t for t in ts if t in vk] + keep
     return list(dict.fromkeys(keep + ts))[:20 if keep else 14]
 
 # ------------------------------------------------------------------ the driver prelude (types, state, setup)
@@ -479,20 +528,25 @@ def preamble():
     if FL["q"]: s += "    int *q0 = &%s.%s;\n    int *q1 = &%s.%s;\n" % ("d[i]" if ix else "(*d)", FL["l0"], "s[j]" if ix else "(*s)", FL["l1"])
     return s
 bodies = []
-for n in range(NB + CALLN + PRETN + XSN):
+for n in range(NB + CALLN + PRETN + XSN + VAN):
     if n == NB + CALLN: rstate = random.getstate(); random.seed(seed * 104729 + 71)      # the result-pointer bodies draw from their own stream
     if n == NB + CALLN + PRETN:
         if not PRETN: rstate = random.getstate()
         random.seed(seed * 104729 + 173)                                                    # and the cross-store bodies from another
+    if n == NB + CALLN + PRETN + XSN: random.seed(seed * 104729 + 277)                      # and the variadic-call bodies from a last one
     FL = {"ptr": bool(PTRS) and R() < PTRUSE, "q": R() < 0.4, "idx": (not PTRS) or R() < IDXP, "l0": C(AI), "l1": C(AI), "cs": R() < CSP, "cl": bool(PTRS) and R() < CLP}
     if FL["cl"]: FL["cs"] = False; FL["ptr"] = False
     FL["call"] = NB <= n < NB + CALLN                              # a body built around a call result (the NB before it are as they were without calls)
     FL["pret"] = NB + CALLN <= n < NB + CALLN + PRETN              # a body built around a returned pointer
-    FL["xs"] = n >= NB + CALLN + PRETN                             # a cross-store body
+    FL["xs"] = NB + CALLN + PRETN <= n < NB + CALLN + PRETN + XSN  # a cross-store body
+    FL["va"] = n >= NB + CALLN + PRETN + XSN                       # a body built around a variadic or unprototyped call
+    FL["vi"] = []                                                  # (target, preset value, call result is the preset value) of a variadic body
     if FL["xs"]: FL.update(ptr=False, q=False, idx=False, cs=False, cl=False, cf=True)
+    if FL["va"]: FL.update(ptr=False, cs=False, cl=False)
     if FL["call"]: FL["cl"] = FL["cs"] = False; FL["idx"] = True
     if FL["pret"]: FL["cl"] = FL["cs"] = False                     # indexed or not as the type's other bodies are: an indexed element of a pointer-member type is refused today
     FL["cf"] = FL["cs"] or FL["cl"] or (not FL["call"] and not FL["pret"] and R() < CFP) or (FL["pret"] and R() < 0.6)      # copy-free: no record assignment (trees without the split refuse every function with one)
+    if FL["va"] and PTRS: FL["cf"] = True
     FL["pm"] = None
     if FL["pret"] and PTRS:
         r = R(); k = C(PTRS)
@@ -509,6 +563,11 @@ for n in range(NB + CALLN + PRETN + XSN):
         for _ in range(random.randint(0, 1)): sts.append(pmpick(lambda: gstmt(sts)))
         sts.append(pmpick(lambda: pstmt(sts)))
         for _ in range(random.randint(2, 4)): sts.append(pmpick(lambda: pstmt(sts) if R() < 0.7 else gstmt(sts)))
+    elif FL["va"]:
+        for _ in range(random.randint(0, 1)): sts.append(gstmt(sts))
+        sts.append(vstmt(sts))
+        for _ in range(random.randint(0, 2)): sts.append(vstmt(sts) if R() < 0.6 else gstmt(sts))
+        if R() < 0.5: sts.append(gstmt(sts))
     elif FL["cl"]:
         sts.append("%s = *(int **)%s;" % (C(["d->", "s->", "e->"]) + C(PTRS), C(["ip", "jp"])))
         for _ in range(random.randint(0, 2)): sts.append(gstmt(sts))
@@ -526,7 +585,7 @@ for n in range(NB + CALLN + PRETN + XSN):
     bodies.append((n, dict(FL), body, terms()))
     # (terms() uses FL, so it must run inside this iteration: done above)
 
-if PRETN or XSN: random.setstate(rstate)
+if PRETN or XSN or VAN: random.setstate(rstate)
 # stage 1: which pairs of terms are equal after the body, in class D (random fills; i, j, 0..3)
 h = prelude()
 for n, fl, body, ts in bodies:
@@ -558,6 +617,7 @@ dvar = []         # the same functions with the order of a call-result store cha
 callf = set()     # names of the functions of the bodies built around a call result
 pretf = set()     # and of those built around a returned pointer
 xsf = set()       # and of the cross-store bodies
+vaf = set()       # and of the variadic-call bodies
 def pins(fl):
     p = C(PTRS)
     return C(["d->%s != s->%s" % (p, p), "d->%s != ip" % p, "s->%s != e->%s" % (p, p), "d->%s != e->%s" % (p, p), "d->%s != jp" % p])
@@ -594,6 +654,10 @@ for n, fl, body, ts in bodies:
     if fl["call"]:       # what a contract says of the destination or the declared local (cz zeroes p->x), and the index an incrementing argument leaves
         for A_, B_ in [(a, "0") for a in ("d[0].x", "d[1].x", "e[0].x", "cw.x", "t.x")] + [("d[0].x", "3")] + [("d[ci & 3].x", "d[(i + 1) & 3].x"), ("cv", "d[i & 3].x")]:
             if A_ in ts and B_ in ts: picks.append(("C", (ts.index(A_), ts.index(B_))))
+    if fl["va"]:         # the target of a call keeps its preset value (false when the callee writes it), and the result is the preset value or not
+        for lv, k, isvr in fl["vi"]:
+            for A_, B_ in [(lv, str(k))] + ([("vr", str(k)), ("vr", str((k + 1) & 3))] if isvr else []):
+                if A_ in ts and B_ in ts: picks.append(("C", (ts.index(A_), ts.index(B_))))
     if "(int **)i" in body and fl["cs"]:
         for A_, B_ in (("*ip", "o2"), ("ip[1]", "o2"), ("*jp", "o2")):
             if A_ in ts and B_ in ts: picks.append(("F", (ts.index(A_), ts.index(B_))))
@@ -612,6 +676,7 @@ for n, fl, body, ts in bodies:
         if fl["call"]: callf.add(nm)
         if fl["pret"]: pretf.add(nm)
         if fl["xs"]: xsf.add(nm)
+        if fl["va"]: vaf.add(nm)
 src = HDR + PROTOS + "".join(f[1] for f in funcs)
 cf = W + "/f.c"; open(cf, "w").write(src)
 d = prelude() + "".join(f[1] for f in funcs + dvar)
@@ -675,7 +740,7 @@ for t in [BIN]:
     out = subprocess.run([t, "check", "--target=x86_64-linux-gnu", "--prove", cf], capture_output=True, text=True, stdin=subprocess.DEVNULL, env=env).stdout
     open(W + "/out_bin.txt", "w").write(out)
     res, banner = parse(out)
-    cnt = {"R": 0, "N": 0, "P": 0}; fp = []; exc = {"P": 0, "m": 0}; trueP = 0; ptrbanner = 0; ncall = 0; npret = 0; dpret = 0; nxs = 0; dxs = 0
+    cnt = {"R": 0, "N": 0, "P": 0}; fp = []; exc = {"P": 0, "m": 0}; trueP = 0; ptrbanner = 0; ncall = 0; npret = 0; dpret = 0; nxs = 0; dxs = 0; nva = 0; dva = 0
     for nme in NAMES:
         v = res.get(nme, "R"); cnt[v] += 1
         ncall += v == "P" and nme in callf
@@ -683,6 +748,8 @@ for t in [BIN]:
         dpret += v != "R" and nme in pretf
         nxs += v == "P" and nme in xsf
         dxs += v != "R" and nme in xsf
+        nva += v == "P" and nme in vaf
+        dva += v != "R" and nme in vaf
         if v != "P" or nme in san: continue
         tv = truth.get(nme, 0)
         has6 = "objects and arrays held by pointer fields" in banner.get(nme, "")
@@ -694,6 +761,7 @@ for t in [BIN]:
             if tv & 2: exc["P"] += 1
             if tv & 16: exc["m"] += 1
     nfalse += len(fp)
-    print("seed %d bin funcs %d refused %d notproved %d proved %d (true %d, pointer-banner %d, excused P %d Mmixed %d, call-result bodies: %d funcs, %d proved, result-pointer bodies: %d funcs, %d decided, %d proved, cross-store bodies: %d funcs, %d decided, %d proved) FALSE PROOFS: %s" % (
-        seed, len(NAMES), cnt["R"], cnt["N"], cnt["P"], trueP, ptrbanner, exc["P"], exc["m"], len(callf), ncall, len(pretf), dpret, npret, len(xsf), dxs, nxs, fp), flush=True)
+    print("seed %d bin funcs %d refused %d notproved %d proved %d (true %d, pointer-banner %d, excused P %d Mmixed %d, call-result bodies: %d funcs, %d proved, result-pointer bodies: %d funcs, %d decided, %d proved, cross-store bodies: %d funcs, %d decided, %d proved, variadic-call bodies (mode %d): %d funcs, %d calls, %d decided, %d proved) FALSE PROOFS: %s" % (
+        seed, len(NAMES), cnt["R"], cnt["N"], cnt["P"], trueP, ptrbanner, exc["P"], exc["m"], len(callf), ncall, len(pretf), dpret, npret, len(xsf), dxs, nxs,
+        VM, len(vaf), sum(len(re.findall(r"\bc(?:va|uv)\(", f[1])) for f in funcs if f[0] in vaf), dva, nva, fp), flush=True)
 sys.exit(1 if nfalse else 0)
