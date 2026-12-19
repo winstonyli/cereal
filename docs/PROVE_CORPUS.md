@@ -318,5 +318,5 @@ Every per-file verdict line of le_t1 is still present and unchanged (`join` show
 A variadic pointer result behaves as a prototyped one: a fresh allocation of unknown length. Soundness evidence: 19 `_bad`
 functions of `tests/prove/variadic.c` fail under gcc with a conforming `va_arg` callee; about 275 attack probes, a metamorphic
 sweep of 115 prototype rewrites and two gcc-oracle generators (gen2, gen3: 3213 fully proved functions, none crashing) found no
-false proof (`~/g2r4/x/d1/atk`); `tests/fuzz_loop.py` seeds 1-30 and `tests/fuzz_alias.py` seeds 1-24: no false proof (neither
+false proof (`docs/probes/variadic_d1`); `tests/fuzz_loop.py` seeds 1-30 and `tests/fuzz_alias.py` seeds 1-24: no false proof (neither
 generates a variadic call). Leftovers: PARKED "Variadic calls: what is left after d1".
