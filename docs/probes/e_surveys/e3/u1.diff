@@ -1,0 +1,48 @@
+diff -ru /home/winstonyli/cereal-s1/src/c/prove_call.c src/c/prove_call.c
+--- /home/winstonyli/cereal-s1/src/c/prove_call.c	2026-12-18 03:20:24.808270988 -0800
++++ src/c/prove_call.c	2026-12-18 15:37:41.962948967 -0800
+@@ -178,6 +178,12 @@
+     if (usable && !noret)       /* a noreturn callee's ensures never holds after it: nothing follows, and a sibling may run before it */
+         for (i = 0; i < k->ens.len; i++)
+             ens_goals(x, s, t->loc, name, k, k->ens.data[i], a);
++    for (j = 0; j < na; j++)                    /* PROTOTYPE U1: a slot whose address is passed is forgotten */
++        if (a[j].k == V_PTR && x->al.data[a[j].al].sym == SYM_NONE && x->al.data[a[j].al].parent == PAR_OBJ && !strcmp(x->al.data[a[j].al].name, "an address-taken local")) {
++            int si = slot_of(x, nd(x->L, x->al.data[a[j].al].poff)->sym, false);
++            if (si >= 0)
++                s->loc[si] = ps_fresh(&x->ps, PS_BV, x->sl.data[si].w);
++        }
+     for (i = 0; i < x->fa.len; i++)             /* the callee may store to anything it can reach: every field array is fresh */
+         s->mem[i] = ps_fresh(&x->ps, farr_sort(x, i), x->fa.data[i].w);
+     if (vd) {
+diff -ru /home/winstonyli/cereal-s1/src/c/prove_scan.c src/c/prove_scan.c
+--- /home/winstonyli/cereal-s1/src/c/prove_scan.c	2026-12-18 03:20:24.808270988 -0800
++++ src/c/prove_scan.c	2026-12-18 15:37:41.962948967 -0800
+@@ -427,6 +427,16 @@
+         bool sg;
+         uint64_t ne;
+         TypeId et;
++        if (t->op == TO_ADDR && !x->pool && nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_SYM) {      /* PROTOTYPE U1 (unsound): the address of an integer local or parameter names a one-cell allocation of its own (a dummy: the slot is not its contents) */
++            uint32_t sn = kid(x->L, (uint32_t)i, 0);
++            const TNode *o = nd(x->L, sn);
++            uint32_t sy = bound_sym(x, o->sym);
++            unsigned w2;
++            bool sg2;
++            if (sy != SYM_NONE && (sy & SYM_LOCAL) && csym(c, sy)->kind == CS_OBJ && csym(c, sy)->sc != SC_STATIC && csym(c, sy)->sc != SC_EXTERN && int_ty(x, o->ty, &w2, &sg2) && node_alloc(x, PAR_OBJ, sn) < 0)
++                make_alloc(x, SYM_NONE, o->ty, PAR_OBJ, sn, 1, "an address-taken local");
++            continue;
++        }
+         if (t->op == TO_ADDR && !x->pool && nd(x->L, kid(x->L, (uint32_t)i, 0))->op == TO_FIELD) {
+             make_addr(x, (uint32_t)i);
+             continue;
+diff -ru /home/winstonyli/cereal-s1/src/c/prove_state.c src/c/prove_state.c
+--- /home/winstonyli/cereal-s1/src/c/prove_state.c	2026-12-17 21:48:56.096654900 -0800
++++ src/c/prove_state.c	2026-12-18 15:37:41.962948967 -0800
+@@ -366,6 +366,8 @@
+     }
+     if (t->op == TO_STR)
+         return node_alloc(x, PAR_OBJ, o);
++    if (t->op == TO_SYM && n != o && alloc_of_sym(x, t->sym) < 0 && (a = node_alloc(x, PAR_OBJ, o)) >= 0)      /* PROTOTYPE U1 */
++        return a;
+     if (t->op != TO_SYM)
+         return -1;
+     a = alloc_of_sym(x, t->sym);

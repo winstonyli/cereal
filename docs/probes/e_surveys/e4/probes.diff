@@ -1,0 +1,129 @@
+diff -ru /home/winstonyli/cereal-s1/src/c/prove_run.c src/c/prove_run.c
+--- /home/winstonyli/cereal-s1/src/c/prove_run.c	2026-12-18 00:01:49.887542500 -0800
++++ src/c/prove_run.c	2026-12-18 15:28:38.013454822 -0800
+@@ -5,6 +5,7 @@
+  * (design decision e3); the code after it is a region analysed from the merge of the states that reach it, with the cells its
+  * loop stores freed, under the requires and the invariants of that cut point (docs/PROVE_LOOP_ENTRY_PLAN.md).  Reaching a cut
+  * point ends a path and yields that point's invariant goals. */
++#include <stdlib.h>
+ #include "c/prove_int.h"
+ #include "c/prove_memo.h"
+ 
+@@ -287,7 +288,11 @@
+             Val v;
+             v = ev(x, s, kid(L, n, 0));
+             if (pi >= 0) {                  /* a pointer entry: the initialiser is a pointer into its allocation, at any offset */
+-                if (v.k != V_PTR || v.al != x->sl.data[pi].al)
++                if (v.k != V_PTR && getenv("E4N")) {
++                    s->loc[pi] = zero64(x);
++                    break;
++                }
++                if (v.k != V_PTR || (v.al != x->sl.data[pi].al && !getenv("E4J")))
+                     unsup(x, "a pointer local whose initializer is not its allocation");
+                 s->loc[pi] = v.t;
+                 break;
+diff -ru /home/winstonyli/cereal-s1/src/c/prove_scan.c src/c/prove_scan.c
+--- /home/winstonyli/cereal-s1/src/c/prove_scan.c	2026-12-18 03:20:24.808270988 -0800
++++ src/c/prove_scan.c	2026-12-18 15:28:38.013454822 -0800
+@@ -1,5 +1,6 @@
+ /* prove_scan.c - what --prove finds before it runs: the allocations, integer arrays and offset slots a function's nodes name
+  * (docs/PROVE_OBLIGATIONS_DESIGN.md, docs/PROVE_POINTEE_PLAN.md). */
++#include <stdlib.h>
+ #include "c/prove_int.h"
+ 
+ /* Why an access of type ty (a field when field) has no one value per state: a volatile or atomic object may change between two
+@@ -499,6 +500,20 @@
+         }
+     }
+     resolve_ptrs(x, &unbound, &pregs);
++    if (getenv("E4P"))
++        for (j = 0; j < stored.len; j++) {
++            int a = -1;
++            size_t k2;
++            for (k2 = 0; k2 < x->al.len; k2++)
++                if (x->al.data[k2].parent == PAR_PARAM && x->al.data[k2].sym == stored.data[j])
++                    a = (int)k2;
++            if (a >= 0 && pslot_of(x, stored.data[j], false) < 0) {
++                Slot sl2;
++                memset(&sl2, 0, sizeof sl2);
++                sl2.sym = stored.data[j]; sl2.w = 64; sl2.kind = SK_PTR; sl2.al = a; sl2.param = true;
++                vec_push(&x->sl, sl2);
++            }
++        }
+     for (;;) {          /* an address through a pointer entry (`&n->m`, n = &p[i].n) names its base only once resolve_ptrs has: make what that made possible */
+         bool more = false;
+         for (i = 0; !x->pool && i < e->nodes.len; i++)
+diff -ru /home/winstonyli/cereal-s1/src/c/prove_state.c src/c/prove_state.c
+--- /home/winstonyli/cereal-s1/src/c/prove_state.c	2026-12-17 21:48:56.096654900 -0800
++++ src/c/prove_state.c	2026-12-18 15:28:38.013454822 -0800
+@@ -1,5 +1,6 @@
+ /* prove_state.c - the symbolic state of --prove: values, slots, allocations, the per-path state, goals and the join
+  * (docs/PROVE_OBLIGATIONS_DESIGN.md); the scan that finds them is prove_scan.c. */
++#include <stdlib.h>
+ #include "c/prove_int.h"
+ 
+ const char *const opn[TO_COUNT] = {
+@@ -764,7 +765,7 @@
+         if (!sl->param)
+             continue;
+         snprintf(nm, sizeof nm, "p%zu_%.14s", i, sym_name(x, sl->sym));
+-        x->cell[i].entry = ps_var(&x->ps, nm, PS_BV, sl->w);
++        x->cell[i].entry = sl->kind == SK_PTR ? ps_bvc(&x->ps, 64, 0) : ps_var(&x->ps, nm, PS_BV, sl->w);
+     }
+ }
+ 
+diff -ru /home/winstonyli/cereal-s1/src/c/prove_vc.c src/c/prove_vc.c
+--- /home/winstonyli/cereal-s1/src/c/prove_vc.c	2026-12-17 21:47:46.103731900 -0800
++++ src/c/prove_vc.c	2026-12-18 15:29:11.074388662 -0800
+@@ -1,5 +1,6 @@
+ /* prove_vc.c - the evaluator of --prove: one TNode of a function's Cfg to a solver term, with the goals its operation
+  * owes (docs/PROVE_OBLIGATIONS_DESIGN.md). */
++#include <stdlib.h>
+ #include "c/prove_int.h"
+ 
+ /* ---- expressions ---- */
+@@ -494,9 +495,11 @@
+     if (x->inspec)
+         return unsup(x, "an assignment in a spec");
+     if ((t->op == TO_REG || t->op == TO_SYM) && (pi = pslot_of(x, t->op == TO_REG ? (uint32_t)t->val : t->sym, t->op == TO_REG)) >= 0) {      /* a pointer entry: the value must be a pointer into its allocation */
+-        if (v.k != V_PTR)
++        if (v.k != V_PTR && !getenv("E4N"))
+             return unsup(x, "a pointer assigned a non-pointer (NULL or an integer)");
+-        if (v.al != x->sl.data[pi].al)
++        if (v.k != V_PTR)
++            return v;
++        if (v.al != x->sl.data[pi].al && !getenv("E4J"))
+             return unsup(x, "a pointer that is assigned two allocations");
+         if (!dead)
+             s->loc[pi] = v.t;
+@@ -759,6 +762,14 @@
+     case TO_CMP: {
+         Val a, b;
+         ev2(x, s, n, &a, &b);
++        if (getenv("E4C") && a.k == V_PTR && b.k == V_PTR && (t->pun == P_LT || t->pun == P_LE || t->pun == P_GT || t->pun == P_GE)) {
++            PsT e;
++            if (a.al == b.al)
++                e = t->pun == P_LT ? op2(x, PS_BVULT, a.t, b.t) : t->pun == P_LE ? op2(x, PS_BVULE, a.t, b.t) : t->pun == P_GT ? op2(x, PS_BVULT, b.t, a.t) : op2(x, PS_BVULE, b.t, a.t);
++            else
++                e = ps_fresh(&x->ps, PS_BOOL, 0);
++            return boolv(x, t->ty, e);
++        }
+         if (a.k == V_PTR && b.k == V_PTR && (t->pun == P_EQEQ || t->pun == P_NE)) {
+             PsT e;
+             if (a.al == b.al)
+@@ -780,6 +791,15 @@
+         PsT a = cnd(x, s, ev(x, s, kid(L, n, 0))), b = cnd(x, s, ev(x, s, kid(L, n, 1)));
+         return boolv(x, t->ty, op2(x, t->op == TO_LOGAND ? PS_AND : PS_OR, a, b));
+     }
++    case TO_PTRDIFF: {
++        Val a, b;
++        if (!getenv("E4C"))
++            return unsup(x, "the %s operation", opn[t->op]);
++        ev2(x, s, n, &a, &b);
++        if (a.k != V_PTR || b.k != V_PTR)
++            return unsup(x, "the ptrdiff operation");
++        return mkv(V_BV, a.al == b.al ? op2(x, PS_BVSUB, a.t, b.t) : ps_fresh(&x->ps, PS_BV, 64), 64, true);
++    }
+     case TO_PTRADD: {
+         Val p, i;
+         ev2(x, s, n, &p, &i);

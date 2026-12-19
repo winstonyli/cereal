@@ -1,0 +1,101 @@
+diff -ru /home/winstonyli/cereal-s1/src/c/prove_run.c src/c/prove_run.c
+--- /home/winstonyli/cereal-s1/src/c/prove_run.c	2026-12-18 00:01:49.887542500 -0800
++++ src/c/prove_run.c	2026-12-18 15:24:25.568889338 -0800
+@@ -709,6 +709,7 @@
+     return x->c->psv;
+ }
+ 
++const char *g_dbg_fn;
+ static void analyse(Ctx *x, FILE *out)
+ {
+     Cfg *L = x->L;
+@@ -828,6 +829,7 @@
+         long len;
+         if (!buf)
+             buf = out;
++        g_dbg_fn = fn;
+         if (setjmp(x.jb)) {
+             if (buf != out)
+                 fclose(buf);
+diff -ru /home/winstonyli/cereal-s1/src/c/prove_scan.c src/c/prove_scan.c
+--- /home/winstonyli/cereal-s1/src/c/prove_scan.c	2026-12-18 03:20:24.808270988 -0800
++++ src/c/prove_scan.c	2026-12-18 15:39:11.083141696 -0800
+@@ -401,6 +401,7 @@
+     return x->al.len != before;
+ }
+ 
++extern const char *g_dbg_fn;
+ /* The parameters and locals the nodes of x->L name (a retained spec's, when x->pool is set: its parameters are this function's). */
+ static void scan_nodes(Ctx *x, const U32Vec *decl)
+ {
+@@ -477,6 +478,16 @@
+         }
+         s = csym(c, sym);
+         if (!(sym & SYM_LOCAL) || s->kind != CS_OBJ || s->sc == SC_STATIC || s->sc == SC_EXTERN) {
++            if (getenv("ADDRDBG") && !x->pool) {
++                const TNode *pt = NULL;
++                uint32_t pk = 0; size_t k2, j2; int pos2 = 0;
++                const char *kd = s->kind != CS_OBJ ? "func" : is_ptr(c, t->ty) ? "ptr" : tkind(c, t->ty) == TY_ARRAY ? "array" : type_is_record(&c->tt, t->ty) ? "rec" : int_ty(x, t->ty, &w, &sg) ? "int" : "other";
++                for (k2 = i + 1; k2 < e->nodes.len && !pt; k2++)
++                    for (j2 = 0; j2 < e->nodes.data[k2].nkids; j2++)
++                        if (e->kids.data[e->nodes.data[k2].kid0 + j2] == (uint32_t)i) { pt = &e->nodes.data[k2]; pk = (uint32_t)k2; pos2 = (int)j2; break; }
++                fprintf(stderr, "GLOBDBG\t%s\t%s\t%s\t%s\t%s\t%s\n", g_dbg_fn, kd, s->sc == SC_STATIC ? "static" : "global", pt ? opn[pt->op] : "-", pt && pt->op == TO_STORE ? (pos2 == 0 ? "target" : "value") : "", cident(c, s->name));
++                (void)pk;
++            }
+             note(x, "the global, static or function %s", cident(c, s->name));
+             continue;
+         }
+@@ -770,6 +781,45 @@
+ /* Finds the parameters and locals, and which allocations are stored to.  A symbol outside the subset is noted and skipped, so
+  * the refusal lists every one; the run ends after the scan.  A contract inherited from a prototype is scanned too: a parameter
+  * only it names still gets its slot or allocation. */
++
++extern const char *g_dbg_fn;
++static int dbg_parent(El *e, uint32_t i, int *pos)
++{
++    size_t k, j;
++    for (k = i + 1; k < e->nodes.len; k++) {
++        const TNode *q = &e->nodes.data[k];
++        for (j = 0; j < q->nkids; j++)
++            if (e->kids.data[q->kid0 + j] == i) { *pos = (int)j; return (int)k; }
++    }
++    return -1;
++}
++static void dbg_addr(Ctx *x)
++{
++    El *e = x->L->e;
++    size_t i;
++    if (!getenv("ADDRDBG") || x->pool) return;
++    for (i = 0; i < e->nodes.len; i++) {
++        const TNode *t = &e->nodes.data[i], *o;
++        const char *par = "-", *cal = "", *scope, *kind, *via = "";
++        uint32_t cur = (uint32_t)i;
++        int pos = 0, pk, depth = 0;
++        if (t->op != TO_ADDR) continue;
++        o = &e->nodes.data[e->kids.data[t->kid0]];
++        if (o->op != TO_SYM) continue;
++        if (obj_base(x, (uint32_t)i) >= 0) continue;
++        kind = is_ptr(x->c, o->ty) ? "ptr" : tkind(x->c, o->ty) == TY_ARRAY ? "array" : type_is_record(&x->c->tt, o->ty) ? "rec" : "int";
++        scope = !(bound_sym(x, o->sym) & SYM_LOCAL) ? "global" : csym(x->c, bound_sym(x, o->sym))->sc == SC_STATIC ? "static" : slot_of(x, o->sym, false) >= 0 && x->sl.data[slot_of(x, o->sym, false)].param ? "param" : "local";
++        while ((pk = dbg_parent(e, cur, &pos)) >= 0 && e->nodes.data[pk].op == TO_CAST && depth++ < 4) { via = "cast+"; cur = (uint32_t)pk; }
++        if (pk >= 0) {
++            const TNode *q = &e->nodes.data[pk];
++            par = opn[q->op];
++            if (q->op == TO_CALL && !q->pun) cal = cident(x->c, csym(x->c, bound_sym(x, q->sym))->name);
++            if (q->op == TO_STORE) { const TNode *tg = &e->nodes.data[e->kids.data[q->kid0]]; cal = pos == 0 ? "as-target" : opn[tg->op]; }
++        }
++        fprintf(stderr, "ADDRDBG\t%s\t%s\t%s\t%s%s\t%s\t%s\n", g_dbg_fn, kind, scope, via, par, cal, cident(x->c, csym(x->c, bound_sym(x, o->sym))->name));
++    }
++}
++
+ void scan_syms(Ctx *x)
+ {
+     El *e = x->L->e;
+@@ -783,6 +833,7 @@
+     }
+     x->nobind |= x->L->labs.len > 0;      /* control may enter past a declaration: a bound local would be read unset (a switch is refused by the prover) */
+     scan_nodes(x, &decl);
++    dbg_addr(x);
+     scan_fields(x);
+     if (x->inh) {
+         Cfg *L = x->L;

@@ -9,3 +9,6 @@ trees and corpus outputs stayed in WSL `~/g2r4/x/e` (not kept). The findings are
 - e5: `switch` as a branch chain (PARKED "A `switch` in `--prove`").
 - e6: `memset`/`memcpy` of a record (PARKED "`memset` and `memcpy` of a record").
 - e7: memo eviction (PARKED "Eviction for the `--prove` failure memo").
+
+Prototype source diffs against ec91d4c are kept beside each report (`*.diff`, unsound unless the report says otherwise), and
+e5's switch oracle `swfuzz.py`.

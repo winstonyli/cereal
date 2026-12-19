@@ -1,0 +1,93 @@
+diff -ru /home/winstonyli/cereal-s1/src/c/prove_run.c src/c/prove_run.c
+--- /home/winstonyli/cereal-s1/src/c/prove_run.c	2026-12-18 00:01:49.887542500 -0800
++++ src/c/prove_run.c	2026-12-18 15:23:52.250557860 -0800
+@@ -10,14 +10,20 @@
+ 
+ /* ---- the graph ---- */
+ 
+-static unsigned succs(Ctx *x, uint32_t b, uint32_t out[2])
++static void succs(Ctx *x, uint32_t b, U32Vec *out)
+ {
+     const CBlk *B = &x->L->b.data[b];
++    size_t k;
+     switch (B->term) {
+-    case TK_JMP: out[0] = B->a; return 1;
+-    case TK_BR: out[0] = B->a; out[1] = B->b; return 2;
+-    case TK_RET: return 0;
+-    default: unsup(x, "a switch, computed goto or open block"); return 0;
++    case TK_JMP: vec_push(out, B->a); return;
++    case TK_BR: vec_push(out, B->a); vec_push(out, B->b); return;
++    case TK_SWTCH:
++        for (k = 0; k < B->cases.len; k++)
++            vec_push(out, B->cases.data[k].to);
++        vec_push(out, B->a);
++        return;
++    case TK_RET: return;
++    default: unsup(x, "a switch, computed goto or open block"); return;
+     }
+ }
+ 
+@@ -26,18 +32,18 @@
+ {
+     Cfg *L = x->L;
+     size_t pos, i, j;
+-    VEC(uint32_t) es = {0}, et = {0};
++    U32Vec es = {0}, et = {0};
+     for (pos = 0; pos < L->npl; pos++) {         /* before any vector is live: succs may give up */
+-        uint32_t t[2];
+-        succs(x, x->ord[pos], t);
++        U32Vec t = {0};
++        succs(x, x->ord[pos], &t);
++        vec_free(&t);
+     }
+     for (pos = 0; pos < L->npl; pos++) {
+-        uint32_t b = x->ord[pos], t[2];
+-        unsigned k = succs(x, b, t), q;
+-        for (q = 0; q < k; q++) {
++        uint32_t b = x->ord[pos];
++        size_t q, n0 = et.len;
++        succs(x, b, &et);
++        for (q = n0; q < et.len; q++)
+             vec_push(&es, b);
+-            vec_push(&et, t[q]);
+-        }
+     }
+     x->nblk = (uint32_t)L->b.len;
+     x->cut = xa(x, x->nblk);
+@@ -329,6 +335,24 @@
+         arrive(x, s2, B->b, b);
+         break;
+     }
++    case TK_SWTCH: {
++        Val v = bv(x, ev(x, s, B->val));
++        PsT none = 0;
++        size_t k;
++        seq_end(x, s, B->val, a0);
++        for (k = 0; k < B->cases.len; k++) {
++            uint64_t cv = (uint64_t)B->cases.data[k].v;
++            PsT c = op2(x, PS_EQ, v.t, ps_bvc(&x->ps, v.w, v.w < 64 ? cv & ((1ULL << v.w) - 1) : cv));
++            St *s2 = st_copy(x, s);
++            push_hy(s2, c);
++            arrive(x, s2, B->cases.data[k].to, b);
++            none = none ? andq(x, none, notq(x, c)) : notq(x, c);
++        }
++        if (none)
++            push_hy(s, none);
++        arrive(x, s, B->a, b);
++        break;
++    }
+     case TK_RET: {
+         size_t k;
+         x->ret = mkv(V_BV, 0, 0, false);
+diff -ru /home/winstonyli/cereal-s1/src/c/prove_scan.c src/c/prove_scan.c
+--- /home/winstonyli/cereal-s1/src/c/prove_scan.c	2026-12-18 03:20:24.808270988 -0800
++++ src/c/prove_scan.c	2026-12-18 15:23:48.364825269 -0800
+@@ -781,6 +781,8 @@
+         if (op == TO_LOCAL)
+             vec_push(&decl, e->nodes.data[i].sym);
+     }
++    for (i = 0; i < x->L->b.len; i++)
++        x->nobind |= x->L->b.data[i].term == TK_SWTCH;
+     x->nobind |= x->L->labs.len > 0;      /* control may enter past a declaration: a bound local would be read unset (a switch is refused by the prover) */
+     scan_nodes(x, &decl);
+     scan_fields(x);

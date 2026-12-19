@@ -1,0 +1,20 @@
+diff -ru /home/winstonyli/cereal-s1/src/c/prove_call.c src/c/prove_call.c
+--- /home/winstonyli/cereal-s1/src/c/prove_call.c	2026-12-18 03:20:24.808270988 -0800
++++ src/c/prove_call.c	2026-12-18 15:24:10.427169233 -0800
+@@ -97,8 +97,14 @@
+         return unsup(x, "an indirect call");
+     vd = tkind(x->c, t->ty) == TY_VOID || type_is_record(&x->c->tt, t->ty);      /* a record result is only ever discarded (prove_split.c) */
+     ral = is_ptr(x->c, t->ty) ? node_alloc(x, PAR_LOCAL, n) : -1;      /* a pointer result is the allocation scan_nodes made for this call node */
+-    if (!vd && is_ptr(x->c, t->ty) && ral < 0)
+-        return unsup(x, "a call with a pointer result");
++    if (!vd && is_ptr(x->c, t->ty) && ral < 0) {
++        const char *e6n = t->pun ? "" : cident(x->c, csym(x->c, t->sym)->name);
++        bool e6m = !strcmp(e6n, "memcpy") || !strcmp(e6n, "memset") || !strcmp(e6n, "memmove");
++        if (e6m && getenv("E6_DROP"))
++            vd = true;
++        else
++            return unsup(x, e6m ? "a call with a pointer result [mem]" : "a call with a pointer result");
++    }
+     if (!vd && ral < 0 && !int_ty(x, t->ty, &w, &sg))
+         return unsup(x, "a call with a result outside the subset");
+     name = cident(x->c, csym(x->c, t->sym)->name);
